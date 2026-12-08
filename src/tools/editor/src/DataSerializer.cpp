@@ -2291,6 +2291,17 @@ const ModelData* ShapeOf(const std::vector<ModelData>& models, int id) {
     return nullptr;
 }
 
+// A ball (right) strip is bombed back from its OUTER side on the return trip, which
+// needs 3 free columns there (user report 2026-12-08, level 7 room 1: a strip at full
+// column 18 left one). The wanted cell is the mirror of the M1 block; when that is past
+// pt[1] = 6 the strip moves left to the nearest cell whose band 1 is open. -1: none.
+int BallStripCell(const ModelData& sm, int want) {
+    if (want < 0 || want > 9) return -1;
+    for (int c = std::min(want, 6); c >= 1; --c)
+        if (sm.tiles[1 * kRoomWidth + c] == 0) return c;
+    return -1;
+}
+
 // ---- LOCKED DOORS + the KEY (level 15+) ------------------------------------
 // User rule 2026-11-13: doors and keys start at level 15. The old Gate role put
 // the door on the VERTICAL corridor, which an M1 column strip cannot gate (it spans every
@@ -4616,7 +4627,9 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     && !repair.noPatch.count({l, i})) {
                 const ModelData& sm = models[shapeId[masks[l - 1][i]]];
                 int col = -1;
-                for (int c = 1; c <= 7; ++c) {
+                // cells 3..7 first: a left strip at cell c has c free columns on its
+                // outer side (3 are needed for the return-trip bomb), 1 and 2 last
+                for (int c : {3, 4, 5, 6, 7, 1, 2}) {
                     // The M1 strip paints ONE column across the WHOLE cave, so
                     // every band the patch does not paint must be walled there
                     // — band 3 included now that the floor is its own band
@@ -4634,8 +4647,8 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     room.asym_patches.push_back(
                         {1, col, (int)TileType::SOLID_WALL, 1});
                     if (plan.patch2) {
-                        const int other = kRoomWidth - 1 - col;
-                        if (sm.tiles[1 * kRoomWidth + other] == 0) {
+                        const int other = BallStripCell(sm, kRoomWidth - 1 - col);
+                        if (other >= 0) {
                             room.asym_patches.push_back(
                                 {1, other, (int)TileType::SOLID_WALL, 0});
                         }
@@ -4696,9 +4709,10 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                         if (dead_side == 1) {
                             // M1 was plugged → the BALL takes the block; it
                             // only needs its own band-1 cell open.
-                            if (sm.tiles[1 * kRoomWidth + other] == 0)
+                            const int bc = BallStripCell(sm, other);
+                            if (bc >= 0)
                                 room.asym_patches.push_back(
-                                    {1, other, (int)TileType::SOLID_WALL, 0});
+                                    {1, bc, (int)TileType::SOLID_WALL, 0});
                         } else {
                             // BALL was plugged → the M1 takes the block; the
                             // whole-cave latch needs the other bands walled.

@@ -369,6 +369,62 @@ def route_segments(level, models):
     return t, w
 
 
+def return_trip_traps(level, models):
+    """-> [(room number, full col)] of bomb strips the player cannot bomb back out of.
+
+    A strip is bombed from its CENTRE side; the rooms behind it can be a dead end, so
+    the return trip bombs it from the OUTER side, which needs 3 free columns (plant the
+    bomb and get clear of the blast). Fine when another route (other strips counted as
+    open) reaches the outer side. User report 2026-12-08, level 7 room 1: a strip at
+    full column 18 left 1 column, a toll of one life."""
+    rooms = level["rooms"]
+    at = {(r["room_x"], r["room_y"]): i for i, r in enumerate(rooms)}
+    grids, _dead = level_grids(level, models, at)
+    live = {(ri, b, c) for ri, g in enumerate(grids) for (b, c) in g[1]}
+    out = []
+    for ri, b, c in sorted(live):
+        side = next((p[3] if len(p) > 3 else 0 for p in rooms[ri].get("asym_patches") or []
+                     if len(p) > 2 and p[2] == SOLID_WALL
+                     and (p[1] if (p[3] if len(p) > 3 else 0) == 1 else 10 + p[1]) == c), 0)
+        free = c if side == 1 else 19 - c
+        if free >= 3:
+            continue
+        # flood from the start with every OTHER strip open and this one a wall
+        s = min(max(level["start_room"], 0), len(rooms) - 1)
+        sf = next((f for f in (4, 3, 5, 2, 6, 7, 8, 9) if grids[s][0][0][f]), 4)
+        seen, stack = {(s, 0, sf)}, [(s, 0, sf)]
+        while stack:
+            r_, b_, f_ = stack.pop()
+            air = grids[r_][0]
+            rm = rooms[r_]
+            outs = [(r_, b_ + 1, f_), (r_, b_ - 1, f_), (r_, b_, f_ + 1), (r_, b_, f_ - 1)]
+            if b_ == len(air) - 1 and (rm["room_x"], rm["room_y"] + 1) in at:
+                outs.append((at[(rm["room_x"], rm["room_y"] + 1)], 0, f_))
+            if b_ == 0 and (rm["room_x"], rm["room_y"] - 1) in at:
+                o = at[(rm["room_x"], rm["room_y"] - 1)]
+                outs.append((o, len(grids[o][0]) - 1, f_))
+            if b_ in (1, 2):
+                if f_ == 19 and (rm["room_x"] + 1, rm["room_y"]) in at:
+                    outs.append((at[(rm["room_x"] + 1, rm["room_y"])], b_, 0))
+                if f_ == 0 and (rm["room_x"] - 1, rm["room_y"]) in at:
+                    outs.append((at[(rm["room_x"] - 1, rm["room_y"])], b_, 19))
+            for nr, nb, nf in outs:
+                ga, gb, gd = grids[nr]
+                if not (0 <= nb < len(ga) and 0 <= nf < 20 and ga[nb][nf]):
+                    continue
+                if (nb, nf) in gd or (nr, nb, nf) in seen:
+                    continue
+                if (nb, nf) in gb and ((nr, nb, nf) == (ri, b, c) or (nr, nb, nf) not in live):
+                    continue
+                seen.add((nr, nb, nf))
+                stack.append((nr, nb, nf))
+        outer = [c - d if side == 1 else c + d for d in (1, 2, 3)]
+        if not any((ri, bb, f) in seen for f in outer if 0 <= f < 20
+                   for bb in range(len(grids[ri][0]))):
+            out.append((ri + 1, c))
+    return out
+
+
 def problems(stage):
     """stage = the parsed JSON's ['stage'] dict -> list of failure strings."""
     models = {m["id"]: m for m in stage["models"]}
@@ -376,6 +432,11 @@ def problems(stage):
     for n_, lv in enumerate(stage["levels"], start=1):
         n = n_
         bombs, crossed, hazard = analyse(lv, models)
+        traps = return_trip_traps(lv, models)
+        if traps:
+            out.append(f"level {n}: bomb strip(s) {traps} (room, full col) are a toll: the "
+                       "far side is a dead end with under 3 free columns to bomb back")
+            continue
         if bombs is None:
             out.append(f"level {n}: the miner is unreachable")
         elif hazard:
