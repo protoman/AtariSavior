@@ -4,7 +4,7 @@
 LEVEL_FORMAT = $08
 LEVEL_DATA_STRIDE = 7
 LEVEL_COUNT = 32
-LEVEL_SPLIT = 24   ; levels 1..LEVEL_SPLIT live in room bank A (bank2), the rest in B (bank5)
+LEVEL_SPLIT = 23   ; levels 1..LEVEL_SPLIT live in room bank A (bank2), the rest in B (bank5)
 
 ; Per-level entry (stride 7, (d) 2026-10-20): miner room/x, both wall
 ; colors, then the level's room-table base and its ROOM COUNT.
@@ -232,7 +232,4 @@ LevelDataTable:
   .byte LEVEL23_MINER_ROOM, LEVEL23_MINER_X, LEVEL23_WALL_COLOR, LEVEL23_WALL_COLOR2
   .word LEVEL23_RoomShapes
   .byte 23 ; LEVEL23 rooms
-  .byte LEVEL24_MINER_ROOM, LEVEL24_MINER_X, LEVEL24_WALL_COLOR, LEVEL24_WALL_COLOR2
-  .word LEVEL24_RoomShapes
-  .byte 23 ; LEVEL24 rooms
 

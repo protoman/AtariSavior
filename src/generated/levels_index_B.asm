@@ -4,7 +4,7 @@
 LEVEL_FORMAT = $08
 LEVEL_DATA_STRIDE = 7
 LEVEL_COUNT = 32
-LEVEL_SPLIT = 24   ; levels 1..LEVEL_SPLIT live in room bank A (bank2), the rest in B (bank5)
+LEVEL_SPLIT = 23   ; levels 1..LEVEL_SPLIT live in room bank A (bank2), the rest in B (bank5)
 
 ; Per-level entry (stride 7, (d) 2026-10-20): miner room/x, both wall
 ; colors, then the level's room-table base and its ROOM COUNT.
@@ -163,6 +163,9 @@ SHAPE_M122 = 122
 ; bottom_band room must resolve to it; bank6.asm carries the EQU and
 ; test_level_bank asserts the pair).
 LevelDataTable:
+  .byte LEVEL24_MINER_ROOM, LEVEL24_MINER_X, LEVEL24_WALL_COLOR, LEVEL24_WALL_COLOR2
+  .word LEVEL24_RoomShapes
+  .byte 23 ; LEVEL24 rooms
   .byte LEVEL25_MINER_ROOM, LEVEL25_MINER_X, LEVEL25_WALL_COLOR, LEVEL25_WALL_COLOR2
   .word LEVEL25_RoomShapes
   .byte 23 ; LEVEL25 rooms
