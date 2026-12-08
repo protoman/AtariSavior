@@ -2715,6 +2715,7 @@ ReachResult AnalyseReach(const LevelData& lv,
     {
         // reach with EVERY strip a wall (no spider zones, no bombs)
         for (const Strip& st : strips) grids[st.room].air[st.band][st.col] = 0;
+        auto flood = [&]() {
         std::set<std::tuple<int, int, int>> seen;
         std::vector<std::tuple<int, int, int>> stack;
         const int s0 = std::max(0, std::min(n - 1, lv.start_room));
@@ -2755,6 +2756,9 @@ ReachResult AnalyseReach(const LevelData& lv,
                 }
             }
         }
+        return seen;
+        };
+        const auto seen = flood();
         for (const Strip& st : strips) {
             const Grid& g = grids[st.room];
             bool ok = false;
@@ -2765,6 +2769,34 @@ ReachResult AnalyseReach(const LevelData& lv,
                     if (g.air[b][f] && !g.air[b + 1][f]
                             && seen.count({st.room, b, f})) ok = true;
                 }
+            }
+            // Return trip (user report 2026-12-08, level 7 room 1): the rooms behind a
+            // strip are a dead end when no other route reaches them, and the player must
+            // come back through the SAME strip from its outer side. A bomb there needs 3
+            // free columns (plant + get clear of the blast); with fewer it is a toll
+            // (death). Fine when another route reaches the outer side (level 8), else the
+            // strip is dropped/rebuilt like a dead strip.
+            if (ok) {
+                const int outerFree = st.side == 1 ? st.col : 19 - st.col;
+                bool alt = false;
+                if (outerFree < 3) {
+                    // another route to the outer side may itself cross a bombable strip
+                    std::vector<int> saved;
+                    for (const Strip& o : strips) {
+                        saved.push_back(grids[o.room].air[o.band][o.col]);
+                        grids[o.room].air[o.band][o.col] = &o == &st ? 0 : 1;
+                    }
+                    const auto s2 = flood();
+                    for (size_t k = 0; k < strips.size(); ++k)
+                        grids[strips[k].room].air[strips[k].band][strips[k].col] = saved[k];
+                    for (int b = 0; b < g.bands && !alt; ++b) {
+                        for (int d = 1; d <= 3 && !alt; ++d) {
+                            const int f = st.side == 1 ? st.col - d : st.col + d;
+                            if (f >= 0 && f <= 19 && s2.count({st.room, b, f})) alt = true;
+                        }
+                    }
+                }
+                if (!alt && outerFree < 3) ok = false;
             }
             if (ok) {
                 grids[st.room].air[st.band][st.col] = 1;
