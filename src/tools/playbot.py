@@ -372,6 +372,7 @@ class Pilot:
         self.deaths = 0
         self.rooms_seen = set()
         self.last_room = None
+        self.cells_taken = set()
         self.death_log = []
         self.safe = False
         self.trace = collections.deque(maxlen=48)   # last frames, dumped on a death
@@ -1151,6 +1152,22 @@ class Pilot:
                 if here == tgt:
                     break
                 self.lv.cell_cost = 25 if c.r("BarLevel") > 70 else 0
+                if c.r("BarLevel") < 55:
+                    # running low: a power cell in THIS room (or the next one over) beats walking on
+                    near = [k for k in sorted(self.lv.cells) if k not in self.cells_taken
+                            ]
+                    best_c = None
+                    if os.environ.get('PB_CELLS'): self.say('lowbar', c.r('BarLevel'), here, 'near', near, 'cells', sorted(self.lv.cells))
+                    for k in near:
+                        leg_c = self.lv.route(here, k)
+                        if leg_c is not None and self.strips_on(leg_c) == 0 and len(leg_c) <= 60 \
+                                and (best_c is None or len(leg_c) < len(best_c[1])):
+                            best_c = (k, leg_c)
+                    if best_c is not None:
+                        self.cells_taken.add(best_c[0])
+                        self.say("power cell", best_c[0], "bar", c.r("BarLevel"))
+                        self.fly(best_c[1])
+                        continue
                 path = self.lv.route(here, tgt)
                 if path is not None and self.fetch_pack(here, path, targets[targets.index(tgt) + 1:], tgt):
                     continue                      # a pack was collected: plan again from where it left us
@@ -1170,6 +1187,8 @@ class Pilot:
                 if path is None:
                     raise GiveUp(f"no route {here} -> {tgt}")
                 self.say("route", len(path), "cells", here, "->", tgt)
+                if len(path) > 60:
+                    path = path[:61]          # long legs fly in pieces: the power-cell check above re-runs between them
                 self.fly(path)
             px = None
             if tgt == self.lv.key:
