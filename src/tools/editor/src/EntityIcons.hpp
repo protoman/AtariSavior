@@ -3,13 +3,8 @@
 // (LevelMapWindow) and the door tiles of the room canvas (MapCanvas). 2026-12-09 (user): the tool
 // palette and the world viewer showed different colours and plain balloons with letters, which was
 // confusing - every entity now has ONE colour and ONE drawing, and the letter label goes under it.
-#include <QCoreApplication>
 #include <QColor>
-#include <QDir>
-#include <QFile>
 #include <QFont>
-#include <QHash>
-#include <QPixmap>
 #include <algorithm>
 #include <QPainter>
 #include <QPainterPath>
@@ -84,60 +79,8 @@ inline QString EntityIconLabel(EntityIcon k) {
     }
 }
 
-inline QString EntityIconFile(EntityIcon k) {
-    switch (k) {
-        case EntityIcon::Spider: return "spider";
-        case EntityIcon::Bat: return "bat";
-        case EntityIcon::Snake: return "snake";
-        case EntityIcon::Tentacle: return "tentacle";
-        case EntityIcon::Moth: return "moth";
-        case EntityIcon::Key: return "key";
-        case EntityIcon::Raft: return "raft";
-        case EntityIcon::Cell: return "cell";
-        case EntityIcon::Pack: return "pack";
-        case EntityIcon::Miner: return "miner";
-        case EntityIcon::Miner2: return "miner2";
-        case EntityIcon::Lamp: return "lamp";
-        case EntityIcon::Door: return "door";
-        case EntityIcon::Phase: return "phase";
-        case EntityIcon::Crunch: return "crunch";
-        default: return "unknown";
-    }
-}
-
-// User-supplied art (art/entity_icons/<name>.png, found by walking up from the working directory and the
-// executable): used instead of the drawn icon when present. `name` is also "thinwall" for the thin-wall cell.
-inline const QPixmap& EntityArt(const QString& name) {
-    static QHash<QString, QPixmap> cache;
-    static QString dir;
-    static bool searched = false;
-    if (!searched) {
-        searched = true;
-        for (const QString& base : {QDir::currentPath(), QCoreApplication::applicationDirPath()}) {
-            QDir d(base);
-            for (int up = 0; up < 8; ++up) {
-                if (QDir(d.filePath("art/entity_icons")).exists()) { dir = d.filePath("art/entity_icons"); break; }
-                if (!d.cdUp()) break;
-            }
-            if (!dir.isEmpty()) break;
-        }
-    }
-    auto it = cache.find(name);
-    if (it == cache.end()) {
-        QPixmap px;
-        if (!dir.isEmpty()) px.load(dir + "/" + name + ".png");
-        it = cache.insert(name, px);
-    }
-    return it.value();
-}
-
 // Golden jail bars: a dark cell with vertical gold bars and two rails (a locked door).
 inline void DrawDoorBars(QPainter& p, const QRectF& r) {
-    const QPixmap& art = EntityArt("door");
-    if (!art.isNull()) {
-        p.drawPixmap(r.toRect(), art);
-        return;
-    }
     p.save();
     p.setPen(Qt::NoPen);
     p.fillRect(r, QColor(32, 24, 8));
@@ -157,10 +100,7 @@ inline void DrawDoorBars(QPainter& p, const QRectF& r) {
 
 // Draws the picture inside `r` (any size; designed on a 32 x 32 grid). The caller draws the label.
 inline void DrawEntityIcon(QPainter& p, EntityIcon k, const QRectF& r, bool lit = true) {
-    {
-        const QPixmap& art = EntityArt(EntityIconFile(k));
-        if (!art.isNull() && k != EntityIcon::Door) {
-            p.save();
+    p.save();
             p.setRenderHint(QPainter::SmoothPixmapTransform, true);
             p.drawPixmap(r.toRect(), art);
             p.restore();
