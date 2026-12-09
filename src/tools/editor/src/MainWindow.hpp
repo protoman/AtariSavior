@@ -136,7 +136,7 @@ private:
     int m_stageLevelIndex = -1;
     std::vector<hero::LevelData> m_stageLevels;
     bool m_ignoreComboEvents = false;
-    EditMode m_editMode = EditMode::MODEL_EDIT;
+    EditMode m_editMode = EditMode::LEVEL_EDIT;
 
     // Undo System
     UndoHistory<hero::LevelData> m_history;

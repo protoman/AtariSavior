@@ -493,7 +493,7 @@ void MainWindow::SetupUI() {
     }
 
     // Start in Model mode
-    SwitchEditMode(EditMode::MODEL_EDIT);
+    SwitchEditMode(EditMode::LEVEL_EDIT);
 }
 
 void MainWindow::SwitchEditMode(EditMode mode) {
