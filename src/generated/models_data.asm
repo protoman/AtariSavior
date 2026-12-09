@@ -68,122 +68,122 @@ M12Rows:
 ; Generated from models.json model 13. Do not edit by hand.
 M13Shape:
 M13Rows:
-  .byte $03, $8a, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $03, $8b, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 14. Do not edit by hand.
 M14Shape:
 M14Rows:
-  .byte $03, $8b, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $04, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 15. Do not edit by hand.
 M15Shape:
 M15Rows:
-  .byte $0c, $04, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 16. Do not edit by hand.
 M16Shape:
 M16Rows:
-  .byte $0c, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 17. Do not edit by hand.
 M17Shape:
 M17Rows:
-  .byte $0c, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $04, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 18. Do not edit by hand.
 M18Shape:
 M18Rows:
-  .byte $0d, $04, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $01, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 19. Do not edit by hand.
 M19Shape:
 M19Rows:
-  .byte $0d, $01, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $01, $03, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 20. Do not edit by hand.
 M20Shape:
 M20Rows:
-  .byte $0d, $01, $03, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $86, $04, $04  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 21. Do not edit by hand.
 M21Shape:
 M21Rows:
-  .byte $0c, $86, $04, $04  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $01, $08, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 22. Do not edit by hand.
 M22Shape:
 M22Rows:
-  .byte $0c, $01, $08, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $0e, $0f, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 23. Do not edit by hand.
 M23Shape:
 M23Rows:
-  .byte $0d, $0e, $0f, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $8d, $0d, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 24. Do not edit by hand.
 M24Shape:
 M24Rows:
-  .byte $0d, $8d, $0d, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $8c, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 25. Do not edit by hand.
 M25Shape:
 M25Rows:
-  .byte $0c, $8c, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $8d, $0d, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 26. Do not edit by hand.
 M26Shape:
 M26Rows:
-  .byte $0d, $8d, $0d, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $90, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 27. Do not edit by hand.
 M27Shape:
 M27Rows:
-  .byte $0c, $90, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $8d, $0d, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 28. Do not edit by hand.
 M28Shape:
 M28Rows:
-  .byte $0d, $8d, $0d, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0f, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 29. Do not edit by hand.
 M29Shape:
 M29Rows:
-  .byte $0f, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $11, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 30. Do not edit by hand.
 M30Shape:
 M30Rows:
-  .byte $11, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $01, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 31. Do not edit by hand.
 M31Shape:
 M31Rows:
-  .byte $0a, $01, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $8a, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 32. Do not edit by hand.
 M32Shape:
 M32Rows:
-  .byte $0a, $8a, $03, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 33. Do not edit by hand.
 M33Shape:
 M33Rows:
-  .byte $12, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 34. Do not edit by hand.
 M34Shape:
 M34Rows:
-  .byte $12, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $93, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 35. Do not edit by hand.
 M35Shape:
 M35Rows:
-  .byte $12, $93, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $94, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 36. Do not edit by hand.
 M36Shape:
 M36Rows:
-  .byte $12, $94, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $93, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 37. Do not edit by hand.
 M37Shape:
@@ -278,7 +278,7 @@ M54Rows:
 ; Generated from models.json model 55. Do not edit by hand.
 M55Shape:
 M55Rows:
-  .byte $1c, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $1c, $04, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 56. Do not edit by hand.
 M56Shape:
@@ -288,12 +288,12 @@ M56Rows:
 ; Generated from models.json model 57. Do not edit by hand.
 M57Shape:
 M57Rows:
-  .byte $1c, $94, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $1c, $93, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 58. Do not edit by hand.
 M58Shape:
 M58Rows:
-  .byte $1c, $93, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $1c, $94, $0c, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 59. Do not edit by hand.
 M59Shape:
@@ -343,251 +343,246 @@ M67Rows:
 ; Generated from models.json model 68. Do not edit by hand.
 M68Shape:
 M68Rows:
-  .byte $0d, $01, $09, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 69. Do not edit by hand.
 M69Shape:
 M69Rows:
-  .byte $00, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $02, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 70. Do not edit by hand.
 M70Shape:
 M70Rows:
-  .byte $02, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 71. Do not edit by hand.
 M71Shape:
 M71Rows:
-  .byte $00, $01, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $1f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 72. Do not edit by hand.
 M72Shape:
 M72Rows:
-  .byte $00, $01, $1f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $08, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 73. Do not edit by hand.
 M73Shape:
 M73Rows:
-  .byte $00, $01, $08, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $0e, $0f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 74. Do not edit by hand.
 M74Shape:
 M74Rows:
-  .byte $00, $0e, $0f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $09, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 75. Do not edit by hand.
 M75Shape:
 M75Rows:
-  .byte $00, $01, $09, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $20, $0f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 76. Do not edit by hand.
 M76Shape:
 M76Rows:
-  .byte $00, $20, $0f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $a1, $0c, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 77. Do not edit by hand.
 M77Shape:
 M77Rows:
-  .byte $00, $01, $09, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $11, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 78. Do not edit by hand.
 M78Shape:
 M78Rows:
-  .byte $00, $a1, $0c, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $04, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 79. Do not edit by hand.
 M79Shape:
 M79Rows:
-  .byte $11, $01, $03, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $01, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 80. Do not edit by hand.
 M80Shape:
 M80Rows:
-  .byte $0c, $04, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $04, $11, $11  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 81. Do not edit by hand.
 M81Shape:
 M81Rows:
-  .byte $0c, $01, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $01, $11, $11  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 82. Do not edit by hand.
 M82Shape:
 M82Rows:
-  .byte $0d, $04, $11, $11  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $02, $01, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 83. Do not edit by hand.
 M83Shape:
 M83Rows:
-  .byte $0d, $01, $11, $11  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $03, $04, $11, $12  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 84. Do not edit by hand.
 M84Shape:
 M84Rows:
-  .byte $02, $01, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $03, $01, $11, $12  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 85. Do not edit by hand.
 M85Shape:
 M85Rows:
-  .byte $03, $04, $11, $12  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $01, $11, $11  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 86. Do not edit by hand.
 M86Shape:
 M86Rows:
-  .byte $03, $01, $11, $12  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $11, $04, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 87. Do not edit by hand.
 M87Shape:
 M87Rows:
-  .byte $0a, $01, $11, $11  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $11, $01, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 88. Do not edit by hand.
 M88Shape:
 M88Rows:
-  .byte $11, $04, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $01, $11, $12  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 89. Do not edit by hand.
 M89Shape:
 M89Rows:
-  .byte $11, $01, $0a, $0a  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $90, $1e, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 90. Do not edit by hand.
 M90Shape:
 M90Rows:
-  .byte $0a, $01, $11, $12  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $a2, $16, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 91. Do not edit by hand.
 M91Shape:
 M91Rows:
-  .byte $0c, $90, $1e, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $99, $18, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 92. Do not edit by hand.
 M92Shape:
 M92Rows:
-  .byte $0d, $a2, $16, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $a2, $16, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 93. Do not edit by hand.
 M93Shape:
 M93Rows:
-  .byte $12, $99, $18, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $97, $16, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 94. Do not edit by hand.
 M94Shape:
 M94Rows:
-  .byte $0a, $a2, $16, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $12, $99, $18, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 95. Do not edit by hand.
 M95Shape:
 M95Rows:
-  .byte $0d, $97, $16, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $97, $16, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 96. Do not edit by hand.
 M96Shape:
 M96Rows:
-  .byte $12, $99, $18, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $1c, $01, $1f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 97. Do not edit by hand.
 M97Shape:
 M97Rows:
-  .byte $0a, $97, $16, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $1c, $04, $09, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 98. Do not edit by hand.
 M98Shape:
 M98Rows:
-  .byte $1c, $01, $1f, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $1c, $a3, $18, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 99. Do not edit by hand.
 M99Shape:
 M99Rows:
-  .byte $1c, $04, $09, $0d  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 100. Do not edit by hand.
 M100Shape:
 M100Rows:
-  .byte $1c, $a3, $18, $03  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $04, $08, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 101. Do not edit by hand.
 M101Shape:
 M101Rows:
-  .byte $0d, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $08, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 102. Do not edit by hand.
 M102Shape:
 M102Rows:
-  .byte $00, $04, $08, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 103. Do not edit by hand.
 M103Shape:
 M103Rows:
-  .byte $00, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $03, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 104. Do not edit by hand.
 M104Shape:
 M104Rows:
-  .byte $03, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $03, $04, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 105. Do not edit by hand.
 M105Shape:
 M105Rows:
-  .byte $03, $04, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 106. Do not edit by hand.
 M106Shape:
 M106Rows:
-  .byte $00, $01, $09, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $a2, $18, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 107. Do not edit by hand.
 M107Shape:
 M107Rows:
-  .byte $0d, $a2, $18, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0a, $a2, $18, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 108. Do not edit by hand.
 M108Shape:
 M108Rows:
-  .byte $0a, $a2, $18, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0d, $97, $18, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 109. Do not edit by hand.
 M109Shape:
 M109Rows:
-  .byte $0d, $97, $18, $1c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 110. Do not edit by hand.
 M110Shape:
 M110Rows:
-  .byte $00, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $02, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 111. Do not edit by hand.
 M111Shape:
 M111Rows:
-  .byte $02, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 112. Do not edit by hand.
 M112Shape:
 M112Rows:
-  .byte $00, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 113. Do not edit by hand.
 M113Shape:
 M113Rows:
-  .byte $0c, $01, $02, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $0c, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 114. Do not edit by hand.
 M114Shape:
 M114Rows:
-  .byte $0c, $01, $02, $02  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $00, $01, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 115. Do not edit by hand.
 M115Shape:
 M115Rows:
-  .byte $00, $01, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+  .byte $02, $01, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; Generated from models.json model 116. Do not edit by hand.
 M116Shape:
 M116Rows:
-  .byte $02, $01, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
-
-; Generated from models.json model 117. Do not edit by hand.
-M117Shape:
-M117Rows:
   .byte $24, $04, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
 ; C3 (2026-10-20): ROW DICTIONARY — one 3 B entry per DISTINCT
@@ -598,14 +593,14 @@ LEVEL_ROW_COUNT = 37
 RowPoolPF0:
   .byte $f0, $00, $f0, $f0, $30, $00, $00, $00, $f0, $f0, $f0, $f0, $f0, $f0, $00, $f0, $f0, $f0, $f0, $f0, $f0, $f0, $30, $f0, $30, $f0, $f0, $30, $f0, $f0, $30, $f0, $00, $f0, $f0, $30, $f0
 RowPoolPF1:
-  .byte $ff, $00, $ff, $cf, $00, $3f, $3f, $0f, $03, $00, $c0, $c0, $ff, $cf, $03, $00, $ff, $c0, $c0, $cf, $fc, $cf, $00, $c3, $00, $ff, $f0, $0c, $00, $fc, $00, $03, $0f, $fc, $0f, $3f, $03
+  .byte $ff, $00, $ff, $cf, $00, $3f, $3f, $0f, $03, $00, $c0, $c0, $ff, $cf, $03, $00, $ff, $c0, $c0, $fc, $cf, $cf, $00, $c3, $00, $ff, $f0, $0c, $00, $fc, $00, $03, $0f, $fc, $0f, $3f, $03
 RowPoolPF2:
   .byte $ff, $00, $0f, $fc, $00, $ff, $0f, $3c, $0f, $0c, $fc, $f0, $cf, $ff, $ff, $fc, $c3, $0c, $cc, $cf, $cf, $f0, $c0, $ff, $fc, $c0, $0f, $00, $00, $0f, $f0, $0c, $ff, $c0, $ff, $ff, $ff
 
 
 ; C7 (2026-10-20): shape ADDRESS table — bank3's B3RoomBlocks
 ; reads it in-bank; the 6-bit room-record index is the row.
-; LEVEL_SHAPE_COUNT = 118 (6-bit index ceiling: 128)
+; LEVEL_SHAPE_COUNT = 117 (6-bit index ceiling: 128)
 LEVEL_ShapeTable:
   .word M0Shape
   .word M1Shape
@@ -724,5 +719,4 @@ LEVEL_ShapeTable:
   .word M114Shape
   .word M115Shape
   .word M116Shape
-  .word M117Shape
 

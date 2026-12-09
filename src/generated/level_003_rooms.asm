@@ -17,7 +17,7 @@ LEVEL3_MINER_Y = 96
 ; (the shape must be shared). C11 (2026-10-21): block = 3 row-pool
 ; indices — the hot count/stream is gone (hot derives from PF row 1).
 LEVEL3_RoomShapes:
-  .byte SHAPE_M117 ; room 0 (async extras)
+  .byte SHAPE_M116 ; room 0 (async extras)
   .byte SHAPE_M61 ; room 1 (model 61)
   .byte SHAPE_M60 ; room 2 (model 60)
 
