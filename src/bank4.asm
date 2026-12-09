@@ -75,6 +75,21 @@ SkHi        = $93               ; high score handed to the title: vyLo, vyHi, Pl
                                 ;   (dead on the title; bank0 TitleScore reads them)
 SkBuf       = $C3               ; 12 bytes = PF0Buf..PF2Buf (rebuilt by the room load)
 
+; Scoreboard (user 2026-12-09: the best 5 scores with 3-letter names, kept in the SaveKey). ONE 33-byte
+; block at SK_BADDR (64-byte aligned: a single page write), staged in BoardBuf for the whole call:
+;   0-1 magic $42,$01 (2nd byte = format version)   2-31 five entries of 6 bytes:
+;   3 name letters (0-25 = A-Z, 26 = '-') then the score (packed BCD Th,Hu,Te), best first
+;   32 checksum = $A5 eor bytes 0-31
+; BoardBuf and NameBuf are scratch that is dead on the screens that use them (game over, the title's
+; scoreboard after the demo): the room is reloaded afterwards. Score = ScoreTh/Hu/Te.
+SK_BADDR_H  = $7F               ; board block $7F80 (the run record is at $7FE0)
+SK_BADDR_L  = $80
+BOARD_LEN   = 33
+BOARD_CHK   = 32
+BOARD_ENT   = 5
+BoardBuf    = $AF               ; 33 bytes $AF-$CF
+NameBuf     = $D0               ; the 3 letters being entered ($D0-$D2)
+
 ; ------------------------------------------------------------------------------
 ; I2C primitives. Between bits SCL is low; STOP/START leave the bus released/low.
 ; ------------------------------------------------------------------------------
@@ -308,9 +323,25 @@ SkService:
     beq SkCheckpoint
     dex
     beq .SkGO
+    dex
+    bne .SkBoard
     jmp SkTitle                 ; 4 = the title's score window
 .SkGO:
     jmp SkWriter                ; 3 = game over
+.SkBoard:                       ; X = op - 4 (>= 1): the SCOREBOARD ops 5-8 (below SkTitle)
+    dex
+    bne .SkB6
+    jmp SkBoardLoad             ; 5
+.SkB6:
+    dex
+    bne .SkB7
+    jmp SkBoardSave             ; 6
+.SkB7:
+    dex
+    bne .SkB8
+    jmp SkBoardRank             ; 7
+.SkB8:
+    jmp SkBoardInsert           ; 8
 
 
 SkBoot:
@@ -473,6 +504,195 @@ SkTitle:
     bpl .SkTHi
 .SkTdone:
     jmp ReturnPad
+
+; ------------------------------------------------------------------------------
+; SCOREBOARD ops (5-8). All return C=0 when they did something, C=1 otherwise.
+;   5 BOARD_LOAD   read the block into BoardBuf. C=1: no key. Blank or damaged data gives the
+;                  DEFAULT board (5 x "---" 000000) with C=0, so the screens never see garbage.
+;   6 BOARD_SAVE   complete magic + checksum and write BoardBuf (ACK-polled). C=1: not written
+;   7 BOARD_RANK   where would the score (ScoreTh..) go? SkT ($8B) = rank 0-4, C=0; C=1 = not on the board
+;                  (strictly better than an entry: a tie stays BELOW the older score)
+;   8 BOARD_INSERT put NameBuf + the score into that rank, the lower entries move down (the 5th falls
+;                  off). C=1 when the score does not qualify. No I2C: BOARD_SAVE writes it
+; ------------------------------------------------------------------------------
+SkBoardChk:                     ; A = $A5 eor BoardBuf[0..31]
+    lda #$A5
+    ldy #BOARD_CHK-1
+.SbS:
+    eor BoardBuf,y
+    dey
+    bpl .SbS
+    rts
+
+SkBoardLoad:
+    lda #0
+    sta SWCHA
+    sta SWACNT
+    jsr SkStart
+    lda #SK_CTRL_W
+    jsr SkSend
+    bcs .SbAbsent
+    lda #SK_BADDR_H
+    jsr SkSend
+    lda #SK_BADDR_L
+    jsr SkSend
+    jsr SkRestart
+    lda #SK_CTRL_R
+    jsr SkSend
+    ldy #0
+.SbRd:
+    sty SkL
+    cpy #BOARD_LEN-1            ; C=1 for the last byte: NACK it
+    jsr SkRecv
+    ldy SkL
+    sta BoardBuf,y
+    iny
+    cpy #BOARD_LEN
+    bne .SbRd
+    jsr SkStop
+    lda BoardBuf
+    cmp #$42
+    bne .SbDefault
+    lda BoardBuf+1
+    cmp #$01
+    bne .SbDefault
+    jsr SkBoardChk
+    cmp BoardBuf+BOARD_CHK
+    beq .SbOk
+.SbDefault:                     ; blank / foreign / damaged: five empty entries
+    ldx #BOARD_ENT*6-1
+    lda #0
+.SbZ:
+    sta BoardBuf+2,x
+    dex
+    bpl .SbZ
+    ldx #BOARD_ENT*6-6
+.SbNm:
+    lda #26                     ; '-'
+    sta BoardBuf+2,x
+    sta BoardBuf+3,x
+    sta BoardBuf+4,x
+    txa
+    sec
+    sbc #6
+    tax
+    bcs .SbNm
+.SbOk:
+    jmp SkOk
+.SbAbsent:
+    jsr SkStop
+    jmp SkNothing
+
+SkBoardSave:
+    lda #$42
+    sta BoardBuf
+    lda #$01
+    sta BoardBuf+1
+    jsr SkBoardChk
+    sta BoardBuf+BOARD_CHK
+    jsr SkStart
+    lda #SK_CTRL_W
+    jsr SkSend
+    bcs .SbWfail
+    lda #SK_BADDR_H
+    jsr SkSend
+    lda #SK_BADDR_L
+    jsr SkSend
+    ldy #0
+.SbWr:
+    sty SkL
+    lda BoardBuf,y
+    jsr SkSend
+    ldy SkL
+    iny
+    cpy #BOARD_LEN
+    bne .SbWr
+    jsr SkStop
+    lda #255
+    sta SkL                     ; poll the write cycle (<= 5 ms)
+.SbPoll:
+    jsr SkStart
+    lda #SK_CTRL_W
+    jsr SkSend
+    jsr SkStop                  ; (keeps C)
+    bcc .SbWdone
+    dec SkL
+    bne .SbPoll
+.SbWfail:
+    jsr SkStop
+    jmp SkNothing
+.SbWdone:
+    jmp SkOk
+
+SkBoardRank:
+    jsr SkRank
+    bcc .SbRk
+    jmp SkNothing               ; (A = $FF)
+.SbRk:
+    sta SkT                     ; the rank (SkRelease keeps SkT; A is clobbered by the bus release)
+    jmp SkOk
+
+; X = 6 * rank, A = rank, C=0; C=1 and A = $FF when the score is not on the board
+SkRank:
+    ldx #0
+    stx SkL                     ; rank counter
+.SrEnt:
+    lda ScoreTh
+    cmp BoardBuf+5,x            ; entry's score: offset 2 + 3 + 6i
+    bne .SrD
+    lda ScoreHu
+    cmp BoardBuf+6,x
+    bne .SrD
+    lda ScoreTe
+    cmp BoardBuf+7,x
+    beq .SrNext                 ; equal: the older one stays above
+.SrD:
+    bcs .SrHit                  ; strictly greater: it goes here
+.SrNext:
+    inc SkL
+    txa
+    clc
+    adc #6
+    tax
+    cpx #BOARD_ENT*6
+    bcc .SrEnt
+    lda #$FF
+    sec
+    rts
+.SrHit:
+    lda SkL
+    clc
+    rts
+
+SkBoardInsert:
+    jsr SkRank
+    bcc .SiGo
+    jmp SkNothing
+.SiGo:
+    txa
+    clc
+    adc #2
+    sta SkB                     ; first byte of the entry that moves down
+    ldy #BOARD_ENT*6+1-6        ; last byte of entry 4 (the 5th entry is dropped)
+.SiSh:
+    lda BoardBuf,y
+    sta BoardBuf+6,y
+    dey
+    cpy SkB
+    bcs .SiSh
+    lda NameBuf
+    sta BoardBuf+2,x
+    lda NameBuf+1
+    sta BoardBuf+3,x
+    lda NameBuf+2
+    sta BoardBuf+4,x
+    lda ScoreTh
+    sta BoardBuf+5,x
+    lda ScoreHu
+    sta BoardBuf+6,x
+    lda ScoreTe
+    sta BoardBuf+7,x
+    jmp SkOk
 
 ; ---- the SHAPE STEP of the room load (moved from bank3 2026-11-10, from bank7 to bank4 (the models share bank4) 2026-11-14) ------------------
 ; bank3 B3RoomBlocks (at $F453) does `sta BK_MODELS`; the next fetch (+3) is the jmp below.

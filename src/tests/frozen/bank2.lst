@@ -513,10 +513,10 @@
     215  f0cb		       85 0c		      sta	REFP1
     216  f0cd		       a2 00		      ldx	#0
     217  f0cf		       a9 29		      lda	#41
-    218  f0d1		       20 47 f8 	      jsr	SetObjectXPos_b1
+    218  f0d1		       20 61 f8 	      jsr	SetObjectXPos_b1
     219  f0d4		       a2 01		      ldx	#1
     220  f0d6		       a9 39		      lda	#57
-    221  f0d8		       20 47 f8 	      jsr	SetObjectXPos_b1
+    221  f0d8		       20 61 f8 	      jsr	SetObjectXPos_b1
     222  f0db		       85 02		      sta	WSYNC
     223  f0dd		       85 2a		      sta	HMOVE
     224  f0df		       a9 f1		      lda	#>TitleFont
@@ -576,10 +576,10 @@
     278  f147		       85 05		      sta	NUSIZ1
     279  f149		       a2 00		      ldx	#0
     280  f14b		       a9 3c		      lda	#60
-    281  f14d		       20 47 f8 	      jsr	SetObjectXPos_b1
+    281  f14d		       20 61 f8 	      jsr	SetObjectXPos_b1
     282  f150		       a2 01		      ldx	#1
     283  f152		       a9 44		      lda	#68
-    284  f154		       20 47 f8 	      jsr	SetObjectXPos_b1
+    284  f154		       20 61 f8 	      jsr	SetObjectXPos_b1
     285  f157		       85 02		      sta	WSYNC
     286  f159		       85 2a		      sta	HMOVE
     287  f15b		       a9 0e		      lda	#NC_0E
@@ -1241,9 +1241,9 @@
     929  f5bb
     930  f5bb				   .BarRedSetup
     931  f5bb		       a4 9b		      ldy	BarIdx	; precomputed (BarLevel+7)>>3, synced in kernel overscan
-    932  f5bd		       b9 57 f8 	      lda	BarDelayTable,Y
+    932  f5bd		       b9 71 f8 	      lda	BarDelayTable,Y
     933  f5c0		       85 ee		      sta	DelayCnt
-    934  f5c2		       b9 66 f8 	      lda	BarFineTable,Y
+    934  f5c2		       b9 80 f8 	      lda	BarFineTable,Y
     935  f5c5		       85 ef		      sta	FineCnt
     936  f5c7		       a0 44		      ldy	#NC_44	; red (hue 4, luma 2) for sty COLUPF
     937  f5c9		       a5 ef		      lda	FineCnt
@@ -1435,13 +1435,13 @@
    1123  f6b8		       85 0a		      sta	CTRLPF
    1124  f6ba		       a9 0c		      lda	#12	; P0 base X: lives 1-4
    1125  f6bc		       a2 00		      ldx	#0
-   1126  f6be		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1126  f6be		       20 61 f8 	      jsr	SetObjectXPos_b1
    1127  f6c1		       a9 2f		      lda	#47	; P1: lives 5-8, flush right of P0 (12 + 4 x 8)
    1128  f6c3		       a2 01		      ldx	#1
-   1129  f6c5		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1129  f6c5		       20 61 f8 	      jsr	SetObjectXPos_b1
    1130  f6c8		       a9 84		      lda	#132	; the BALL: the key square, right side of the row
    1131  f6ca		       a2 04		      ldx	#4	; selector 4 = RESBL/HMBL
-   1132  f6cc		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1132  f6cc		       20 61 f8 	      jsr	SetObjectXPos_b1
    1133  f6cf							; NO work between the ball's SetObjectXPos and the WSYNC: the X=132 div15 loop
    1134  f6cf							; returns late in its line, and 12 cycles of index code there cost a whole
    1135  f6cf							; scanline (frames 273, 2026-10-27). Both patterns come straight from tables
@@ -1450,9 +1450,9 @@
    1138  f6cf		       85 02		      sta	WSYNC
    1139  f6d1		       85 2a		      sta	HMOVE
    1140  f6d3		       a6 ac		      ldx	PlayerLives	; 0..8
-   1141  f6d5		       bd 2d f8 	      lda	SquarePat,X	; P0: min(lives,4) squares
+   1141  f6d5		       bd 47 f8 	      lda	SquarePat,X	; P0: min(lives,4) squares
    1142  f6d8		       85 1b		      sta	GRP0
-   1143  f6da		       bd 36 f8 	      lda	LivesP1,X	; P1: max(lives-4,0) squares
+   1143  f6da		       bd 50 f8 	      lda	LivesP1,X	; P1: max(lives-4,0) squares
    1144  f6dd		       85 1c		      sta	GRP1
    1145  f6df		       a5 a7		      lda	LevelStartRoom	; key ball: only while KeyHeld
    1146  f6e1		       10 08		      bpl	.LivesNoKey
@@ -1479,7 +1479,7 @@
    1167  f700		       a5 f0		      lda	PlayerBombs
    1168  f702		       29 07		      and	#%00000111	; b7-3 = the raft's ramp state, not bombs (see kernel)
    1169  f704		       aa		      tax
-   1170  f705		       bd 2d f8 	      lda	SquarePat,X	; P0 is QUAD size: 4 squares on bits 7/5/3/1 (8 px pitch)
+   1170  f705		       bd 47 f8 	      lda	SquarePat,X	; P0 is QUAD size: 4 squares on bits 7/5/3/1 (8 px pitch)
    1171  f708		       85 e0		      sta	HudPatB
    1172  f70a		       a9 07		      lda	#7
    1173  f70c		       a0 00		      ldy	#0
@@ -1497,7 +1497,7 @@
    1185  f71f		       4a		      lsr
    1186  f720		       29 07		      and	#%00000111	; b6-4 = miners still to rescue
    1187  f722		       aa		      tax
-   1188  f723		       bd 3f f8 	      lda	MinerPat,X
+   1188  f723		       bd 59 f8 	      lda	MinerPat,X
    1189  f726		       85 e2		      sta	HudPatM
    1190  f728
    1191  f728							; ====================================================================
@@ -1512,7 +1512,7 @@
    1200  f728							; after cycle ~66 plus 10c of setup would put that WSYNC on the NEXT line.
    1201  f728		       a9 0c		      lda	#12	; P0 base
    1202  f72a		       a2 00		      ldx	#0
-   1203  f72c		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1203  f72c		       20 61 f8 	      jsr	SetObjectXPos_b1
    1204  f72f		       a9 46		      lda	#NC_46	; red bombs
    1205  f731		       85 06		      sta	COLUP0
    1206  f733		       a9 54		      lda	#NC_54	; purple: the miners still to rescue (user 2026-10-26)
@@ -1523,10 +1523,10 @@
    1211  f73d		       85 05		      sta	NUSIZ1	; P1 quad: the miner squares, right aligned
    1212  f73f		       a9 31		      lda	#49	; M0: the 5th bomb, 4 squares right of P0 (a missile strobes ~5 px early)
    1213  f741		       a2 02		      ldx	#2
-   1214  f743		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1214  f743		       20 61 f8 	      jsr	SetObjectXPos_b1
    1215  f746		       a9 7e		      lda	#126	; P1: 32 px quad sprite, squares on bits 4/2/0 (ends ~151, mirrors the left margin)
    1216  f748		       a2 01		      ldx	#1
-   1217  f74a		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1217  f74a		       20 61 f8 	      jsr	SetObjectXPos_b1
    1218  f74d		       85 02		      sta	WSYNC
    1219  f74f		       85 2a		      sta	HMOVE
    1220  f751		       a5 e0		      lda	HudPatB
@@ -1584,10 +1584,10 @@
    1272  f794							; P0 at pixel 60, P1 at pixel 68 (shifted 4px right to fix pipeline timing)
    1273  f794		       a9 3c		      lda	#60
    1274  f796		       a2 00		      ldx	#0
-   1275  f798		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1275  f798		       20 61 f8 	      jsr	SetObjectXPos_b1
    1276  f79b		       a9 44		      lda	#68
    1277  f79d		       a2 01		      ldx	#1
-   1278  f79f		       20 47 f8 	      jsr	SetObjectXPos_b1
+   1278  f79f		       20 61 f8 	      jsr	SetObjectXPos_b1
    1279  f7a2		       85 02		      sta	WSYNC
    1280  f7a4		       85 2a		      sta	HMOVE
    1281  f7a6
@@ -1673,640 +1673,644 @@
    1361  f802							; --- Return to bank0 via fold-pad ---
    1362  f802		       4c 70 fc 	      jmp	$FC70
    1363  f805
-   1364  f805							; Level banner digits * 8 for the 1-based number Level+1 (indexed by Level, 0..19).
-   1365  f805		       08 10 18 20*LvOnes8    .byte.b	8,16,24,32,40,48,56,64,72,0,8,16,24,32,40,48,56,64,72,0
-   1366  f819		       00 00 00 00*LvTens8    .byte.b	0,0,0,0,0,0,0,0,0,8,8,8,8,8,8,8,8,8,8,16
-   1367  f82d
-   1368  f82d							; HUD squares (2026-10-26): QUAD-size players, one pattern bit = 4 px, so squares
-   1369  f82d							; on every other bit sit 8 px apart. SquarePat[n] = n squares from the left
-   1370  f82d							; (lives 0..4 per player, P0 then P1 = up to 8; bombs 0..5; the 5th bomb is missile 0). MinerPat[mask] = the
-   1371  f82d							; miners still to rescue (LevelStartRoom b6-4 popcount) packed to the RIGHT end
-   1372  f82d							; of the 32 px sprite (P1 at X 128), so the row reads right aligned.
-   1373  f82d				   SquarePat
-   1374  f82d		       00 80 a0 a8*	      .byte.b	$00,$80,$A0,$A8,$AA,$AA,$AA,$AA,$AA	; [4..8] P0 stays full for lives 5-8
-   1375  f836				   LivesP1		; P1 = the lives beyond P0's 4 squares (X 44)
-   1376  f836		       00 00 00 00*	      .byte.b	$00,$00,$00,$00,$00,$80,$A0,$A8,$AA
-   1377  f83f				   MinerPat
-   1378  f83f		       00 01 01 05*	      .byte.b	$00,$01,$01,$05,$01,$05,$05,$15
-   1379  f847
-   1380  f847							; ========================================================================
-   1381  f847							; SetObjectXPos — Andrew Davie algorithm (page-aligned table)
-   1382  f847							; X=0 positions P0, X=1 positions P1
-   1383  f847							; A = pixel position (0-159)
-   1384  f847							; ========================================================================
-   1385  f847				   SetObjectXPos_b1
-   1386  f847		       85 02		      sta	WSYNC
-   1387  f849		       38		      sec
-   1388  f84a				   .Div15Loop
-   1389  f84a		       e9 0f		      sbc	#15
-   1390  f84c		       b0 fc		      bcs	.Div15Loop
-   1391  f84e		       a8		      tay
-   1392  f84f		       b9 0f fe 	      lda	fineAdjustTable_b1,Y
-   1393  f852		       95 20		      sta	HMP0,X
-   1394  f854		       95 10		      sta	RESP0,X
-   1395  f856		       60		      rts
-   1396  f857
-   1397  f857							; Bar H3c tables (B=0..120): content ≤71c (WSYNC 3c fits in 76).
-   1398  f857							; Paths (cycles after WSYNC → sty red): F=0 slim 12+5A; F=1 slim+nop 14+5A;
-   1399  f857							; F=2 full 20+5A; F=3 full 30+5A; F=4 full 31+5A (A=0 special-cased).
-   1400  f857							; D2 (2026-10-16): both tables were EXACTLY period-8 ([1-8],[9-16],…) so
-   1401  f857							; they shrank 121→15 entries, indexed (B+7)>>3 (see the reader). Entry 0 =
-   1402  f857							; B=0; entry g≥1 = B in [8(g-1)+1, 8g]. Verified against the old 121B blobs.
-   1403  f857				   BarDelayTable		; (B+7)>>3, 15 entries
-   1404  f857		       00 02 03 02*	      .byte.b	0, 2,3,2,4,5,2,5,7,8,5,8,10,11,8
-   1405  f866				   BarFineTable 		; (B+7)>>3, 15 entries; ∈{0,1,2,3,4}
-   1406  f866		       02 01 00 02*	      .byte.b	2, 1,0,2,1,0,4,2,1,0,4,2,1,0,4
-   1407  f875
-   1408  f875							; Raft + StripBlastCheck moved to the gameplay bank (bank 3).
-   1409  f875
-   1410  f875							; ========================================================================
-   1411  f875							; Leaf routines relocated from bank0 — batch A, sounds (leaf_move_plan)
-   1412  f875							; Entry targets for bank0 CallPads; every tail jmps ReturnPad at $FBF8
-   1413  f875							; (byte-identical pad in both banks — pha/lda/sta/pla/rts).
-   1414  f875							; ========================================================================
-   1415  f875		       00 00 00 00*	      .ds	$F9C0 - *, 0
-   1416  f9c0
-   1417  f9c0		       00 0f	   JET_AUD_BASE =	$0F	; mirrors kernel.asm EQU (value guarded by tests)
-   1418  f9c0		       00 08	   JET_AUD_VOL =	$08
-   1419  f9c0		       00 02	   LASER_AUD_C =	2	; mirrors kernel.asm EQU: div-15 tone = low pitch
-   1420  f9c0		       00 09	   LASER_AUD_V =	9
-   1421  f9c0
-   1422  f9c0
-   1423  f9c0				   UpdateBombSound
-   1424  f9c0		       a5 f1		      lda	BombSnd
-   1425  f9c2		       f0 04		      beq	.UBSSilence
-   1426  f9c4		       c6 f1		      dec	BombSnd
-   1427  f9c6		       d0 04		      bne	.UBSDone
-   1428  f9c8				   .UBSSilence
-   1429  f9c8		       a9 00		      lda	#0
-   1430  f9ca		       85 19		      sta	AUDV0
-   1431  f9cc				   .UBSDone
-   1432  f9cc		       4c f8 fb 	      jmp	ReturnPad
-   1433  f9cf
-   1434  f9cf				   UpdateJetSound
-   1435  f9cf		       a5 8a		      lda	DropTarget	; spawn drop-in: engine buzz while falling
-   1436  f9d1		       d0 0b		      bne	.JetOn	;   (no Up held — DropArm zeroes JetPower)
-   1437  f9d3		       ad 80 02 	      lda	SWCHA
-   1438  f9d6		       29 10		      and	#%00010000	; D4 = up (0 = pressed)
-   1439  f9d8		       f0 04		      beq	.JetOn
-   1440  f9da		       a9 00		      lda	#0	; throttle off -> mute engine
-   1441  f9dc		       f0 1d		      beq	.JetStore	; A=0 -> Z set, always taken (byte-neutral)
-   1442  f9de				   .JetOn
-   1443  f9de		       a9 01		      lda	#1	; 4-bit poly = raspy engine buzz
-   1444  f9e0		       85 16		      sta	AUDC1
-   1445  f9e2		       a5 96		      lda	JetPower
-   1446  f9e4		       4a		      lsr
-   1447  f9e5		       4a		      lsr
-   1448  f9e6		       4a		      lsr		; JetPower/8 = 0..4 (revs with thrust)
-   1449  f9e7		       49 ff		      eor	#$ff
-   1450  f9e9		       18		      clc
-   1451  f9ea		       69 01		      adc	#1	; A = -(JetPower/8)
-   1452  f9ec		       18		      clc
-   1453  f9ed		       69 0f		      adc	#JET_AUD_BASE	; A = base - JetPower/8
-   1454  f9ef		       aa		      tax
-   1455  f9f0		       a5 ad		      lda	TickCounter
-   1456  f9f2		       4a		      lsr		; C = TickCounter bit0 (was and #1)
-   1457  f9f3		       90 01		      bcc	.JetWob	;   parity wobble -1 every other frame (30 Hz)
-   1458  f9f5		       ca		      dex		; (bcc = old beq; dex when bit0 set)
-   1459  f9f6				   .JetWob
-   1460  f9f6		       8a		      txa
-   1461  f9f7		       85 18		      sta	AUDF1
-   1462  f9f9		       a9 08		      lda	#JET_AUD_VOL
-   1463  f9fb				   .JetStore
-   1464  f9fb		       85 1a		      sta	AUDV1
-   1465  f9fd		       4c f8 fb 	      jmp	ReturnPad
-   1466  fa00
-   1467  fa00				   BombSndDrop
-   1468  fa00		       a9 06		      lda	#6
-   1469  fa02		       85 f1		      sta	BombSnd
-   1470  fa04		       a9 04		      lda	#4	; square
-   1471  fa06		       85 15		      sta	AUDC0
-   1472  fa08		       a9 0a		      lda	#10
-   1473  fa0a		       85 17		      sta	AUDF0
-   1474  fa0c		       a9 08		      lda	#8
-   1475  fa0e		       85 19		      sta	AUDV0
-   1476  fa10		       4c f8 fb 	      jmp	ReturnPad
-   1477  fa13
-   1478  fa13				   BombSndExplode
-   1479  fa13		       a9 1e		      lda	#30
-   1480  fa15		       85 f1		      sta	BombSnd
-   1481  fa17		       a9 08		      lda	#8	; noise
-   1482  fa19		       85 15		      sta	AUDC0
-   1483  fa1b		       a9 00		      lda	#0
-   1484  fa1d		       85 17		      sta	AUDF0
-   1485  fa1f		       a9 0a		      lda	#10
-   1486  fa21		       85 19		      sta	AUDV0
-   1487  fa23		       4c f8 fb 	      jmp	ReturnPad
-   1488  fa26
-   1489  fa26							; ========================================================================
-   1490  fa26							; Leaf routines relocated from bank0 — batch B (leaf_move_plan)
-   1491  fa26							; ========================================================================
+   1364  f805							; Level banner digits * 8 for the 1-based number Level+1 (indexed by Level, 0..31; entry 32 = the attract demo
+   1365  f805							; room: two blank glyphs ($50 = glyph 10). The table stopped at level 20 until 2026-12-09: levels 21-32 read
+   1366  f805							; whatever followed it, a garbled "LVO O" banner.
+   1367  f805		       08 10 18 20*LvOnes8    .byte.b	8,16,24,32,40,48,56,64,72,0,8,16,24,32,40,48,56,64,72,0
+   1368  f819		       08 10 18 20*	      .byte.b	8,16,24,32,40,48,56,64,72,0,8,16,80
+   1369  f826		       00 00 00 00*LvTens8    .byte.b	0,0,0,0,0,0,0,0,0,8,8,8,8,8,8,8,8,8,8,16
+   1370  f83a		       10 10 10 10*	      .byte.b	16,16,16,16,16,16,16,16,16,24,24,24,80
+   1371  f847
+   1372  f847							; HUD squares (2026-10-26): QUAD-size players, one pattern bit = 4 px, so squares
+   1373  f847							; on every other bit sit 8 px apart. SquarePat[n] = n squares from the left
+   1374  f847							; (lives 0..4 per player, P0 then P1 = up to 8; bombs 0..5; the 5th bomb is missile 0). MinerPat[mask] = the
+   1375  f847							; miners still to rescue (LevelStartRoom b6-4 popcount) packed to the RIGHT end
+   1376  f847							; of the 32 px sprite (P1 at X 128), so the row reads right aligned.
+   1377  f847				   SquarePat
+   1378  f847		       00 80 a0 a8*	      .byte.b	$00,$80,$A0,$A8,$AA,$AA,$AA,$AA,$AA	; [4..8] P0 stays full for lives 5-8
+   1379  f850				   LivesP1		; P1 = the lives beyond P0's 4 squares (X 44)
+   1380  f850		       00 00 00 00*	      .byte.b	$00,$00,$00,$00,$00,$80,$A0,$A8,$AA
+   1381  f859				   MinerPat
+   1382  f859		       00 01 01 05*	      .byte.b	$00,$01,$01,$05,$01,$05,$05,$15
+   1383  f861
+   1384  f861							; ========================================================================
+   1385  f861							; SetObjectXPos — Andrew Davie algorithm (page-aligned table)
+   1386  f861							; X=0 positions P0, X=1 positions P1
+   1387  f861							; A = pixel position (0-159)
+   1388  f861							; ========================================================================
+   1389  f861				   SetObjectXPos_b1
+   1390  f861		       85 02		      sta	WSYNC
+   1391  f863		       38		      sec
+   1392  f864				   .Div15Loop
+   1393  f864		       e9 0f		      sbc	#15
+   1394  f866		       b0 fc		      bcs	.Div15Loop
+   1395  f868		       a8		      tay
+   1396  f869		       b9 0f fe 	      lda	fineAdjustTable_b1,Y
+   1397  f86c		       95 20		      sta	HMP0,X
+   1398  f86e		       95 10		      sta	RESP0,X
+   1399  f870		       60		      rts
+   1400  f871
+   1401  f871							; Bar H3c tables (B=0..120): content ≤71c (WSYNC 3c fits in 76).
+   1402  f871							; Paths (cycles after WSYNC → sty red): F=0 slim 12+5A; F=1 slim+nop 14+5A;
+   1403  f871							; F=2 full 20+5A; F=3 full 30+5A; F=4 full 31+5A (A=0 special-cased).
+   1404  f871							; D2 (2026-10-16): both tables were EXACTLY period-8 ([1-8],[9-16],…) so
+   1405  f871							; they shrank 121→15 entries, indexed (B+7)>>3 (see the reader). Entry 0 =
+   1406  f871							; B=0; entry g≥1 = B in [8(g-1)+1, 8g]. Verified against the old 121B blobs.
+   1407  f871				   BarDelayTable		; (B+7)>>3, 15 entries
+   1408  f871		       00 02 03 02*	      .byte.b	0, 2,3,2,4,5,2,5,7,8,5,8,10,11,8
+   1409  f880				   BarFineTable 		; (B+7)>>3, 15 entries; ∈{0,1,2,3,4}
+   1410  f880		       02 01 00 02*	      .byte.b	2, 1,0,2,1,0,4,2,1,0,4,2,1,0,4
+   1411  f88f
+   1412  f88f							; Raft + StripBlastCheck moved to the gameplay bank (bank 3).
+   1413  f88f
+   1414  f88f							; ========================================================================
+   1415  f88f							; Leaf routines relocated from bank0 — batch A, sounds (leaf_move_plan)
+   1416  f88f							; Entry targets for bank0 CallPads; every tail jmps ReturnPad at $FBF8
+   1417  f88f							; (byte-identical pad in both banks — pha/lda/sta/pla/rts).
+   1418  f88f							; ========================================================================
+   1419  f88f		       00 00 00 00*	      .ds	$F9C0 - *, 0
+   1420  f9c0
+   1421  f9c0		       00 0f	   JET_AUD_BASE =	$0F	; mirrors kernel.asm EQU (value guarded by tests)
+   1422  f9c0		       00 08	   JET_AUD_VOL =	$08
+   1423  f9c0		       00 02	   LASER_AUD_C =	2	; mirrors kernel.asm EQU: div-15 tone = low pitch
+   1424  f9c0		       00 09	   LASER_AUD_V =	9
+   1425  f9c0
+   1426  f9c0
+   1427  f9c0				   UpdateBombSound
+   1428  f9c0		       a5 f1		      lda	BombSnd
+   1429  f9c2		       f0 04		      beq	.UBSSilence
+   1430  f9c4		       c6 f1		      dec	BombSnd
+   1431  f9c6		       d0 04		      bne	.UBSDone
+   1432  f9c8				   .UBSSilence
+   1433  f9c8		       a9 00		      lda	#0
+   1434  f9ca		       85 19		      sta	AUDV0
+   1435  f9cc				   .UBSDone
+   1436  f9cc		       4c f8 fb 	      jmp	ReturnPad
+   1437  f9cf
+   1438  f9cf				   UpdateJetSound
+   1439  f9cf		       a5 8a		      lda	DropTarget	; spawn drop-in: engine buzz while falling
+   1440  f9d1		       d0 0b		      bne	.JetOn	;   (no Up held — DropArm zeroes JetPower)
+   1441  f9d3		       ad 80 02 	      lda	SWCHA
+   1442  f9d6		       29 10		      and	#%00010000	; D4 = up (0 = pressed)
+   1443  f9d8		       f0 04		      beq	.JetOn
+   1444  f9da		       a9 00		      lda	#0	; throttle off -> mute engine
+   1445  f9dc		       f0 1d		      beq	.JetStore	; A=0 -> Z set, always taken (byte-neutral)
+   1446  f9de				   .JetOn
+   1447  f9de		       a9 01		      lda	#1	; 4-bit poly = raspy engine buzz
+   1448  f9e0		       85 16		      sta	AUDC1
+   1449  f9e2		       a5 96		      lda	JetPower
+   1450  f9e4		       4a		      lsr
+   1451  f9e5		       4a		      lsr
+   1452  f9e6		       4a		      lsr		; JetPower/8 = 0..4 (revs with thrust)
+   1453  f9e7		       49 ff		      eor	#$ff
+   1454  f9e9		       18		      clc
+   1455  f9ea		       69 01		      adc	#1	; A = -(JetPower/8)
+   1456  f9ec		       18		      clc
+   1457  f9ed		       69 0f		      adc	#JET_AUD_BASE	; A = base - JetPower/8
+   1458  f9ef		       aa		      tax
+   1459  f9f0		       a5 ad		      lda	TickCounter
+   1460  f9f2		       4a		      lsr		; C = TickCounter bit0 (was and #1)
+   1461  f9f3		       90 01		      bcc	.JetWob	;   parity wobble -1 every other frame (30 Hz)
+   1462  f9f5		       ca		      dex		; (bcc = old beq; dex when bit0 set)
+   1463  f9f6				   .JetWob
+   1464  f9f6		       8a		      txa
+   1465  f9f7		       85 18		      sta	AUDF1
+   1466  f9f9		       a9 08		      lda	#JET_AUD_VOL
+   1467  f9fb				   .JetStore
+   1468  f9fb		       85 1a		      sta	AUDV1
+   1469  f9fd		       4c f8 fb 	      jmp	ReturnPad
+   1470  fa00
+   1471  fa00				   BombSndDrop
+   1472  fa00		       a9 06		      lda	#6
+   1473  fa02		       85 f1		      sta	BombSnd
+   1474  fa04		       a9 04		      lda	#4	; square
+   1475  fa06		       85 15		      sta	AUDC0
+   1476  fa08		       a9 0a		      lda	#10
+   1477  fa0a		       85 17		      sta	AUDF0
+   1478  fa0c		       a9 08		      lda	#8
+   1479  fa0e		       85 19		      sta	AUDV0
+   1480  fa10		       4c f8 fb 	      jmp	ReturnPad
+   1481  fa13
+   1482  fa13				   BombSndExplode
+   1483  fa13		       a9 1e		      lda	#30
+   1484  fa15		       85 f1		      sta	BombSnd
+   1485  fa17		       a9 08		      lda	#8	; noise
+   1486  fa19		       85 15		      sta	AUDC0
+   1487  fa1b		       a9 00		      lda	#0
+   1488  fa1d		       85 17		      sta	AUDF0
+   1489  fa1f		       a9 0a		      lda	#10
+   1490  fa21		       85 19		      sta	AUDV0
+   1491  fa23		       4c f8 fb 	      jmp	ReturnPad
    1492  fa26
-   1493  fa26							; GetConnIdx RETIRED (C3, 2026-10-20): the four exit handlers moved to
-   1494  fa26							; bank2 and read the connection record in-bank (LevelConnB2), so this pad's
-   1495  fa26							; body had no caller. Deleting it (plus the bank0 `sta` half and this bank's
-   1496  fa26							; `jmp` half) reclaimed 15 B here and removed a live-but-uncalled pad.
-   1497  fa26
-   1498  fa26							; ClearPFColumn/BombClearMask moved to the gameplay bank (bank 3).
-   1499  fa26
-   1500  fa26							; AddScore — add BCD amount in A (e.g. #$50, #$75) to HUD score.
-   1501  fa26							; Score = THREE packed-BCD bytes, 6 digits, max 999,999 (user 2026-10-27; it was
-   1502  fa26							; one binary thousands digit = 9,999, and level 1 alone is worth ~1,200):
-   1503  fa26							;   ScoreTe = tens|ones   ScoreHu = thousands|hundreds   ScoreTh = 100k|10k
-   1504  fa26							; Real 6502 BCD add — SED/ADC/CLD straight-line: D is cleared before any
-   1505  fa26							; jsr, the 2600 has no interrupts, and nothing here restores D via plp
-   1506  fa26							; (the 2026-09-23 decimal-mode rule). The old BINARY fix-up missed nibble-level
-   1507  fa26							; overflow: $25+$75 = $9A stored raw -> glyph index 10 -> the solid-block score
-   1508  fa26							; digit (screenshots/score_issue_002.png).
-   1509  fa26							; A carry out of ScoreTe (>= 100 points) is rare, so it jumps to AddScoreCarry
-   1510  fa26							; (in the $FABB fill) which ripples it up and awards the EXTRA LIFE.
-   1511  fa26							; SIZE PIN: routine runs exactly 40 bytes (UpdateLaserSound's pad target follows).
-   1512  fa26				   AddScore
-   1513  fa26		       f8		      sed
-   1514  fa27		       18		      clc
-   1515  fa28		       65 f5		      adc	ScoreTe
-   1516  fa2a		       85 f5		      sta	ScoreTe
-   1517  fa2c		       90 03		      bcc	.ASdone	; the common case: no carry out of tens/ones
-   1518  fa2e		       4c 76 fa 	      jmp	AddScoreCarry	; D is still set here, C = 1
-   1519  fa31				   .ASdone
-   1520  fa31		       d8		      cld
-   1521  fa32		       4c f8 fb 	      jmp	ReturnPad
-   1522  fa35		       ea ea ea ea*	      .ds	AddScore + 40 - *, $EA	; byte-pin (see SIZE PIN above)
-   1523  fa4e
-   1524  fa4e							; UpdateLaserSound — low "zoom" tone on channel 0 while fire is held.
-   1525  fa4e							; Call order in bank0 overscan: UpdateBombSound, UpdateJetSound, this — so
-   1526  fa4e							; AUDV0 is already forced to 0 by UpdateBombSound when BombSnd = 0, which is
-   1527  fa4e							; exactly what silence-on-release needs (this routine then does nothing).
-   1528  fa4e							; Bomb events own ch0 (BombSnd > 0 -> skip) so blip/explosion stay audible.
-   1529  fa4e							; Pitch sweeps AUDF 4..14 on the free-running frame clock: AUDC=2 divides by
-   1530  fa4e							; 15, so f = 31400/((AUDF+1)*15) = 419..140 Hz (low). Triangle, 8 steps x
-   1531  fa4e							; 8 frames = 1.07 s per cycle, no audible wrap jump.
-   1532  fa4e							; Clobbers A/X; Y preserved. No ZP writes.
-   1533  fa4e				   UpdateLaserSound
-   1534  fa4e		       a5 f1		      lda	BombSnd
-   1535  fa50		       d0 19		      bne	.ULSOut	; bomb event owns channel 0
-   1536  fa52		       a5 c0		      lda	LaserState
-   1537  fa54		       10 15		      bpl	.ULSOut	; fire released -> ch0 stays silent
-   1538  fa56		       a5 c2		      lda	EnemyRamP
-   1539  fa58		       4a		      lsr
-   1540  fa59		       4a		      lsr
-   1541  fa5a		       4a		      lsr		; /8 frames per sweep step
-   1542  fa5b		       29 07		      and	#7
-   1543  fa5d		       aa		      tax
-   1544  fa5e		       bd 6e fa 	      lda	LaserFreqTable,X
-   1545  fa61		       85 17		      sta	AUDF0
-   1546  fa63		       a9 02		      lda	#LASER_AUD_C
-   1547  fa65		       85 15		      sta	AUDC0
-   1548  fa67		       a9 09		      lda	#LASER_AUD_V
-   1549  fa69		       85 19		      sta	AUDV0
-   1550  fa6b				   .ULSOut
-   1551  fa6b		       4c f8 fb 	      jmp	ReturnPad
-   1552  fa6e
-   1553  fa6e				   LaserFreqTable
-   1554  fa6e		       04 07 0a 0c*	      .byte.b	4,7,10,12,14,12,10,7
-   1555  fa76
-   1556  fa76							; (PairGone RETIRED, plan 5.1b 2026-10-20: the cell punch guards a repeat
-   1557  fa76							;  blast on the PF buffer itself — the punched cell pair is empty, so a
-   1558  fa76							;  second blast in the same room cannot score again. No rect idx4, no mask.)
+   1493  fa26							; ========================================================================
+   1494  fa26							; Leaf routines relocated from bank0 — batch B (leaf_move_plan)
+   1495  fa26							; ========================================================================
+   1496  fa26
+   1497  fa26							; GetConnIdx RETIRED (C3, 2026-10-20): the four exit handlers moved to
+   1498  fa26							; bank2 and read the connection record in-bank (LevelConnB2), so this pad's
+   1499  fa26							; body had no caller. Deleting it (plus the bank0 `sta` half and this bank's
+   1500  fa26							; `jmp` half) reclaimed 15 B here and removed a live-but-uncalled pad.
+   1501  fa26
+   1502  fa26							; ClearPFColumn/BombClearMask moved to the gameplay bank (bank 3).
+   1503  fa26
+   1504  fa26							; AddScore — add BCD amount in A (e.g. #$50, #$75) to HUD score.
+   1505  fa26							; Score = THREE packed-BCD bytes, 6 digits, max 999,999 (user 2026-10-27; it was
+   1506  fa26							; one binary thousands digit = 9,999, and level 1 alone is worth ~1,200):
+   1507  fa26							;   ScoreTe = tens|ones   ScoreHu = thousands|hundreds   ScoreTh = 100k|10k
+   1508  fa26							; Real 6502 BCD add — SED/ADC/CLD straight-line: D is cleared before any
+   1509  fa26							; jsr, the 2600 has no interrupts, and nothing here restores D via plp
+   1510  fa26							; (the 2026-09-23 decimal-mode rule). The old BINARY fix-up missed nibble-level
+   1511  fa26							; overflow: $25+$75 = $9A stored raw -> glyph index 10 -> the solid-block score
+   1512  fa26							; digit (screenshots/score_issue_002.png).
+   1513  fa26							; A carry out of ScoreTe (>= 100 points) is rare, so it jumps to AddScoreCarry
+   1514  fa26							; (in the $FABB fill) which ripples it up and awards the EXTRA LIFE.
+   1515  fa26							; SIZE PIN: routine runs exactly 40 bytes (UpdateLaserSound's pad target follows).
+   1516  fa26				   AddScore
+   1517  fa26		       f8		      sed
+   1518  fa27		       18		      clc
+   1519  fa28		       65 f5		      adc	ScoreTe
+   1520  fa2a		       85 f5		      sta	ScoreTe
+   1521  fa2c		       90 03		      bcc	.ASdone	; the common case: no carry out of tens/ones
+   1522  fa2e		       4c 76 fa 	      jmp	AddScoreCarry	; D is still set here, C = 1
+   1523  fa31				   .ASdone
+   1524  fa31		       d8		      cld
+   1525  fa32		       4c f8 fb 	      jmp	ReturnPad
+   1526  fa35		       ea ea ea ea*	      .ds	AddScore + 40 - *, $EA	; byte-pin (see SIZE PIN above)
+   1527  fa4e
+   1528  fa4e							; UpdateLaserSound — low "zoom" tone on channel 0 while fire is held.
+   1529  fa4e							; Call order in bank0 overscan: UpdateBombSound, UpdateJetSound, this — so
+   1530  fa4e							; AUDV0 is already forced to 0 by UpdateBombSound when BombSnd = 0, which is
+   1531  fa4e							; exactly what silence-on-release needs (this routine then does nothing).
+   1532  fa4e							; Bomb events own ch0 (BombSnd > 0 -> skip) so blip/explosion stay audible.
+   1533  fa4e							; Pitch sweeps AUDF 4..14 on the free-running frame clock: AUDC=2 divides by
+   1534  fa4e							; 15, so f = 31400/((AUDF+1)*15) = 419..140 Hz (low). Triangle, 8 steps x
+   1535  fa4e							; 8 frames = 1.07 s per cycle, no audible wrap jump.
+   1536  fa4e							; Clobbers A/X; Y preserved. No ZP writes.
+   1537  fa4e				   UpdateLaserSound
+   1538  fa4e		       a5 f1		      lda	BombSnd
+   1539  fa50		       d0 19		      bne	.ULSOut	; bomb event owns channel 0
+   1540  fa52		       a5 c0		      lda	LaserState
+   1541  fa54		       10 15		      bpl	.ULSOut	; fire released -> ch0 stays silent
+   1542  fa56		       a5 c2		      lda	EnemyRamP
+   1543  fa58		       4a		      lsr
+   1544  fa59		       4a		      lsr
+   1545  fa5a		       4a		      lsr		; /8 frames per sweep step
+   1546  fa5b		       29 07		      and	#7
+   1547  fa5d		       aa		      tax
+   1548  fa5e		       bd 6e fa 	      lda	LaserFreqTable,X
+   1549  fa61		       85 17		      sta	AUDF0
+   1550  fa63		       a9 02		      lda	#LASER_AUD_C
+   1551  fa65		       85 15		      sta	AUDC0
+   1552  fa67		       a9 09		      lda	#LASER_AUD_V
+   1553  fa69		       85 19		      sta	AUDV0
+   1554  fa6b				   .ULSOut
+   1555  fa6b		       4c f8 fb 	      jmp	ReturnPad
+   1556  fa6e
+   1557  fa6e				   LaserFreqTable
+   1558  fa6e		       04 07 0a 0c*	      .byte.b	4,7,10,12,14,12,10,7
    1559  fa76
-   1560  fa76							; ========================================================================
-   1561  fa76							; AddScoreCarry — the rare path of AddScore (>= 100 points carried out of ScoreTe).
-   1562  fa76							; Entered with D=1 and C=1. Ripples the carry through ScoreHu and ScoreTh; a
-   1563  fa76							; carry INTO ScoreTh is a 10,000-point crossing, and ScoreTh's low digit
-   1564  fa76							; (ten-thousands) is then 0 or 5 exactly on a 50,000 / 100,000 mark — that is
-   1565  fa76							; the EXTRA LIFE (user 2026-10-27: every 50,000, max MAX_LIVES = 8). A carry out
-   1566  fa76							; of ScoreTh means 999,999 + more: the score sticks at 999,999. Runs once per
-   1567  fa76							; 100 points at most, and each 10,000 crossing happens once, so no life can be
-   1568  fa76							; awarded twice for the same mark. Tested by tools/test_addscore.py.
-   1569  fa76				   AddScoreCarry
-   1570  fa76		       a5 f4		      lda	ScoreHu
-   1571  fa78		       69 00		      adc	#0	; + the carry (BCD)
-   1572  fa7a		       85 f4		      sta	ScoreHu
-   1573  fa7c		       90 18		      bcc	.ASCdone	; no 10,000 crossing
-   1574  fa7e		       a5 f3		      lda	ScoreTh
-   1575  fa80		       69 00		      adc	#0	; + the carry (BCD)
-   1576  fa82		       b0 16		      bcs	.ASCcap	; past 999,999
-   1577  fa84		       85 f3		      sta	ScoreTh
-   1578  fa86		       29 0f		      and	#$0F	; ten-thousands digit
-   1579  fa88		       f0 04		      beq	.ASClife	; x0,000 : 100,000 / 200,000 ...
-   1580  fa8a		       c9 05		      cmp	#5
-   1581  fa8c		       d0 08		      bne	.ASCdone	; only x5,000... i.e. 50,000 / 150,000 ...
-   1582  fa8e				   .ASClife
-   1583  fa8e		       a5 ac		      lda	PlayerLives
-   1584  fa90		       c9 08		      cmp	#MAX_LIVES
-   1585  fa92		       b0 02		      bcs	.ASCdone
-   1586  fa94		       e6 ac		      inc	PlayerLives
-   1587  fa96				   .ASCdone
-   1588  fa96		       d8		      cld
-   1589  fa97		       4c f8 fb 	      jmp	ReturnPad
-   1590  fa9a				   .ASCcap
-   1591  fa9a		       a9 99		      lda	#$99
-   1592  fa9c		       85 f3		      sta	ScoreTh
-   1593  fa9e		       85 f4		      sta	ScoreHu
-   1594  faa0		       85 f5		      sta	ScoreTe
-   1595  faa2		       d0 f2		      bne	.ASCdone	; A = $99, always taken
-   1596  faa4
-   1597  faa4							; BombMarkWalls (+BMWCellSolid) moved to the gameplay bank (bank 3).
-   1598  faa4
-   1599  faa4							; ColOff/ColMask live at $F010 (top-of-bank fill gap) — only BMWCellSolid and
-   1600  faa4							; BeamMask-era code index them (abs,X); no cross-bank operand points here.
-   1601  faa4
-   1602  faa4							; ========================================================================
-   1603  faa4							; Cross-bank call pads — 2026-10-20 (chunk 4): SPLIT across the banks, no
-   1604  faa4							; twin. kernel.asm holds the eleven `sta $1FFx` halves compactly at
-   1605  faa4							; $FBFC..$FC1C; after the switch the fetch at A+3 lands HERE, so this bank
-   1606  faa4							; keeps only the `jmp` halves (at A+3, i.e. $FBFF onward). The reverse halves
-   1607  faa4							; were dead bytes: no bank1/bank2/bank3 code calls a CallPad (guard:
-   1608  faa4							; verify_build.check_callpads rejects any `jsr/jmp CallPad_*` outside
-   1609  faa4							; kernel.asm). F6 hotspot ignores the written value, so a pad still passes
-   1610  faa4							; A/X/Y/flags through untouched (`sta` affects no flag).
-   1611  faa4							;   $FBFF <-$FBFC+3 UpdateBombSound	  $FC0E <-$FC0B+3 AddScore
-   1612  faa4							;   $FC02 <-$FBFF+3 UpdateJetSound	  $FC11 <-$FC0E+3 IsRoomDark
-   1613  faa4							;   $FC05 <-$FC02+3 BombSndDrop	  $FC14 <-$FC11+3 SetRoomDark
-   1614  faa4							;   $FC08 <-$FC05+3 BombSndExplode	  $FC17 <-$FC14+3 UpdateLaserSound
-   1615  faa4							;   ($FC0B retired by C3)		 $FC1D <-$FC1A+3 BombMarkWalls
-   1616  faa4							; $FC1A (BuildColupF's +3) belongs to BANK3 — its pad is `sta $1FF7`.
-   1617  faa4							; ========================================================================
-   1618  faa4		       00 00 00 00*	      .ds	$FBF8 - *, 0
-   1619  fbf8				   ReturnPad
-   1620  fbf8		       8d f4 1f 	      sta	BK_GENERAL	; the `rts` at $FBFB is served by bank0
-   1621  fbfb		       00 00 00 00	      .ds	$FBFF - *, 0
-   1622  fbff		       4c c0 f9 	      jmp	UpdateBombSound
-   1623  fc02		       4c cf f9 	      jmp	UpdateJetSound
-   1624  fc05		       4c 00 fa 	      jmp	BombSndDrop
-   1625  fc08		       4c 13 fa 	      jmp	BombSndExplode
-   1626  fc0b		       00 00 00 	      .byte.b	0,0,0	; $FC0B: GetConnIdx's half, retired by C3
-   1627  fc0e		       4c 26 fa 	      jmp	AddScore	; label, not the literal: bank1 shifts move it
-   1628  fc11		       4c 78 fc 	      jmp	IsRoomDark
-   1629  fc14		       4c 9e fc 	      jmp	SetRoomDark
-   1630  fc17		       4c 4e fa 	      jmp	UpdateLaserSound	; label, not the literal (bank1 shifts)
-   1631  fc1a							; (the `jmp BombMarkWalls` pad half is served by the gameplay bank)
-   1632  fc1a
-   1633  fc1a							; CallPad tail pads (2026-10-20: SPLIT across the banks, no twin). kernel.asm
-   1634  fc1a							; holds the three `sta $1FF5` at $FC4F/$FC52/$FC55; after the switch the fetch
-   1635  fc1a							; at A+3 lands HERE, so bank1 keeps only the `jmp` halves. Nothing calls a
-   1636  fc1a							; tail pad from bank1, so bank1's `sta` halves and bank0's `jmp` halves were
-   1637  fc1a							; dead bytes — reclaiming them gave bank0 15 B of pre-pad headroom.
-   1638  fc1a							;   $FC52 <-$FC4F+3 CallPad_TitleSelect
-   1639  fc1a							;   $FC55 <-$FC52+3 CallPad_TitleBand
-   1640  fc1a							;   $FC58 <-$FC55+3 CallPad_MusicTick
-   1641  fc1a							; Guard: verify_build.check_callpads (per-pad A / A+3 contract).
-   1642  fc1a		       00 00 00 00*	      .ds	$FC52 - *, 0
-   1643  fc52		       4c 78 f2 	      jmp	TitleSelect
-   1644  fc55					      .ds	$FC55 - *, 0
-   1645  fc55		       4c 80 f0 	      jmp	$F080	; TitleBand
-   1646  fc58					      .ds	$FC58 - *, 0
-   1647  fc58		       4c 5a f3 	      jmp	MusicTick
-   1648  fc5b
-   1649  fc5b							; ========================================================================
-   1650  fc5b							; Fold-pad stubs (byte-identical to bank0)
-   1651  fc5b							; ========================================================================
-   1652  fc5b		       00 00 00 00*	      .ds	$FC68 - *, 0
-   1653  fc68		       a9 01		      lda	#1
-   1654  fc6a		       8d f6 1f 	      sta	BK_HUD
-   1655  fc6d		       4c 40 f5 	      jmp	$F540
-   1656  fc70
-   1657  fc70					      .ds	$FC70 - *, 0
-   1658  fc70		       a9 00		      lda	#0
-   1659  fc72		       8d f4 1f 	      sta	BK_GENERAL
-   1660  fc75		       4c 8f f1 	      jmp	$F18F	; Overscan in bank0 (must match bank0 ToGameStub;
-   1661  fc78							; verify_build --sync-overscan patches this from
-   1662  fc78							; bank0.lst after every bank0 build)
-   1663  fc78
-   1664  fc78							; ========================================================================
-   1665  fc78							; IsRoomDark/SetRoomDark — moved here (post-ToGameStub free space) when the
-   1666  fc78							; mask grew to 8 bits: the $F9C0-$FB10 body span had only ~19 B headroom.
-   1667  fc78							; CallPad jmp literals live in BOTH kernel.asm and bank1.asm — verify_build
-   1668  fc78							; check_callpads asserts they equal these labels.
-   1669  fc78							; ------------------------------------------------------------------------
-   1670  fc78							; IsRoomDark — Z=1 if lit, Z=0 if dark (RoomDarkMask = 8-bit split:
-   1671  fc78							; rooms 0-3 = EnemyRamD bits 4-7, rooms 4-7 = LaserState bits 2-5.
-   1672  fc78							; Rooms 8+ have no bit → always lit, never crash.)
-   1673  fc78							; Clobbers A/X; Y preserved. PLA in ReturnPad re-sets Z from A — contract
-   1674  fc78							; survives the cross-bank return.
-   1675  fc78				   IsRoomDark
-   1676  fc78		       a5 98		      lda	RoomNo
-   1677  fc7a		       c9 04		      cmp	#4
-   1678  fc7c		       b0 0c		      bcs	.IRDhi
-   1679  fc7e		       18		      clc
-   1680  fc7f		       69 04		      adc	#4	; bit index = 4 + RoomNo
-   1681  fc81		       aa		      tax
-   1682  fc82		       bd c3 fc 	      lda	BitMaskTable,X
-   1683  fc85		       25 c1		      and	EnemyRamD	; Z=1 → lit (bit clear), Z=0 → dark
-   1684  fc87		       4c f8 fb 	      jmp	ReturnPad
-   1685  fc8a				   .IRDhi
-   1686  fc8a		       c9 08		      cmp	#8
-   1687  fc8c		       b0 0b		      bcs	.IRDlit	; rooms 8+ never dark (no mask bit)
-   1688  fc8e		       aa		      tax
-   1689  fc8f		       bd c3 fc 	      lda	BitMaskTable,X	; $10/$20/$40/$80
-   1690  fc92		       4a		      lsr
-   1691  fc93		       4a		      lsr		; → $04/$08/$10/$20 = LaserState b2-5
-   1692  fc94		       25 c0		      and	LaserState
-   1693  fc96		       4c f8 fb 	      jmp	ReturnPad
-   1694  fc99				   .IRDlit
-   1695  fc99		       a9 00		      lda	#0	; Z=1 → lit
-   1696  fc9b		       4c f8 fb 	      jmp	ReturnPad
-   1697  fc9e
-   1698  fc9e							; SetRoomDark — set dark flag for current RoomNo (rooms 0-3 → EnemyRamD
-   1699  fc9e							; bits 4-7, rooms 4-7 → LaserState bits 2-5; rooms 8+ = no-op, room
-   1700  fc9e							; simply stays lit). Cleared only by LoadLevel.
-   1701  fc9e				   SetRoomDark
-   1702  fc9e		       a5 98		      lda	RoomNo
-   1703  fca0		       c9 04		      cmp	#4
-   1704  fca2		       b0 0e		      bcs	.SRDhi
-   1705  fca4		       18		      clc
-   1706  fca5		       69 04		      adc	#4
-   1707  fca7		       aa		      tax
-   1708  fca8		       bd c3 fc 	      lda	BitMaskTable,X
-   1709  fcab		       05 c1		      ora	EnemyRamD
-   1710  fcad		       85 c1		      sta	EnemyRamD
-   1711  fcaf		       4c f8 fb 	      jmp	ReturnPad
-   1712  fcb2				   .SRDhi
-   1713  fcb2		       c9 08		      cmp	#8
-   1714  fcb4		       b0 0a		      bcs	.SRDdone	; rooms 8+: no bit to set (no crash)
-   1715  fcb6		       aa		      tax
-   1716  fcb7		       bd c3 fc 	      lda	BitMaskTable,X
-   1717  fcba		       4a		      lsr
-   1718  fcbb		       4a		      lsr
-   1719  fcbc		       05 c0		      ora	LaserState
-   1720  fcbe		       85 c0		      sta	LaserState
-   1721  fcc0				   .SRDdone
-   1722  fcc0		       4c f8 fb 	      jmp	ReturnPad
-   1723  fcc3
-   1724  fcc3							; Bit masks for IsRoomDark/SetRoomDark. Index 4+room for EnemyRamD
-   1725  fcc3							; (rooms 0-3 → bits 4-7); index = room for LaserState (rooms 4-7 →
-   1726  fcc3							; bits 4-7 of the table, lsr×2 down to bits 2-5 = LaserState spare).
-   1727  fcc3				   BitMaskTable
-   1728  fcc3		       01 02 04 08*	      .byte.b	$01, $02, $04, $08, $10, $20, $40, $80
-   1729  fccb
-   1730  fccb							; ========================================================================
-   1731  fccb							; Score digit font — 8x8 pixels, page-aligned for fast (zp),Y addressing
-   1732  fccb							; 10 digits (0-9), 8 bytes each = 80 bytes
-   1733  fccb							; MSB-first: bit7 = leftmost pixel
+   1560  fa76							; (PairGone RETIRED, plan 5.1b 2026-10-20: the cell punch guards a repeat
+   1561  fa76							;  blast on the PF buffer itself — the punched cell pair is empty, so a
+   1562  fa76							;  second blast in the same room cannot score again. No rect idx4, no mask.)
+   1563  fa76
+   1564  fa76							; ========================================================================
+   1565  fa76							; AddScoreCarry — the rare path of AddScore (>= 100 points carried out of ScoreTe).
+   1566  fa76							; Entered with D=1 and C=1. Ripples the carry through ScoreHu and ScoreTh; a
+   1567  fa76							; carry INTO ScoreTh is a 10,000-point crossing, and ScoreTh's low digit
+   1568  fa76							; (ten-thousands) is then 0 or 5 exactly on a 50,000 / 100,000 mark — that is
+   1569  fa76							; the EXTRA LIFE (user 2026-10-27: every 50,000, max MAX_LIVES = 8). A carry out
+   1570  fa76							; of ScoreTh means 999,999 + more: the score sticks at 999,999. Runs once per
+   1571  fa76							; 100 points at most, and each 10,000 crossing happens once, so no life can be
+   1572  fa76							; awarded twice for the same mark. Tested by tools/test_addscore.py.
+   1573  fa76				   AddScoreCarry
+   1574  fa76		       a5 f4		      lda	ScoreHu
+   1575  fa78		       69 00		      adc	#0	; + the carry (BCD)
+   1576  fa7a		       85 f4		      sta	ScoreHu
+   1577  fa7c		       90 18		      bcc	.ASCdone	; no 10,000 crossing
+   1578  fa7e		       a5 f3		      lda	ScoreTh
+   1579  fa80		       69 00		      adc	#0	; + the carry (BCD)
+   1580  fa82		       b0 16		      bcs	.ASCcap	; past 999,999
+   1581  fa84		       85 f3		      sta	ScoreTh
+   1582  fa86		       29 0f		      and	#$0F	; ten-thousands digit
+   1583  fa88		       f0 04		      beq	.ASClife	; x0,000 : 100,000 / 200,000 ...
+   1584  fa8a		       c9 05		      cmp	#5
+   1585  fa8c		       d0 08		      bne	.ASCdone	; only x5,000... i.e. 50,000 / 150,000 ...
+   1586  fa8e				   .ASClife
+   1587  fa8e		       a5 ac		      lda	PlayerLives
+   1588  fa90		       c9 08		      cmp	#MAX_LIVES
+   1589  fa92		       b0 02		      bcs	.ASCdone
+   1590  fa94		       e6 ac		      inc	PlayerLives
+   1591  fa96				   .ASCdone
+   1592  fa96		       d8		      cld
+   1593  fa97		       4c f8 fb 	      jmp	ReturnPad
+   1594  fa9a				   .ASCcap
+   1595  fa9a		       a9 99		      lda	#$99
+   1596  fa9c		       85 f3		      sta	ScoreTh
+   1597  fa9e		       85 f4		      sta	ScoreHu
+   1598  faa0		       85 f5		      sta	ScoreTe
+   1599  faa2		       d0 f2		      bne	.ASCdone	; A = $99, always taken
+   1600  faa4
+   1601  faa4							; BombMarkWalls (+BMWCellSolid) moved to the gameplay bank (bank 3).
+   1602  faa4
+   1603  faa4							; ColOff/ColMask live at $F010 (top-of-bank fill gap) — only BMWCellSolid and
+   1604  faa4							; BeamMask-era code index them (abs,X); no cross-bank operand points here.
+   1605  faa4
+   1606  faa4							; ========================================================================
+   1607  faa4							; Cross-bank call pads — 2026-10-20 (chunk 4): SPLIT across the banks, no
+   1608  faa4							; twin. kernel.asm holds the eleven `sta $1FFx` halves compactly at
+   1609  faa4							; $FBFC..$FC1C; after the switch the fetch at A+3 lands HERE, so this bank
+   1610  faa4							; keeps only the `jmp` halves (at A+3, i.e. $FBFF onward). The reverse halves
+   1611  faa4							; were dead bytes: no bank1/bank2/bank3 code calls a CallPad (guard:
+   1612  faa4							; verify_build.check_callpads rejects any `jsr/jmp CallPad_*` outside
+   1613  faa4							; kernel.asm). F6 hotspot ignores the written value, so a pad still passes
+   1614  faa4							; A/X/Y/flags through untouched (`sta` affects no flag).
+   1615  faa4							;   $FBFF <-$FBFC+3 UpdateBombSound	  $FC0E <-$FC0B+3 AddScore
+   1616  faa4							;   $FC02 <-$FBFF+3 UpdateJetSound	  $FC11 <-$FC0E+3 IsRoomDark
+   1617  faa4							;   $FC05 <-$FC02+3 BombSndDrop	  $FC14 <-$FC11+3 SetRoomDark
+   1618  faa4							;   $FC08 <-$FC05+3 BombSndExplode	  $FC17 <-$FC14+3 UpdateLaserSound
+   1619  faa4							;   ($FC0B retired by C3)		 $FC1D <-$FC1A+3 BombMarkWalls
+   1620  faa4							; $FC1A (BuildColupF's +3) belongs to BANK3 — its pad is `sta $1FF7`.
+   1621  faa4							; ========================================================================
+   1622  faa4		       00 00 00 00*	      .ds	$FBF8 - *, 0
+   1623  fbf8				   ReturnPad
+   1624  fbf8		       8d f4 1f 	      sta	BK_GENERAL	; the `rts` at $FBFB is served by bank0
+   1625  fbfb		       00 00 00 00	      .ds	$FBFF - *, 0
+   1626  fbff		       4c c0 f9 	      jmp	UpdateBombSound
+   1627  fc02		       4c cf f9 	      jmp	UpdateJetSound
+   1628  fc05		       4c 00 fa 	      jmp	BombSndDrop
+   1629  fc08		       4c 13 fa 	      jmp	BombSndExplode
+   1630  fc0b		       00 00 00 	      .byte.b	0,0,0	; $FC0B: GetConnIdx's half, retired by C3
+   1631  fc0e		       4c 26 fa 	      jmp	AddScore	; label, not the literal: bank1 shifts move it
+   1632  fc11		       4c 78 fc 	      jmp	IsRoomDark
+   1633  fc14		       4c 9e fc 	      jmp	SetRoomDark
+   1634  fc17		       4c 4e fa 	      jmp	UpdateLaserSound	; label, not the literal (bank1 shifts)
+   1635  fc1a							; (the `jmp BombMarkWalls` pad half is served by the gameplay bank)
+   1636  fc1a
+   1637  fc1a							; CallPad tail pads (2026-10-20: SPLIT across the banks, no twin). kernel.asm
+   1638  fc1a							; holds the three `sta $1FF5` at $FC4F/$FC52/$FC55; after the switch the fetch
+   1639  fc1a							; at A+3 lands HERE, so bank1 keeps only the `jmp` halves. Nothing calls a
+   1640  fc1a							; tail pad from bank1, so bank1's `sta` halves and bank0's `jmp` halves were
+   1641  fc1a							; dead bytes — reclaiming them gave bank0 15 B of pre-pad headroom.
+   1642  fc1a							;   $FC52 <-$FC4F+3 CallPad_TitleSelect
+   1643  fc1a							;   $FC55 <-$FC52+3 CallPad_TitleBand
+   1644  fc1a							;   $FC58 <-$FC55+3 CallPad_MusicTick
+   1645  fc1a							; Guard: verify_build.check_callpads (per-pad A / A+3 contract).
+   1646  fc1a		       00 00 00 00*	      .ds	$FC52 - *, 0
+   1647  fc52		       4c 78 f2 	      jmp	TitleSelect
+   1648  fc55					      .ds	$FC55 - *, 0
+   1649  fc55		       4c 80 f0 	      jmp	$F080	; TitleBand
+   1650  fc58					      .ds	$FC58 - *, 0
+   1651  fc58		       4c 5a f3 	      jmp	MusicTick
+   1652  fc5b
+   1653  fc5b							; ========================================================================
+   1654  fc5b							; Fold-pad stubs (byte-identical to bank0)
+   1655  fc5b							; ========================================================================
+   1656  fc5b		       00 00 00 00*	      .ds	$FC68 - *, 0
+   1657  fc68		       a9 01		      lda	#1
+   1658  fc6a		       8d f6 1f 	      sta	BK_HUD
+   1659  fc6d		       4c 40 f5 	      jmp	$F540
+   1660  fc70
+   1661  fc70					      .ds	$FC70 - *, 0
+   1662  fc70		       a9 00		      lda	#0
+   1663  fc72		       8d f4 1f 	      sta	BK_GENERAL
+   1664  fc75		       4c 8f f1 	      jmp	$F18F	; Overscan in bank0 (must match bank0 ToGameStub;
+   1665  fc78							; verify_build --sync-overscan patches this from
+   1666  fc78							; bank0.lst after every bank0 build)
+   1667  fc78
+   1668  fc78							; ========================================================================
+   1669  fc78							; IsRoomDark/SetRoomDark — moved here (post-ToGameStub free space) when the
+   1670  fc78							; mask grew to 8 bits: the $F9C0-$FB10 body span had only ~19 B headroom.
+   1671  fc78							; CallPad jmp literals live in BOTH kernel.asm and bank1.asm — verify_build
+   1672  fc78							; check_callpads asserts they equal these labels.
+   1673  fc78							; ------------------------------------------------------------------------
+   1674  fc78							; IsRoomDark — Z=1 if lit, Z=0 if dark (RoomDarkMask = 8-bit split:
+   1675  fc78							; rooms 0-3 = EnemyRamD bits 4-7, rooms 4-7 = LaserState bits 2-5.
+   1676  fc78							; Rooms 8+ have no bit → always lit, never crash.)
+   1677  fc78							; Clobbers A/X; Y preserved. PLA in ReturnPad re-sets Z from A — contract
+   1678  fc78							; survives the cross-bank return.
+   1679  fc78				   IsRoomDark
+   1680  fc78		       a5 98		      lda	RoomNo
+   1681  fc7a		       c9 04		      cmp	#4
+   1682  fc7c		       b0 0c		      bcs	.IRDhi
+   1683  fc7e		       18		      clc
+   1684  fc7f		       69 04		      adc	#4	; bit index = 4 + RoomNo
+   1685  fc81		       aa		      tax
+   1686  fc82		       bd c3 fc 	      lda	BitMaskTable,X
+   1687  fc85		       25 c1		      and	EnemyRamD	; Z=1 → lit (bit clear), Z=0 → dark
+   1688  fc87		       4c f8 fb 	      jmp	ReturnPad
+   1689  fc8a				   .IRDhi
+   1690  fc8a		       c9 08		      cmp	#8
+   1691  fc8c		       b0 0b		      bcs	.IRDlit	; rooms 8+ never dark (no mask bit)
+   1692  fc8e		       aa		      tax
+   1693  fc8f		       bd c3 fc 	      lda	BitMaskTable,X	; $10/$20/$40/$80
+   1694  fc92		       4a		      lsr
+   1695  fc93		       4a		      lsr		; → $04/$08/$10/$20 = LaserState b2-5
+   1696  fc94		       25 c0		      and	LaserState
+   1697  fc96		       4c f8 fb 	      jmp	ReturnPad
+   1698  fc99				   .IRDlit
+   1699  fc99		       a9 00		      lda	#0	; Z=1 → lit
+   1700  fc9b		       4c f8 fb 	      jmp	ReturnPad
+   1701  fc9e
+   1702  fc9e							; SetRoomDark — set dark flag for current RoomNo (rooms 0-3 → EnemyRamD
+   1703  fc9e							; bits 4-7, rooms 4-7 → LaserState bits 2-5; rooms 8+ = no-op, room
+   1704  fc9e							; simply stays lit). Cleared only by LoadLevel.
+   1705  fc9e				   SetRoomDark
+   1706  fc9e		       a5 98		      lda	RoomNo
+   1707  fca0		       c9 04		      cmp	#4
+   1708  fca2		       b0 0e		      bcs	.SRDhi
+   1709  fca4		       18		      clc
+   1710  fca5		       69 04		      adc	#4
+   1711  fca7		       aa		      tax
+   1712  fca8		       bd c3 fc 	      lda	BitMaskTable,X
+   1713  fcab		       05 c1		      ora	EnemyRamD
+   1714  fcad		       85 c1		      sta	EnemyRamD
+   1715  fcaf		       4c f8 fb 	      jmp	ReturnPad
+   1716  fcb2				   .SRDhi
+   1717  fcb2		       c9 08		      cmp	#8
+   1718  fcb4		       b0 0a		      bcs	.SRDdone	; rooms 8+: no bit to set (no crash)
+   1719  fcb6		       aa		      tax
+   1720  fcb7		       bd c3 fc 	      lda	BitMaskTable,X
+   1721  fcba		       4a		      lsr
+   1722  fcbb		       4a		      lsr
+   1723  fcbc		       05 c0		      ora	LaserState
+   1724  fcbe		       85 c0		      sta	LaserState
+   1725  fcc0				   .SRDdone
+   1726  fcc0		       4c f8 fb 	      jmp	ReturnPad
+   1727  fcc3
+   1728  fcc3							; Bit masks for IsRoomDark/SetRoomDark. Index 4+room for EnemyRamD
+   1729  fcc3							; (rooms 0-3 → bits 4-7); index = room for LaserState (rooms 4-7 →
+   1730  fcc3							; bits 4-7 of the table, lsr×2 down to bits 2-5 = LaserState spare).
+   1731  fcc3				   BitMaskTable
+   1732  fcc3		       01 02 04 08*	      .byte.b	$01, $02, $04, $08, $10, $20, $40, $80
+   1733  fccb
    1734  fccb							; ========================================================================
-   1735  fd00					      org	$FD00
-   1736  fd00				   DigitGfx
-   1737  fd00							; Digit 0
-   1738  fd00		       00		      .byte.b	%0
-   1739  fd01		       7c		      .byte.b	%01111100
-   1740  fd02		       c6		      .byte.b	%11000110
-   1741  fd03		       c6		      .byte.b	%11000110
-   1742  fd04		       c6		      .byte.b	%11000110
-   1743  fd05		       c6		      .byte.b	%11000110
-   1744  fd06		       c6		      .byte.b	%11000110
-   1745  fd07		       7c		      .byte.b	%01111100
-   1746  fd08
-   1747  fd08							; Digit 1
-   1748  fd08		       00		      .byte.b	%0
-   1749  fd09		       18		      .byte.b	%00011000
-   1750  fd0a		       18		      .byte.b	%00011000
-   1751  fd0b		       18		      .byte.b	%00011000
-   1752  fd0c		       18		      .byte.b	%00011000
-   1753  fd0d		       58		      .byte.b	%01011000
-   1754  fd0e		       38		      .byte.b	%00111000
-   1755  fd0f		       18		      .byte.b	%00011000
-   1756  fd10
-   1757  fd10							; Digit 2
-   1758  fd10		       00		      .byte.b	%0
-   1759  fd11		       fe		      .byte.b	%11111110
-   1760  fd12		       c0		      .byte.b	%11000000
-   1761  fd13		       60		      .byte.b	%01100000
-   1762  fd14		       18		      .byte.b	%00011000
-   1763  fd15		       06		      .byte.b	%00000110
-   1764  fd16		       c6		      .byte.b	%11000110
-   1765  fd17		       7c		      .byte.b	%01111100
-   1766  fd18
-   1767  fd18							; Digit 3
-   1768  fd18		       00		      .byte.b	%0
-   1769  fd19		       fc		      .byte.b	%11111100
-   1770  fd1a		       06		      .byte.b	%00000110
-   1771  fd1b		       06		      .byte.b	%00000110
-   1772  fd1c		       3c		      .byte.b	%00111100
-   1773  fd1d		       06		      .byte.b	%00000110
-   1774  fd1e		       06		      .byte.b	%00000110
-   1775  fd1f		       fc		      .byte.b	%11111100
-   1776  fd20
-   1777  fd20							; Digit 4
-   1778  fd20		       00		      .byte.b	%0
-   1779  fd21		       0c		      .byte.b	%00001100
-   1780  fd22		       0c		      .byte.b	%00001100
-   1781  fd23		       fe		      .byte.b	%11111110
-   1782  fd24		       cc		      .byte.b	%11001100
-   1783  fd25		       cc		      .byte.b	%11001100
-   1784  fd26		       cc		      .byte.b	%11001100
-   1785  fd27		       c0		      .byte.b	%11000000
-   1786  fd28
-   1787  fd28							; Digit 5
-   1788  fd28		       00		      .byte.b	%0
-   1789  fd29		       fc		      .byte.b	%11111100
-   1790  fd2a		       06		      .byte.b	%00000110
-   1791  fd2b		       06		      .byte.b	%00000110
-   1792  fd2c		       fc		      .byte.b	%11111100
-   1793  fd2d		       c0		      .byte.b	%11000000
-   1794  fd2e		       c0		      .byte.b	%11000000
-   1795  fd2f		       fe		      .byte.b	%11111110
-   1796  fd30
-   1797  fd30							; Digit 6
-   1798  fd30		       00		      .byte.b	%0
-   1799  fd31		       7c		      .byte.b	%01111100
-   1800  fd32		       c6		      .byte.b	%11000110
-   1801  fd33		       c6		      .byte.b	%11000110
-   1802  fd34		       fc		      .byte.b	%11111100
-   1803  fd35		       c0		      .byte.b	%11000000
-   1804  fd36		       c2		      .byte.b	%11000010
-   1805  fd37		       7c		      .byte.b	%01111100
-   1806  fd38
-   1807  fd38							; Digit 7
-   1808  fd38		       00		      .byte.b	%0
-   1809  fd39		       60		      .byte.b	%01100000
-   1810  fd3a		       30		      .byte.b	%00110000
-   1811  fd3b		       18		      .byte.b	%00011000
-   1812  fd3c		       0c		      .byte.b	%00001100
-   1813  fd3d		       06		      .byte.b	%00000110
-   1814  fd3e		       06		      .byte.b	%00000110
-   1815  fd3f		       fe		      .byte.b	%11111110
-   1816  fd40
-   1817  fd40							; Digit 8
-   1818  fd40		       00		      .byte.b	%0
-   1819  fd41		       7c		      .byte.b	%01111100
-   1820  fd42		       c6		      .byte.b	%11000110
-   1821  fd43		       c6		      .byte.b	%11000110
-   1822  fd44		       7c		      .byte.b	%01111100
-   1823  fd45		       c6		      .byte.b	%11000110
-   1824  fd46		       c6		      .byte.b	%11000110
-   1825  fd47		       7c		      .byte.b	%01111100
-   1826  fd48
-   1827  fd48							; Digit 9
-   1828  fd48		       00		      .byte.b	%0
-   1829  fd49		       7c		      .byte.b	%01111100
-   1830  fd4a		       86		      .byte.b	%10000110
-   1831  fd4b		       06		      .byte.b	%00000110
-   1832  fd4c		       7e		      .byte.b	%01111110
-   1833  fd4d		       c6		      .byte.b	%11000110
-   1834  fd4e		       c6		      .byte.b	%11000110
-   1835  fd4f		       7c		      .byte.b	%01111100
-   1836  fd50
-   1837  fd50							; Glyph 10 = blank (#18 LV banner trailing slot; byte7=top, byte1=bottom)
-   1838  fd50		       00		      .byte.b	%0
-   1839  fd51		       00		      .byte.b	%0
-   1840  fd52		       00		      .byte.b	%0
-   1841  fd53		       00		      .byte.b	%0
-   1842  fd54		       00		      .byte.b	%0
-   1843  fd55		       00		      .byte.b	%0
-   1844  fd56		       00		      .byte.b	%0
-   1845  fd57		       00		      .byte.b	%0
-   1846  fd58
-   1847  fd58							; Glyph 11 = L (#18)
-   1848  fd58		       00		      .byte.b	%0
-   1849  fd59		       7e		      .byte.b	%01111110
-   1850  fd5a		       60		      .byte.b	%01100000
-   1851  fd5b		       60		      .byte.b	%01100000
-   1852  fd5c		       60		      .byte.b	%01100000
-   1853  fd5d		       60		      .byte.b	%01100000
-   1854  fd5e		       60		      .byte.b	%01100000
-   1855  fd5f		       60		      .byte.b	%01100000
-   1856  fd60
-   1857  fd60							; Glyph 12 = V (#18)
-   1858  fd60		       00		      .byte.b	%0
-   1859  fd61		       18		      .byte.b	%00011000
-   1860  fd62		       18		      .byte.b	%00011000
-   1861  fd63		       3c		      .byte.b	%00111100
-   1862  fd64		       3c		      .byte.b	%00111100
-   1863  fd65		       66		      .byte.b	%01100110
-   1864  fd66		       66		      .byte.b	%01100110
-   1865  fd67		       66		      .byte.b	%01100110
-   1866  fd68
-   1867  fd68							; ========================================================================
-   1868  fd68							; CallPad_MothYDerive twin — byte-identical with kernel.asm at $FEE7
-   1869  fd68							; ========================================================================
-   1870  fd68							; RaftBody moved to the gameplay bank (bank 3).
-   1871  fd68
-   1872  fd68		       00 00 00 00*	      .ds	$FEE7 - *, 0
-   1873  fee7		       8d f6 1f 	      sta	BK_HUD
-   1874  feea		       4c 38 f0 	      jmp	$F038
-   1875  feed
-   1876  feed							; ========================================================================
-   1877  feed							; Fine-adjust table (page-aligned at $FF00)
-   1878  feed							; ========================================================================
-   1879  ff00					      org	$FF00
-   1880  ff00				   fineAdjustBegin_b1
-   1881  ff00		       70		      .byte.b	%01110000
-   1882  ff01		       60		      .byte.b	%01100000
-   1883  ff02		       50		      .byte.b	%01010000
-   1884  ff03		       40		      .byte.b	%01000000
-   1885  ff04		       30		      .byte.b	%00110000
-   1886  ff05		       20		      .byte.b	%00100000
-   1887  ff06		       10		      .byte.b	%00010000
-   1888  ff07		       00		      .byte.b	%00000000
-   1889  ff08		       f0		      .byte.b	%11110000
-   1890  ff09		       e0		      .byte.b	%11100000
-   1891  ff0a		       d0		      .byte.b	%11010000
-   1892  ff0b		       c0		      .byte.b	%11000000
-   1893  ff0c		       b0		      .byte.b	%10110000
-   1894  ff0d		       a0		      .byte.b	%10100000
-   1895  ff0e		       90		      .byte.b	%10010000
-   1896  ff0e		       fe 0f	   fineAdjustTable_b1 EQU	fineAdjustBegin_b1 - %11110001
-   1897  ff0f
-   1898  ff0f							; ------------------------------------------------------------------------------
-   1899  ff0f							; Tally entry tramp slice ($FFE6-$FFEB) — byte-identical with kernel.asm's
-   1900  ff0f							; copy at the same address (F6 pad rule). bank0 executes `sta $1FF5` at
-   1901  ff0f							; $FFE6-$FFE8; the fetch at $FFE9 comes from THIS bank = `jmp TallyEntry`
-   1902  ff0f							; ($F44F — moved here from bank2, repack chunk 3, 2026-10-20). Neither bank
-   1903  ff0f							; runs its other half. $FFF2-$FFF9 stay fill (hotspot mirrors).
-   1904  ff0f							; ------------------------------------------------------------------------------
-   1905  ff0f							; SetupScorePointers — score digit ptrs + #18 LV001 banner (#18):
-   1906  ff0f							; first frame zeroes ScoreTh/Hu/Te (Temp = $AD first-frame flag); every
-   1907  ff0f							; frame points scorePtr1-6 at DigitGfx+digit*8 (right-aligned "00ThHu.."),
-   1908  ff0f							; or — while LevelShowTimer > 0 — at "L V 0 tens ones _" for Level+1
-   1909  ff0f							; (hundreds stays '0'; LEVEL_COUNT <= 99). Decrements LevelShowTimer
-   1910  ff0f							; once per banner frame. Lives in the $FF0F fill since the 6-digit score
-   1911  ff0f							; (2026-10-27) outgrew its old slot ending at $FDE3 (jsr here from MenuMain).
-   1912  ff0f				   SetupScorePointers
-   1913  ff0f							; --- Initialize score to 0 on first frame ---
-   1914  ff0f		       a5 ad		      lda	Temp
-   1915  ff11		       d0 0c		      bne	.scoreInitDone
-   1916  ff13		       e6 ad		      inc	Temp
-   1917  ff15		       a9 00		      lda	#0
-   1918  ff17		       85 f3		      sta	ScoreTh
-   1919  ff19		       85 f4		      sta	ScoreHu
-   1920  ff1b		       a9 00		      lda	#$00
-   1921  ff1d		       85 f5		      sta	ScoreTe
-   1922  ff1f				   .scoreInitDone
-   1923  ff1f
-   1924  ff1f							; --- Set up 6 digit pointers ---
-   1925  ff1f							; High bytes first (all $FD)
-   1926  ff1f		       a9 fd		      lda	#>DigitGfx
-   1927  ff21		       85 e1		      sta	scorePtr1+1
-   1928  ff23		       85 e3		      sta	scorePtr2+1
-   1929  ff25		       85 e5		      sta	scorePtr3+1
-   1930  ff27		       85 e7		      sta	scorePtr4+1
-   1931  ff29		       85 e9		      sta	scorePtr5+1
-   1932  ff2b		       85 eb		      sta	scorePtr6+1
-   1933  ff2d
-   1934  ff2d		       a5 f2		      lda	LevelShowTimer
-   1935  ff2f		       29 80		      and	#$80	; bit7 = banner flag (#18; tally ARM clears it)
-   1936  ff31		       f0 1f		      beq	.scoreLows
-   1937  ff33		       c6 f2		      dec	LevelShowTimer
-   1938  ff35		       a9 58		      lda	#<DigitGfx+88	; glyph 11 = L
-   1939  ff37		       85 e0		      sta	scorePtr1
-   1940  ff39		       a9 60		      lda	#<DigitGfx+96	; glyph 12 = V
-   1941  ff3b		       85 e2		      sta	scorePtr2
-   1942  ff3d		       a9 00		      lda	#0	; hundreds '0'
-   1943  ff3f		       85 e4		      sta	scorePtr3
-   1944  ff41		       a6 a3		      ldx	Level	; 0-based; tables hold the 1-based number's digits * 8
-   1945  ff43		       bd 05 f8 	      lda	LvOnes8,X	; (a div-10 loop cost +12c per tens digit: level 20's
-   1946  ff46		       85 e8		      sta	scorePtr5	;  banner ran a whole scanline long, 273-line frames)
-   1947  ff48		       bd 19 f8 	      lda	LvTens8,X
-   1948  ff4b		       85 e6		      sta	scorePtr4
-   1949  ff4d		       a9 50		      lda	#<DigitGfx+80	; glyph 10 = blank (trailing slot)
-   1950  ff4f		       85 ea		      sta	scorePtr6
-   1951  ff51		       60		      rts
-   1952  ff52
-   1953  ff52				   .scoreLows
-   1954  ff52							; Three packed-BCD bytes -> six digit pointers (hi nibble, lo nibble each):
-   1955  ff52							; ScoreTh = ptr1/ptr2 (100k, 10k), ScoreHu = ptr3/ptr4, ScoreTe = ptr5/ptr6.
-   1956  ff52							; Unrolled on purpose: hi digit * 8 = (b & $F0) >> 1, lo digit * 8 = (b & $0F) << 3.
-   1957  ff52		       a5 f3		      lda	ScoreTh
-   1958  ff54		       29 f0		      and	#$F0
-   1959  ff56		       4a		      lsr
-   1960  ff57		       85 e0		      sta	scorePtr1
-   1961  ff59		       a5 f3		      lda	ScoreTh
-   1962  ff5b		       29 0f		      and	#$0F
-   1963  ff5d		       0a		      asl
-   1964  ff5e		       0a		      asl
-   1965  ff5f		       0a		      asl
-   1966  ff60		       85 e2		      sta	scorePtr2
-   1967  ff62		       a5 f4		      lda	ScoreHu
-   1968  ff64		       29 f0		      and	#$F0
-   1969  ff66		       4a		      lsr
-   1970  ff67		       85 e4		      sta	scorePtr3
-   1971  ff69		       a5 f4		      lda	ScoreHu
-   1972  ff6b		       29 0f		      and	#$0F
-   1973  ff6d		       0a		      asl
-   1974  ff6e		       0a		      asl
-   1975  ff6f		       0a		      asl
-   1976  ff70		       85 e6		      sta	scorePtr4
-   1977  ff72		       a5 f5		      lda	ScoreTe
-   1978  ff74		       29 f0		      and	#$F0
-   1979  ff76		       4a		      lsr
-   1980  ff77		       85 e8		      sta	scorePtr5
-   1981  ff79		       a5 f5		      lda	ScoreTe
-   1982  ff7b		       29 0f		      and	#$0F
-   1983  ff7d		       0a		      asl
-   1984  ff7e		       0a		      asl
-   1985  ff7f		       0a		      asl
-   1986  ff80		       85 ea		      sta	scorePtr6
-   1987  ff82		       60		      rts
-   1988  ff83
-   1989  ff83		       00 00 00 00*	      .ds	$FFE6 - *, 0
-   1990  ffe6				   TallyTramp_b1
-   1991  ffe6		       8d f6 1f 	      sta	BK_HUD
-   1992  ffe9		       4c 4f f4 	      jmp	TallyEntry
-   1993  ffec
-   1994  ffec							; ========================================================================
-   1995  ffec							; Interrupt vectors
-   1996  ffec							; ========================================================================
-   1997  ffec		       00 00 00 00*	      .ds	$FFFA - *, 0
-   1998  fffa		       00 f0		      .word.w	$F000
-   1999  fffc		       00 f0		      .word.w	$F000
-   2000  fffe		       00 f0		      .word.w	$F000
+   1735  fccb							; Score digit font — 8x8 pixels, page-aligned for fast (zp),Y addressing
+   1736  fccb							; 10 digits (0-9), 8 bytes each = 80 bytes
+   1737  fccb							; MSB-first: bit7 = leftmost pixel
+   1738  fccb							; ========================================================================
+   1739  fd00					      org	$FD00
+   1740  fd00				   DigitGfx
+   1741  fd00							; Digit 0
+   1742  fd00		       00		      .byte.b	%0
+   1743  fd01		       7c		      .byte.b	%01111100
+   1744  fd02		       c6		      .byte.b	%11000110
+   1745  fd03		       c6		      .byte.b	%11000110
+   1746  fd04		       c6		      .byte.b	%11000110
+   1747  fd05		       c6		      .byte.b	%11000110
+   1748  fd06		       c6		      .byte.b	%11000110
+   1749  fd07		       7c		      .byte.b	%01111100
+   1750  fd08
+   1751  fd08							; Digit 1
+   1752  fd08		       00		      .byte.b	%0
+   1753  fd09		       18		      .byte.b	%00011000
+   1754  fd0a		       18		      .byte.b	%00011000
+   1755  fd0b		       18		      .byte.b	%00011000
+   1756  fd0c		       18		      .byte.b	%00011000
+   1757  fd0d		       58		      .byte.b	%01011000
+   1758  fd0e		       38		      .byte.b	%00111000
+   1759  fd0f		       18		      .byte.b	%00011000
+   1760  fd10
+   1761  fd10							; Digit 2
+   1762  fd10		       00		      .byte.b	%0
+   1763  fd11		       fe		      .byte.b	%11111110
+   1764  fd12		       c0		      .byte.b	%11000000
+   1765  fd13		       60		      .byte.b	%01100000
+   1766  fd14		       18		      .byte.b	%00011000
+   1767  fd15		       06		      .byte.b	%00000110
+   1768  fd16		       c6		      .byte.b	%11000110
+   1769  fd17		       7c		      .byte.b	%01111100
+   1770  fd18
+   1771  fd18							; Digit 3
+   1772  fd18		       00		      .byte.b	%0
+   1773  fd19		       fc		      .byte.b	%11111100
+   1774  fd1a		       06		      .byte.b	%00000110
+   1775  fd1b		       06		      .byte.b	%00000110
+   1776  fd1c		       3c		      .byte.b	%00111100
+   1777  fd1d		       06		      .byte.b	%00000110
+   1778  fd1e		       06		      .byte.b	%00000110
+   1779  fd1f		       fc		      .byte.b	%11111100
+   1780  fd20
+   1781  fd20							; Digit 4
+   1782  fd20		       00		      .byte.b	%0
+   1783  fd21		       0c		      .byte.b	%00001100
+   1784  fd22		       0c		      .byte.b	%00001100
+   1785  fd23		       fe		      .byte.b	%11111110
+   1786  fd24		       cc		      .byte.b	%11001100
+   1787  fd25		       cc		      .byte.b	%11001100
+   1788  fd26		       cc		      .byte.b	%11001100
+   1789  fd27		       c0		      .byte.b	%11000000
+   1790  fd28
+   1791  fd28							; Digit 5
+   1792  fd28		       00		      .byte.b	%0
+   1793  fd29		       fc		      .byte.b	%11111100
+   1794  fd2a		       06		      .byte.b	%00000110
+   1795  fd2b		       06		      .byte.b	%00000110
+   1796  fd2c		       fc		      .byte.b	%11111100
+   1797  fd2d		       c0		      .byte.b	%11000000
+   1798  fd2e		       c0		      .byte.b	%11000000
+   1799  fd2f		       fe		      .byte.b	%11111110
+   1800  fd30
+   1801  fd30							; Digit 6
+   1802  fd30		       00		      .byte.b	%0
+   1803  fd31		       7c		      .byte.b	%01111100
+   1804  fd32		       c6		      .byte.b	%11000110
+   1805  fd33		       c6		      .byte.b	%11000110
+   1806  fd34		       fc		      .byte.b	%11111100
+   1807  fd35		       c0		      .byte.b	%11000000
+   1808  fd36		       c2		      .byte.b	%11000010
+   1809  fd37		       7c		      .byte.b	%01111100
+   1810  fd38
+   1811  fd38							; Digit 7
+   1812  fd38		       00		      .byte.b	%0
+   1813  fd39		       60		      .byte.b	%01100000
+   1814  fd3a		       30		      .byte.b	%00110000
+   1815  fd3b		       18		      .byte.b	%00011000
+   1816  fd3c		       0c		      .byte.b	%00001100
+   1817  fd3d		       06		      .byte.b	%00000110
+   1818  fd3e		       06		      .byte.b	%00000110
+   1819  fd3f		       fe		      .byte.b	%11111110
+   1820  fd40
+   1821  fd40							; Digit 8
+   1822  fd40		       00		      .byte.b	%0
+   1823  fd41		       7c		      .byte.b	%01111100
+   1824  fd42		       c6		      .byte.b	%11000110
+   1825  fd43		       c6		      .byte.b	%11000110
+   1826  fd44		       7c		      .byte.b	%01111100
+   1827  fd45		       c6		      .byte.b	%11000110
+   1828  fd46		       c6		      .byte.b	%11000110
+   1829  fd47		       7c		      .byte.b	%01111100
+   1830  fd48
+   1831  fd48							; Digit 9
+   1832  fd48		       00		      .byte.b	%0
+   1833  fd49		       7c		      .byte.b	%01111100
+   1834  fd4a		       86		      .byte.b	%10000110
+   1835  fd4b		       06		      .byte.b	%00000110
+   1836  fd4c		       7e		      .byte.b	%01111110
+   1837  fd4d		       c6		      .byte.b	%11000110
+   1838  fd4e		       c6		      .byte.b	%11000110
+   1839  fd4f		       7c		      .byte.b	%01111100
+   1840  fd50
+   1841  fd50							; Glyph 10 = blank (#18 LV banner trailing slot; byte7=top, byte1=bottom)
+   1842  fd50		       00		      .byte.b	%0
+   1843  fd51		       00		      .byte.b	%0
+   1844  fd52		       00		      .byte.b	%0
+   1845  fd53		       00		      .byte.b	%0
+   1846  fd54		       00		      .byte.b	%0
+   1847  fd55		       00		      .byte.b	%0
+   1848  fd56		       00		      .byte.b	%0
+   1849  fd57		       00		      .byte.b	%0
+   1850  fd58
+   1851  fd58							; Glyph 11 = L (#18)
+   1852  fd58		       00		      .byte.b	%0
+   1853  fd59		       7e		      .byte.b	%01111110
+   1854  fd5a		       60		      .byte.b	%01100000
+   1855  fd5b		       60		      .byte.b	%01100000
+   1856  fd5c		       60		      .byte.b	%01100000
+   1857  fd5d		       60		      .byte.b	%01100000
+   1858  fd5e		       60		      .byte.b	%01100000
+   1859  fd5f		       60		      .byte.b	%01100000
+   1860  fd60
+   1861  fd60							; Glyph 12 = V (#18)
+   1862  fd60		       00		      .byte.b	%0
+   1863  fd61		       18		      .byte.b	%00011000
+   1864  fd62		       18		      .byte.b	%00011000
+   1865  fd63		       3c		      .byte.b	%00111100
+   1866  fd64		       3c		      .byte.b	%00111100
+   1867  fd65		       66		      .byte.b	%01100110
+   1868  fd66		       66		      .byte.b	%01100110
+   1869  fd67		       66		      .byte.b	%01100110
+   1870  fd68
+   1871  fd68							; ========================================================================
+   1872  fd68							; CallPad_MothYDerive twin — byte-identical with kernel.asm at $FEE7
+   1873  fd68							; ========================================================================
+   1874  fd68							; RaftBody moved to the gameplay bank (bank 3).
+   1875  fd68
+   1876  fd68		       00 00 00 00*	      .ds	$FEE7 - *, 0
+   1877  fee7		       8d f6 1f 	      sta	BK_HUD
+   1878  feea		       4c 38 f0 	      jmp	$F038
+   1879  feed
+   1880  feed							; ========================================================================
+   1881  feed							; Fine-adjust table (page-aligned at $FF00)
+   1882  feed							; ========================================================================
+   1883  ff00					      org	$FF00
+   1884  ff00				   fineAdjustBegin_b1
+   1885  ff00		       70		      .byte.b	%01110000
+   1886  ff01		       60		      .byte.b	%01100000
+   1887  ff02		       50		      .byte.b	%01010000
+   1888  ff03		       40		      .byte.b	%01000000
+   1889  ff04		       30		      .byte.b	%00110000
+   1890  ff05		       20		      .byte.b	%00100000
+   1891  ff06		       10		      .byte.b	%00010000
+   1892  ff07		       00		      .byte.b	%00000000
+   1893  ff08		       f0		      .byte.b	%11110000
+   1894  ff09		       e0		      .byte.b	%11100000
+   1895  ff0a		       d0		      .byte.b	%11010000
+   1896  ff0b		       c0		      .byte.b	%11000000
+   1897  ff0c		       b0		      .byte.b	%10110000
+   1898  ff0d		       a0		      .byte.b	%10100000
+   1899  ff0e		       90		      .byte.b	%10010000
+   1900  ff0e		       fe 0f	   fineAdjustTable_b1 EQU	fineAdjustBegin_b1 - %11110001
+   1901  ff0f
+   1902  ff0f							; ------------------------------------------------------------------------------
+   1903  ff0f							; Tally entry tramp slice ($FFE6-$FFEB) — byte-identical with kernel.asm's
+   1904  ff0f							; copy at the same address (F6 pad rule). bank0 executes `sta $1FF5` at
+   1905  ff0f							; $FFE6-$FFE8; the fetch at $FFE9 comes from THIS bank = `jmp TallyEntry`
+   1906  ff0f							; ($F44F — moved here from bank2, repack chunk 3, 2026-10-20). Neither bank
+   1907  ff0f							; runs its other half. $FFF2-$FFF9 stay fill (hotspot mirrors).
+   1908  ff0f							; ------------------------------------------------------------------------------
+   1909  ff0f							; SetupScorePointers — score digit ptrs + #18 LV001 banner (#18):
+   1910  ff0f							; first frame zeroes ScoreTh/Hu/Te (Temp = $AD first-frame flag); every
+   1911  ff0f							; frame points scorePtr1-6 at DigitGfx+digit*8 (right-aligned "00ThHu.."),
+   1912  ff0f							; or — while LevelShowTimer > 0 — at "L V 0 tens ones _" for Level+1
+   1913  ff0f							; (hundreds stays '0'; LEVEL_COUNT <= 99). Decrements LevelShowTimer
+   1914  ff0f							; once per banner frame. Lives in the $FF0F fill since the 6-digit score
+   1915  ff0f							; (2026-10-27) outgrew its old slot ending at $FDE3 (jsr here from MenuMain).
+   1916  ff0f				   SetupScorePointers
+   1917  ff0f							; --- Initialize score to 0 on first frame ---
+   1918  ff0f		       a5 ad		      lda	Temp
+   1919  ff11		       d0 0c		      bne	.scoreInitDone
+   1920  ff13		       e6 ad		      inc	Temp
+   1921  ff15		       a9 00		      lda	#0
+   1922  ff17		       85 f3		      sta	ScoreTh
+   1923  ff19		       85 f4		      sta	ScoreHu
+   1924  ff1b		       a9 00		      lda	#$00
+   1925  ff1d		       85 f5		      sta	ScoreTe
+   1926  ff1f				   .scoreInitDone
+   1927  ff1f
+   1928  ff1f							; --- Set up 6 digit pointers ---
+   1929  ff1f							; High bytes first (all $FD)
+   1930  ff1f		       a9 fd		      lda	#>DigitGfx
+   1931  ff21		       85 e1		      sta	scorePtr1+1
+   1932  ff23		       85 e3		      sta	scorePtr2+1
+   1933  ff25		       85 e5		      sta	scorePtr3+1
+   1934  ff27		       85 e7		      sta	scorePtr4+1
+   1935  ff29		       85 e9		      sta	scorePtr5+1
+   1936  ff2b		       85 eb		      sta	scorePtr6+1
+   1937  ff2d
+   1938  ff2d		       a5 f2		      lda	LevelShowTimer
+   1939  ff2f		       29 80		      and	#$80	; bit7 = banner flag (#18; tally ARM clears it)
+   1940  ff31		       f0 1f		      beq	.scoreLows
+   1941  ff33		       c6 f2		      dec	LevelShowTimer
+   1942  ff35		       a9 58		      lda	#<DigitGfx+88	; glyph 11 = L
+   1943  ff37		       85 e0		      sta	scorePtr1
+   1944  ff39		       a9 60		      lda	#<DigitGfx+96	; glyph 12 = V
+   1945  ff3b		       85 e2		      sta	scorePtr2
+   1946  ff3d		       a9 00		      lda	#0	; hundreds '0'
+   1947  ff3f		       85 e4		      sta	scorePtr3
+   1948  ff41		       a6 a3		      ldx	Level	; 0-based; tables hold the 1-based number's digits * 8
+   1949  ff43		       bd 05 f8 	      lda	LvOnes8,X	; (a div-10 loop cost +12c per tens digit: level 20's
+   1950  ff46		       85 e8		      sta	scorePtr5	;  banner ran a whole scanline long, 273-line frames)
+   1951  ff48		       bd 26 f8 	      lda	LvTens8,X
+   1952  ff4b		       85 e6		      sta	scorePtr4
+   1953  ff4d		       a9 50		      lda	#<DigitGfx+80	; glyph 10 = blank (trailing slot)
+   1954  ff4f		       85 ea		      sta	scorePtr6
+   1955  ff51		       60		      rts
+   1956  ff52
+   1957  ff52				   .scoreLows
+   1958  ff52							; Three packed-BCD bytes -> six digit pointers (hi nibble, lo nibble each):
+   1959  ff52							; ScoreTh = ptr1/ptr2 (100k, 10k), ScoreHu = ptr3/ptr4, ScoreTe = ptr5/ptr6.
+   1960  ff52							; Unrolled on purpose: hi digit * 8 = (b & $F0) >> 1, lo digit * 8 = (b & $0F) << 3.
+   1961  ff52		       a5 f3		      lda	ScoreTh
+   1962  ff54		       29 f0		      and	#$F0
+   1963  ff56		       4a		      lsr
+   1964  ff57		       85 e0		      sta	scorePtr1
+   1965  ff59		       a5 f3		      lda	ScoreTh
+   1966  ff5b		       29 0f		      and	#$0F
+   1967  ff5d		       0a		      asl
+   1968  ff5e		       0a		      asl
+   1969  ff5f		       0a		      asl
+   1970  ff60		       85 e2		      sta	scorePtr2
+   1971  ff62		       a5 f4		      lda	ScoreHu
+   1972  ff64		       29 f0		      and	#$F0
+   1973  ff66		       4a		      lsr
+   1974  ff67		       85 e4		      sta	scorePtr3
+   1975  ff69		       a5 f4		      lda	ScoreHu
+   1976  ff6b		       29 0f		      and	#$0F
+   1977  ff6d		       0a		      asl
+   1978  ff6e		       0a		      asl
+   1979  ff6f		       0a		      asl
+   1980  ff70		       85 e6		      sta	scorePtr4
+   1981  ff72		       a5 f5		      lda	ScoreTe
+   1982  ff74		       29 f0		      and	#$F0
+   1983  ff76		       4a		      lsr
+   1984  ff77		       85 e8		      sta	scorePtr5
+   1985  ff79		       a5 f5		      lda	ScoreTe
+   1986  ff7b		       29 0f		      and	#$0F
+   1987  ff7d		       0a		      asl
+   1988  ff7e		       0a		      asl
+   1989  ff7f		       0a		      asl
+   1990  ff80		       85 ea		      sta	scorePtr6
+   1991  ff82		       60		      rts
+   1992  ff83
+   1993  ff83		       00 00 00 00*	      .ds	$FFE6 - *, 0
+   1994  ffe6				   TallyTramp_b1
+   1995  ffe6		       8d f6 1f 	      sta	BK_HUD
+   1996  ffe9		       4c 4f f4 	      jmp	TallyEntry
+   1997  ffec
+   1998  ffec							; ========================================================================
+   1999  ffec							; Interrupt vectors
+   2000  ffec							; ========================================================================
+   2001  ffec		       00 00 00 00*	      .ds	$FFFA - *, 0
+   2002  fffa		       00 f0		      .word.w	$F000
+   2003  fffc		       00 f0		      .word.w	$F000
+   2004  fffe		       00 f0		      .word.w	$F000

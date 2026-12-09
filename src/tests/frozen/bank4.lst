@@ -373,454 +373,674 @@
      75  f005							;   (dead on the title; bank0 TitleScore reads them)
      76  f005		       00 c3	   SkBuf      =	$C3	; 12 bytes = PF0Buf..PF2Buf (rebuilt by the room load)
      77  f005
-     78  f005							; ------------------------------------------------------------------------------
-     79  f005							; I2C primitives. Between bits SCL is low; STOP/START leave the bus released/low.
-     80  f005							; ------------------------------------------------------------------------------
-     81  f005				   SkStart		; bus released -> START, SCL low
-     82  f005		       a9 04		      lda	#SK_SDA
-     83  f007		       8d 81 02 	      sta	SWACNT	; SDA falls while SCL is high
-     84  f00a		       a9 0c		      lda	#SK_BOTH
-     85  f00c		       8d 81 02 	      sta	SWACNT
-     86  f00f		       60		      rts
-     87  f010
-     88  f010				   SkStop		; any state -> STOP, bus released
-     89  f010		       a9 0c		      lda	#SK_BOTH
-     90  f012		       8d 81 02 	      sta	SWACNT	; SDA low, SCL low
-     91  f015		       a9 04		      lda	#SK_SDA
-     92  f017		       8d 81 02 	      sta	SWACNT	; SCL high
-     93  f01a		       a9 00		      lda	#0
-     94  f01c		       8d 81 02 	      sta	SWACNT	; SDA rises while SCL is high
-     95  f01f		       60		      rts
-     96  f020
-     97  f020				   SkRestart		; SCL low -> repeated START, SCL low
-     98  f020		       a9 08		      lda	#SK_SCL
-     99  f022		       8d 81 02 	      sta	SWACNT	; release SDA
-    100  f025		       a9 00		      lda	#0
-    101  f027		       8d 81 02 	      sta	SWACNT	; release SCL
-    102  f02a		       4c 05 f0 	      jmp	SkStart
-    103  f02d
-    104  f02d							; Send A, MSB first; returns C=0 when the chip ACKed. SCL low, SDA low on exit.
-    105  f02d				   SkSend
-    106  f02d		       85 88		      sta	SkB
-    107  f02f		       a2 08		      ldx	#8
-    108  f031				   .SkBit
-    109  f031		       06 88		      asl	SkB
-    110  f033		       a0 0c		      ldy	#SK_BOTH	; bit 0: SDA low
-    111  f035		       90 02		      bcc	.SkOut
-    112  f037		       a0 08		      ldy	#SK_SCL	; bit 1: SDA released
-    113  f039				   .SkOut
-    114  f039		       8c 81 02 	      sty	SWACNT	; data valid, SCL low
-    115  f03c		       98		      tya
-    116  f03d		       29 04		      and	#SK_SDA
-    117  f03f		       8d 81 02 	      sta	SWACNT	; SCL high
-    118  f042		       8c 81 02 	      sty	SWACNT	; SCL low
-    119  f045		       ca		      dex
-    120  f046		       d0 e9		      bne	.SkBit
-    121  f048		       a9 08		      lda	#SK_SCL
-    122  f04a		       8d 81 02 	      sta	SWACNT	; release SDA for the ACK
-    123  f04d		       a9 00		      lda	#0
-    124  f04f		       8d 81 02 	      sta	SWACNT	; SCL high: the chip holds SDA low for an ACK
-    125  f052		       ad 80 02 	      lda	SWCHA
-    126  f055		       29 04		      and	#SK_SDA
-    127  f057		       85 8b		      sta	SkT
-    128  f059		       a9 08		      lda	#SK_SCL
-    129  f05b		       8d 81 02 	      sta	SWACNT	; SCL low
-    130  f05e		       a9 0c		      lda	#SK_BOTH
-    131  f060		       8d 81 02 	      sta	SWACNT	; SDA low again
-    132  f063		       a5 8b		      lda	SkT
-    133  f065		       c9 01		      cmp	#1	; C = 1 when SDA stayed high (NACK)
-    134  f067		       60		      rts
-    135  f068
-    136  f068							; Receive a byte into A. C=1 on entry -> NACK it (the last byte), C=0 -> ACK.
-    137  f068				   SkRecv
-    138  f068		       a9 00		      lda	#0
-    139  f06a		       2a		      rol		; A = the ACK bit to send (1 = NACK)
-    140  f06b		       85 8b		      sta	SkT
-    141  f06d		       a9 08		      lda	#SK_SCL
-    142  f06f		       8d 81 02 	      sta	SWACNT	; SDA released, SCL low
-    143  f072		       a2 08		      ldx	#8
-    144  f074				   .SkRb
-    145  f074		       a9 00		      lda	#0
-    146  f076		       8d 81 02 	      sta	SWACNT	; SCL high
-    147  f079		       ad 80 02 	      lda	SWCHA
-    148  f07c		       29 04		      and	#SK_SDA
-    149  f07e		       c9 01		      cmp	#1	; C = the data bit
-    150  f080		       26 88		      rol	SkB
-    151  f082		       a9 08		      lda	#SK_SCL
-    152  f084		       8d 81 02 	      sta	SWACNT	; SCL low
-    153  f087		       ca		      dex
-    154  f088		       d0 ea		      bne	.SkRb
-    155  f08a		       a0 0c		      ldy	#SK_BOTH	; ACK: SDA low
-    156  f08c		       a5 8b		      lda	SkT
-    157  f08e		       f0 02		      beq	.SkAck
-    158  f090		       a0 08		      ldy	#SK_SCL	; NACK: SDA released
-    159  f092				   .SkAck
-    160  f092		       8c 81 02 	      sty	SWACNT
-    161  f095		       98		      tya
-    162  f096		       29 04		      and	#SK_SDA
-    163  f098		       8d 81 02 	      sta	SWACNT	; SCL high
-    164  f09b		       8c 81 02 	      sty	SWACNT	; SCL low
-    165  f09e		       a9 08		      lda	#SK_SCL
-    166  f0a0		       8d 81 02 	      sta	SWACNT	; release SDA
-    167  f0a3		       a5 88		      lda	SkB
-    168  f0a5		       60		      rts
-    169  f0a6
-    170  f0a6							; ------------------------------------------------------------------------------
-    171  f0a6							; Record transactions
-    172  f0a6							; ------------------------------------------------------------------------------
-    173  f0a6				   SkSum		; A = $A5 eor SkBuf[0..10]
-    174  f0a6		       a9 a5		      lda	#$A5
-    175  f0a8		       a0 0a		      ldy	#R_CHK-1
-    176  f0aa				   .SkS1
-    177  f0aa		       59 c3 00 	      eor	SkBuf,y
-    178  f0ad		       88		      dey
-    179  f0ae		       10 fa		      bpl	.SkS1
-    180  f0b0		       60		      rts
-    181  f0b1
-    182  f0b1							; SkLoad: read the record into SkBuf.
-    183  f0b1							; C=0 valid. C=1 with A=0: no key (nothing else is worth trying); A=1: bad data.
-    184  f0b1				   SkLoad
-    185  f0b1		       a9 00		      lda	#0
-    186  f0b3		       8d 80 02 	      sta	SWCHA	; latch low for pins 3/4 (never drive high)
-    187  f0b6		       8d 81 02 	      sta	SWACNT
-    188  f0b9		       20 05 f0 	      jsr	SkStart
-    189  f0bc		       a9 a0		      lda	#SK_CTRL_W
-    190  f0be		       20 2d f0 	      jsr	SkSend
-    191  f0c1		       b0 3d		      bcs	.SkAbsent
-    192  f0c3		       a9 7f		      lda	#SK_ADDR_H
-    193  f0c5		       20 2d f0 	      jsr	SkSend
-    194  f0c8		       a9 e0		      lda	#SK_ADDR_L
-    195  f0ca		       20 2d f0 	      jsr	SkSend
-    196  f0cd		       20 20 f0 	      jsr	SkRestart
-    197  f0d0		       a9 a1		      lda	#SK_CTRL_R
-    198  f0d2		       20 2d f0 	      jsr	SkSend
-    199  f0d5		       a0 00		      ldy	#0
-    200  f0d7				   .SkRd
-    201  f0d7		       84 8e		      sty	SkL
-    202  f0d9		       c0 0b		      cpy	#SK_REC_LEN-1	; C=1 for the last byte: NACK it
-    203  f0db		       20 68 f0 	      jsr	SkRecv
-    204  f0de		       a4 8e		      ldy	SkL
-    205  f0e0		       99 c3 00 	      sta	SkBuf,y
-    206  f0e3		       c8		      iny
-    207  f0e4		       c0 0c		      cpy	#SK_REC_LEN
-    208  f0e6		       d0 ef		      bne	.SkRd
-    209  f0e8		       20 10 f0 	      jsr	SkStop
-    210  f0eb		       a5 c3		      lda	SkBuf
-    211  f0ed		       c9 53		      cmp	#$53
-    212  f0ef		       d0 16		      bne	.SkBad
-    213  f0f1		       a5 c4		      lda	SkBuf+1
-    214  f0f3		       c9 01		      cmp	#$01
-    215  f0f5		       d0 10		      bne	.SkBad
-    216  f0f7		       20 a6 f0 	      jsr	SkSum
-    217  f0fa		       c5 ce		      cmp	SkBuf+R_CHK
-    218  f0fc		       d0 09		      bne	.SkBad
-    219  f0fe		       18		      clc
-    220  f0ff		       60		      rts
-    221  f100				   .SkAbsent
-    222  f100		       20 10 f0 	      jsr	SkStop
-    223  f103		       a9 00		      lda	#0
-    224  f105		       38		      sec
-    225  f106		       60		      rts
-    226  f107				   .SkBad
-    227  f107		       a9 01		      lda	#1
-    228  f109		       38		      sec
-    229  f10a		       60		      rts
-    230  f10b
-    231  f10b							; SkStore: complete the record (magic + checksum) and write it, then ACK-poll the
-    232  f10b							; chip's write cycle (<= 5 ms). C=0 written, C=1 the chip never answered.
-    233  f10b				   SkStore
-    234  f10b		       a9 53		      lda	#$53
-    235  f10d		       85 c3		      sta	SkBuf
-    236  f10f		       a9 01		      lda	#$01
-    237  f111		       85 c4		      sta	SkBuf+1
-    238  f113		       20 a6 f0 	      jsr	SkSum
-    239  f116		       85 ce		      sta	SkBuf+R_CHK
-    240  f118		       20 05 f0 	      jsr	SkStart
-    241  f11b		       a9 a0		      lda	#SK_CTRL_W
-    242  f11d		       20 2d f0 	      jsr	SkSend
-    243  f120		       b0 37		      bcs	.SkWfail
-    244  f122		       a9 7f		      lda	#SK_ADDR_H
-    245  f124		       20 2d f0 	      jsr	SkSend
-    246  f127		       a9 e0		      lda	#SK_ADDR_L
-    247  f129		       20 2d f0 	      jsr	SkSend
-    248  f12c		       a0 00		      ldy	#0
-    249  f12e				   .SkWr
-    250  f12e		       84 8e		      sty	SkL
-    251  f130		       b9 c3 00 	      lda	SkBuf,y
-    252  f133		       20 2d f0 	      jsr	SkSend
-    253  f136		       a4 8e		      ldy	SkL
-    254  f138		       c8		      iny
-    255  f139		       c0 0c		      cpy	#SK_REC_LEN
-    256  f13b		       d0 f1		      bne	.SkWr
-    257  f13d		       20 10 f0 	      jsr	SkStop
-    258  f140		       a9 c8		      lda	#200
-    259  f142		       85 8e		      sta	SkL	; poll up to 200 times
-    260  f144				   .SkPoll
-    261  f144		       20 05 f0 	      jsr	SkStart
-    262  f147		       a9 a0		      lda	#SK_CTRL_W
-    263  f149		       20 2d f0 	      jsr	SkSend
-    264  f14c		       20 10 f0 	      jsr	SkStop	; (keeps C)
-    265  f14f		       90 0f		      bcc	.SkWdone	; ACK: the write cycle is over
-    266  f151		       c6 8e		      dec	SkL
-    267  f153		       d0 ef		      bne	.SkPoll
-    268  f155		       38		      sec
-    269  f156		       4c 61 f1 	      jmp	SkRelease
-    270  f159				   .SkWfail
-    271  f159		       20 10 f0 	      jsr	SkStop
-    272  f15c		       38		      sec
-    273  f15d		       4c 61 f1 	      jmp	SkRelease
-    274  f160				   .SkWdone
-    275  f160		       18		      clc
-    276  f161				   SkRelease		; leave the bus released (C kept)
-    277  f161		       a9 00		      lda	#0
-    278  f163		       8d 81 02 	      sta	SWACNT
-    279  f166		       a6 89		      ldx	SkN
-    280  f168		       ca		      dex
-    281  f169		       ca		      dex
-    282  f16a		       ca		      dex		; (dex keeps C) SkN = 3: game over / run won
-    283  f16b		       d0 15		      bne	.SkBack
-    284  f16d		       a5 a3		      lda	Level	; game over / run won: the title comes back on the level
-    285  f16f		       c9 20		      cmp	#LEVEL_COUNT	;   just played (no SaveKey needed): GameStart keeps
-    286  f171		       90 04		      bcc	.SkKeep	;   Level when these two bytes hold the magic
-    287  f173		       a9 00		      lda	#0
-    288  f175		       85 a3		      sta	Level
-    289  f177				   .SkKeep
-    290  f177		       a9 5a		      lda	#$5A
-    291  f179		       85 8b		      sta	SkT
-    292  f17b		       a9 a5		      lda	#$A5
-    293  f17d		       85 8e		      sta	SkL
-    294  f17f		       4c 00 f0 	      jmp	Restart
-    295  f182				   .SkBack
-    296  f182		       4c f8 fb 	      jmp	ReturnPad	; back to the bank0 caller (the C flag survives)
-    297  f185
-    298  f185							; ------------------------------------------------------------------------------
-    299  f185							; Ops
-    300  f185							; ------------------------------------------------------------------------------
-    301  f185				   SkService
-    302  f185		       85 89		      sta	SkN	; the op: SkRelease restarts the run when it is 3
-    303  f187		       aa		      tax
-    304  f188		       f0 0f		      beq	SkBoot
-    305  f18a		       ca		      dex
-    306  f18b		       f0 2f		      beq	SkResume
-    307  f18d		       ca		      dex
-    308  f18e		       f0 51		      beq	SkCheckpoint
-    309  f190		       ca		      dex
-    310  f191		       f0 03		      beq	.SkGO
-    311  f193		       4c 59 f2 	      jmp	SkTitle	; 4 = the title's score window
-    312  f196				   .SkGO
-    313  f196		       4c eb f1 	      jmp	SkWriter	; 3 = game over
-    314  f199
-    315  f199
-    316  f199				   SkBoot
-    317  f199		       20 b1 f0 	      jsr	SkLoad
-    318  f19c		       b0 16		      bcs	SkNothing
-    319  f19e		       a0 02		      ldy	#2
-    320  f1a0				   .SkHi
-    321  f1a0		       b9 cb 00 	      lda	SkBuf+R_HIGH,y	; the title shows the high score now and then
-    322  f1a3		       99 93 00 	      sta	SkHi,y
-    323  f1a6		       88		      dey
-    324  f1a7		       10 f7		      bpl	.SkHi
-    325  f1a9		       a5 c6		      lda	SkBuf+R_LEVEL	; (state 0 = no run to resume, but the level of the
-    326  f1ab		       c9 20		      cmp	#LEVEL_COUNT	;   last run stays selected: user 2026-11-11)
-    327  f1ad		       b0 05		      bcs	SkNothing
-    328  f1af		       85 a3		      sta	Level
-    329  f1b1		       4c b8 f1 	      jmp	SkOk
-    330  f1b4				   SkNothing
-    331  f1b4		       38		      sec
-    332  f1b5		       4c 61 f1 	      jmp	SkRelease
-    333  f1b8
-    334  f1b8				   SkOk
-    335  f1b8		       18		      clc
-    336  f1b9		       4c 61 f1 	      jmp	SkRelease
-    337  f1bc
-    338  f1bc				   SkResume
-    339  f1bc		       20 b1 f0 	      jsr	SkLoad
-    340  f1bf		       b0 f3		      bcs	SkNothing
-    341  f1c1		       a5 c5		      lda	SkBuf+R_STATE
-    342  f1c3		       f0 ef		      beq	SkNothing
-    343  f1c5		       a5 c6		      lda	SkBuf+R_LEVEL
-    344  f1c7		       c5 a3		      cmp	Level
-    345  f1c9		       d0 e9		      bne	SkNothing	; another stage was picked: fresh start
-    346  f1cb		       a5 c7		      lda	SkBuf+R_LIVES
-    347  f1cd		       c9 09		      cmp	#LIVES_MAX+1
-    348  f1cf		       b0 e3		      bcs	SkNothing
-    349  f1d1		       85 ac		      sta	PlayerLives
-    350  f1d3		       a0 02		      ldy	#2
-    351  f1d5				   .SkSc
-    352  f1d5		       b9 c8 00 	      lda	SkBuf+R_SCORE,y
-    353  f1d8		       99 f3 00 	      sta	ScoreTh,y
-    354  f1db		       88		      dey
-    355  f1dc		       10 f7		      bpl	.SkSc
-    356  f1de		       4c b8 f1 	      jmp	SkOk
-    357  f1e1
-    358  f1e1							; The two writers share SkPrep (entered by `jmp`, so the call chain stays at
-    359  f1e1							; pad 2 + SkLoad 2 + a leaf 2 = 6 stack bytes - the stack mirror is only 8 wide).
-    360  f1e1							; SkN = 2 checkpoint, 3 game over. A missing key ends the op, bad data leaves a
-    361  f1e1							; zero high score. SkBuf[R_HIGH..] = max(old high, current score) on the way out.
-    362  f1e1				   SkCheckpoint
-    363  f1e1		       a5 a3		      lda	Level
-    364  f1e3		       c9 20		      cmp	#LEVEL_COUNT
-    365  f1e5		       90 04		      bcc	SkWriter	; a stage advance
-    366  f1e7		       a9 03		      lda	#3
-    367  f1e9		       85 89		      sta	SkN	; the last stage was cleared: the run is over
-    368  f1eb				   SkWriter
-    369  f1eb		       20 b1 f0 	      jsr	SkLoad
-    370  f1ee		       90 10		      bcc	.SkHave
-    371  f1f0		       c9 00		      cmp	#0
-    372  f1f2		       d0 04		      bne	.SkBadData
-    373  f1f4		       38		      sec		; absent: do not touch anything
-    374  f1f5		       4c 61 f1 	      jmp	SkRelease
-    375  f1f8				   .SkBadData
-    376  f1f8		       a9 00		      lda	#0
-    377  f1fa		       85 cb		      sta	SkBuf+R_HIGH
-    378  f1fc		       85 cc		      sta	SkBuf+R_HIGH+1
-    379  f1fe		       85 cd		      sta	SkBuf+R_HIGH+2
-    380  f200				   .SkHave
-    381  f200		       a0 00		      ldy	#0
-    382  f202				   .SkCmp
-    383  f202		       b9 f3 00 	      lda	ScoreTh,y
-    384  f205		       d9 cb 00 	      cmp	SkBuf+R_HIGH,y
-    385  f208		       d0 07		      bne	.SkDiff
-    386  f20a		       c8		      iny
-    387  f20b		       c0 03		      cpy	#3
-    388  f20d		       d0 f3		      bne	.SkCmp
-    389  f20f		       f0 0d		      beq	.SkMerged	; equal
-    390  f211				   .SkDiff
-    391  f211		       90 0b		      bcc	.SkMerged	; score < high
-    392  f213		       a0 02		      ldy	#2
-    393  f215				   .SkCp
-    394  f215		       b9 f3 00 	      lda	ScoreTh,y
-    395  f218		       99 cb 00 	      sta	SkBuf+R_HIGH,y
-    396  f21b		       88		      dey
-    397  f21c		       10 f7		      bpl	.SkCp
-    398  f21e				   .SkMerged
-    399  f21e		       a5 89		      lda	SkN
-    400  f220		       c9 03		      cmp	#3
-    401  f222		       f0 1a		      beq	.SkOver
-    402  f224		       a9 01		      lda	#1
-    403  f226		       85 c5		      sta	SkBuf+R_STATE
-    404  f228		       a5 a3		      lda	Level
-    405  f22a		       85 c6		      sta	SkBuf+R_LEVEL
-    406  f22c		       a5 ac		      lda	PlayerLives
-    407  f22e		       85 c7		      sta	SkBuf+R_LIVES
-    408  f230		       a0 02		      ldy	#2
-    409  f232				   .SkSv
-    410  f232		       b9 f3 00 	      lda	ScoreTh,y
-    411  f235		       99 c8 00 	      sta	SkBuf+R_SCORE,y
-    412  f238		       88		      dey
-    413  f239		       10 f7		      bpl	.SkSv
-    414  f23b		       4c 0b f1 	      jmp	SkStore
-    415  f23e				   .SkOver
-    416  f23e		       a5 a3		      lda	Level	; the title comes back on the level just played
-    417  f240		       c9 20		      cmp	#LEVEL_COUNT	;   (a cleared last stage wraps to the first)
-    418  f242		       90 02		      bcc	.SkOvLv
-    419  f244		       a9 00		      lda	#0
-    420  f246				   .SkOvLv
-    421  f246		       85 c6		      sta	SkBuf+R_LEVEL
-    422  f248		       a9 00		      lda	#0
-    423  f24a		       85 c5		      sta	SkBuf+R_STATE
-    424  f24c		       85 c8		      sta	SkBuf+R_SCORE
-    425  f24e		       85 c9		      sta	SkBuf+R_SCORE+1
-    426  f250		       85 ca		      sta	SkBuf+R_SCORE+2
-    427  f252		       a9 03		      lda	#3
-    428  f254		       85 c7		      sta	SkBuf+R_LIVES
-    429  f256		       4c 0b f1 	      jmp	SkStore
-    430  f259
-    431  f259							; Op 4 TITLE (every title frame, no I2C): the HUD score window shows the 1-based
-    432  f259							; stage number (packed BCD, 000001 = stage 1) and, for 64 of every 256 frames
-    433  f259							; (EnemyRamP $80-$BF; it restarts at $F0 on every LoadLevel, so SELECT always
-    434  f259							; shows the stage first), the HIGH SCORE BOOT left in SkHi. No high score (no key,
-    435  f259							; blank chip) = the stage number only. DropArm's title path writes the same stage
-    436  f259							; number once per LoadLevel (SELECT); this keeps it right in between.
-    437  f259				   SkTitle
-    438  f259		       a5 a3		      lda	Level
-    439  f25b		       18		      clc
-    440  f25c		       69 01		      adc	#1
-    441  f25e		       a2 00		      ldx	#0
-    442  f260				   .SkTen
-    443  f260		       c9 0a		      cmp	#10
-    444  f262		       90 05		      bcc	.SkOnes
-    445  f264		       e9 0a		      sbc	#10
-    446  f266		       e8		      inx
-    447  f267		       d0 f7		      bne	.SkTen	; (X <= 2: always taken)
-    448  f269				   .SkOnes
-    449  f269		       85 88		      sta	SkB
-    450  f26b		       8a		      txa
-    451  f26c		       0a		      asl
-    452  f26d		       0a		      asl
-    453  f26e		       0a		      asl
-    454  f26f		       0a		      asl
-    455  f270		       05 88		      ora	SkB
-    456  f272		       85 f5		      sta	ScoreTe	; packed BCD: tens, ones
-    457  f274		       a9 00		      lda	#0
-    458  f276		       85 f3		      sta	ScoreTh
-    459  f278		       85 f4		      sta	ScoreHu
-    460  f27a		       a5 c2		      lda	EnemyRamP
-    461  f27c		       29 c0		      and	#$C0
-    462  f27e		       c9 80		      cmp	#$80
-    463  f280		       d0 11		      bne	.SkTdone	; only clock $80-$BF (64 of 256 frames) shows it
-    464  f282		       a5 93		      lda	SkHi
-    465  f284		       05 94		      ora	SkHi+1
-    466  f286		       05 95		      ora	SkHi+2
-    467  f288		       f0 09		      beq	.SkTdone	; no high score yet
-    468  f28a		       a2 02		      ldx	#2
-    469  f28c				   .SkTHi
-    470  f28c		       b5 93		      lda	SkHi,x
-    471  f28e		       95 f3		      sta	ScoreTh,x
-    472  f290		       ca		      dex
-    473  f291		       10 f9		      bpl	.SkTHi
-    474  f293				   .SkTdone
-    475  f293		       4c f8 fb 	      jmp	ReturnPad
-    476  f296
-    477  f296							; ---- the SHAPE STEP of the room load (moved from bank3 2026-11-10, from bank7 to bank4 (the models share bank4) 2026-11-14) ------------------
-    478  f296							; bank3 B3RoomBlocks (at $F453) does `sta BK_MODELS`; the next fetch (+3) is the jmp below.
-    479  f296							; ShapeStep7 expands the room's shape block into the PF buffers and stages the hot flag in
-    480  f296							; RoomMetaB; `sta $1FF7` at +6 returns to bank3 (B3Meta, +9).
-    481  f296		       00 e5	   FetchPtr   =	$E5
-    482  f296		       00 99	   RoomPF0Lo  =	$99
-    483  f296		       00 9a	   RoomMetaB  =	$9A
-    484  f296		       00 c3	   PF0Buf     =	$C3
-    485  f296		       00 c7	   PF1Buf     =	$C7
-    486  f296		       00 cb	   PF2Buf     =	$CB
-    487  f296		       00 04	   TILE_ROWS  =	4
-    488  f456					      org	$F453 + 3
-    489  f456		       4c 60 f4 	      jmp	ShapeStep7
-    490  f459					      org	$F453 + 6
-    491  f459		       8d f9 1f 	      sta	BK_EXTRAS
-    492  f460					      org	$F460
-    493  f460				   ShapeStep7
-    494  f460		       a5 99		      lda	RoomPF0Lo
-    495  f462		       29 7f		      and	#$7F	; shape index, 7 bits (128 shapes)
-    496  f464		       0a		      asl		; *2: LEVEL_ShapeTable is a word table
-    497  f465		       aa		      tax
-    498  f466		       bd 10 f5 	      lda	LEVEL_ShapeTable,X	; block address = the table entry
-    499  f469		       85 e5		      sta	FetchPtr
-    500  f46b		       bd 11 f5 	      lda	LEVEL_ShapeTable+1,X
-    501  f46e		       85 e6		      sta	FetchPtr+1
-    502  f470		       a0 03		      ldy	#TILE_ROWS-1
-    503  f472				   .sp
-    504  f472		       b1 e5		      lda	(FetchPtr),Y	; row index for this band (b7 = band 1's hot flag)
-    505  f474		       29 7f		      and	#$7F
-    506  f476		       aa		      tax
-    507  f477		       bd ec f4 	      lda	RowPoolPF0,X
-    508  f47a		       99 c3 00 	      sta	PF0Buf,Y
-    509  f47d		       bd f8 f4 	      lda	RowPoolPF1,X
-    510  f480		       99 c7 00 	      sta	PF1Buf,Y
-    511  f483		       bd 04 f5 	      lda	RowPoolPF2,X
-    512  f486		       99 cb 00 	      sta	PF2Buf,Y
-    513  f489		       88		      dey
-    514  f48a		       10 e6		      bpl	.sp
-    515  f48c		       a0 01		      ldy	#1
-    516  f48e		       b1 e5		      lda	(FetchPtr),Y	; band-1 index | hot b7
-    517  f490		       29 80		      and	#$80
-    518  f492		       4a		      lsr		; $80 -> $40 (MetaB b6)
-    519  f493		       85 9a		      sta	RoomMetaB
-    520  f495		       4c 59 f4 	      jmp	$F453 + 6	; sta $1FF7 -> bank3 B3Meta
-    521  f498
-    522  f498							; ---- DATA WINDOW: shape blocks + row pool + shape address table ----------------------
-    523  f498							; (models_data.asm via generated/spill_bank3_shapes.asm; convert_level.py capacity-checks
-    524  f498							; it as _BANK3_SHAPES_SLOT = $F4C0-$FBF7, below bank4's ReturnPad.)
-    525  f498		       00 00 00 00*	      .ds	$F4C0 - *, 0
+     78  f005							; Scoreboard (user 2026-12-09: the best 5 scores with 3-letter names, kept in the SaveKey). ONE 33-byte
+     79  f005							; block at SK_BADDR (64-byte aligned: a single page write), staged in BoardBuf for the whole call:
+     80  f005							;   0-1 magic $42,$01 (2nd byte = format version)   2-31 five entries of 6 bytes:
+     81  f005							;   3 name letters (0-25 = A-Z, 26 = '-') then the score (packed BCD Th,Hu,Te), best first
+     82  f005							;   32 checksum = $A5 eor bytes 0-31
+     83  f005							; BoardBuf and NameBuf are scratch that is dead on the screens that use them (game over, the title's
+     84  f005							; scoreboard after the demo): the room is reloaded afterwards. Score = ScoreTh/Hu/Te.
+     85  f005		       00 7f	   SK_BADDR_H =	$7F	; board block $7F80 (the run record is at $7FE0)
+     86  f005		       00 80	   SK_BADDR_L =	$80
+     87  f005		       00 21	   BOARD_LEN  =	33
+     88  f005		       00 20	   BOARD_CHK  =	32
+     89  f005		       00 05	   BOARD_ENT  =	5
+     90  f005		       00 af	   BoardBuf   =	$AF	; 33 bytes $AF-$CF
+     91  f005		       00 d0	   NameBuf    =	$D0	; the 3 letters being entered ($D0-$D2)
+     92  f005
+     93  f005							; ------------------------------------------------------------------------------
+     94  f005							; I2C primitives. Between bits SCL is low; STOP/START leave the bus released/low.
+     95  f005							; ------------------------------------------------------------------------------
+     96  f005				   SkStart		; bus released -> START, SCL low
+     97  f005		       a9 04		      lda	#SK_SDA
+     98  f007		       8d 81 02 	      sta	SWACNT	; SDA falls while SCL is high
+     99  f00a		       a9 0c		      lda	#SK_BOTH
+    100  f00c		       8d 81 02 	      sta	SWACNT
+    101  f00f		       60		      rts
+    102  f010
+    103  f010				   SkStop		; any state -> STOP, bus released
+    104  f010		       a9 0c		      lda	#SK_BOTH
+    105  f012		       8d 81 02 	      sta	SWACNT	; SDA low, SCL low
+    106  f015		       a9 04		      lda	#SK_SDA
+    107  f017		       8d 81 02 	      sta	SWACNT	; SCL high
+    108  f01a		       a9 00		      lda	#0
+    109  f01c		       8d 81 02 	      sta	SWACNT	; SDA rises while SCL is high
+    110  f01f		       60		      rts
+    111  f020
+    112  f020				   SkRestart		; SCL low -> repeated START, SCL low
+    113  f020		       a9 08		      lda	#SK_SCL
+    114  f022		       8d 81 02 	      sta	SWACNT	; release SDA
+    115  f025		       a9 00		      lda	#0
+    116  f027		       8d 81 02 	      sta	SWACNT	; release SCL
+    117  f02a		       4c 05 f0 	      jmp	SkStart
+    118  f02d
+    119  f02d							; Send A, MSB first; returns C=0 when the chip ACKed. SCL low, SDA low on exit.
+    120  f02d				   SkSend
+    121  f02d		       85 88		      sta	SkB
+    122  f02f		       a2 08		      ldx	#8
+    123  f031				   .SkBit
+    124  f031		       06 88		      asl	SkB
+    125  f033		       a0 0c		      ldy	#SK_BOTH	; bit 0: SDA low
+    126  f035		       90 02		      bcc	.SkOut
+    127  f037		       a0 08		      ldy	#SK_SCL	; bit 1: SDA released
+    128  f039				   .SkOut
+    129  f039		       8c 81 02 	      sty	SWACNT	; data valid, SCL low
+    130  f03c		       98		      tya
+    131  f03d		       29 04		      and	#SK_SDA
+    132  f03f		       8d 81 02 	      sta	SWACNT	; SCL high
+    133  f042		       8c 81 02 	      sty	SWACNT	; SCL low
+    134  f045		       ca		      dex
+    135  f046		       d0 e9		      bne	.SkBit
+    136  f048		       a9 08		      lda	#SK_SCL
+    137  f04a		       8d 81 02 	      sta	SWACNT	; release SDA for the ACK
+    138  f04d		       a9 00		      lda	#0
+    139  f04f		       8d 81 02 	      sta	SWACNT	; SCL high: the chip holds SDA low for an ACK
+    140  f052		       ad 80 02 	      lda	SWCHA
+    141  f055		       29 04		      and	#SK_SDA
+    142  f057		       85 8b		      sta	SkT
+    143  f059		       a9 08		      lda	#SK_SCL
+    144  f05b		       8d 81 02 	      sta	SWACNT	; SCL low
+    145  f05e		       a9 0c		      lda	#SK_BOTH
+    146  f060		       8d 81 02 	      sta	SWACNT	; SDA low again
+    147  f063		       a5 8b		      lda	SkT
+    148  f065		       c9 01		      cmp	#1	; C = 1 when SDA stayed high (NACK)
+    149  f067		       60		      rts
+    150  f068
+    151  f068							; Receive a byte into A. C=1 on entry -> NACK it (the last byte), C=0 -> ACK.
+    152  f068				   SkRecv
+    153  f068		       a9 00		      lda	#0
+    154  f06a		       2a		      rol		; A = the ACK bit to send (1 = NACK)
+    155  f06b		       85 8b		      sta	SkT
+    156  f06d		       a9 08		      lda	#SK_SCL
+    157  f06f		       8d 81 02 	      sta	SWACNT	; SDA released, SCL low
+    158  f072		       a2 08		      ldx	#8
+    159  f074				   .SkRb
+    160  f074		       a9 00		      lda	#0
+    161  f076		       8d 81 02 	      sta	SWACNT	; SCL high
+    162  f079		       ad 80 02 	      lda	SWCHA
+    163  f07c		       29 04		      and	#SK_SDA
+    164  f07e		       c9 01		      cmp	#1	; C = the data bit
+    165  f080		       26 88		      rol	SkB
+    166  f082		       a9 08		      lda	#SK_SCL
+    167  f084		       8d 81 02 	      sta	SWACNT	; SCL low
+    168  f087		       ca		      dex
+    169  f088		       d0 ea		      bne	.SkRb
+    170  f08a		       a0 0c		      ldy	#SK_BOTH	; ACK: SDA low
+    171  f08c		       a5 8b		      lda	SkT
+    172  f08e		       f0 02		      beq	.SkAck
+    173  f090		       a0 08		      ldy	#SK_SCL	; NACK: SDA released
+    174  f092				   .SkAck
+    175  f092		       8c 81 02 	      sty	SWACNT
+    176  f095		       98		      tya
+    177  f096		       29 04		      and	#SK_SDA
+    178  f098		       8d 81 02 	      sta	SWACNT	; SCL high
+    179  f09b		       8c 81 02 	      sty	SWACNT	; SCL low
+    180  f09e		       a9 08		      lda	#SK_SCL
+    181  f0a0		       8d 81 02 	      sta	SWACNT	; release SDA
+    182  f0a3		       a5 88		      lda	SkB
+    183  f0a5		       60		      rts
+    184  f0a6
+    185  f0a6							; ------------------------------------------------------------------------------
+    186  f0a6							; Record transactions
+    187  f0a6							; ------------------------------------------------------------------------------
+    188  f0a6				   SkSum		; A = $A5 eor SkBuf[0..10]
+    189  f0a6		       a9 a5		      lda	#$A5
+    190  f0a8		       a0 0a		      ldy	#R_CHK-1
+    191  f0aa				   .SkS1
+    192  f0aa		       59 c3 00 	      eor	SkBuf,y
+    193  f0ad		       88		      dey
+    194  f0ae		       10 fa		      bpl	.SkS1
+    195  f0b0		       60		      rts
+    196  f0b1
+    197  f0b1							; SkLoad: read the record into SkBuf.
+    198  f0b1							; C=0 valid. C=1 with A=0: no key (nothing else is worth trying); A=1: bad data.
+    199  f0b1				   SkLoad
+    200  f0b1		       a9 00		      lda	#0
+    201  f0b3		       8d 80 02 	      sta	SWCHA	; latch low for pins 3/4 (never drive high)
+    202  f0b6		       8d 81 02 	      sta	SWACNT
+    203  f0b9		       20 05 f0 	      jsr	SkStart
+    204  f0bc		       a9 a0		      lda	#SK_CTRL_W
+    205  f0be		       20 2d f0 	      jsr	SkSend
+    206  f0c1		       b0 3d		      bcs	.SkAbsent
+    207  f0c3		       a9 7f		      lda	#SK_ADDR_H
+    208  f0c5		       20 2d f0 	      jsr	SkSend
+    209  f0c8		       a9 e0		      lda	#SK_ADDR_L
+    210  f0ca		       20 2d f0 	      jsr	SkSend
+    211  f0cd		       20 20 f0 	      jsr	SkRestart
+    212  f0d0		       a9 a1		      lda	#SK_CTRL_R
+    213  f0d2		       20 2d f0 	      jsr	SkSend
+    214  f0d5		       a0 00		      ldy	#0
+    215  f0d7				   .SkRd
+    216  f0d7		       84 8e		      sty	SkL
+    217  f0d9		       c0 0b		      cpy	#SK_REC_LEN-1	; C=1 for the last byte: NACK it
+    218  f0db		       20 68 f0 	      jsr	SkRecv
+    219  f0de		       a4 8e		      ldy	SkL
+    220  f0e0		       99 c3 00 	      sta	SkBuf,y
+    221  f0e3		       c8		      iny
+    222  f0e4		       c0 0c		      cpy	#SK_REC_LEN
+    223  f0e6		       d0 ef		      bne	.SkRd
+    224  f0e8		       20 10 f0 	      jsr	SkStop
+    225  f0eb		       a5 c3		      lda	SkBuf
+    226  f0ed		       c9 53		      cmp	#$53
+    227  f0ef		       d0 16		      bne	.SkBad
+    228  f0f1		       a5 c4		      lda	SkBuf+1
+    229  f0f3		       c9 01		      cmp	#$01
+    230  f0f5		       d0 10		      bne	.SkBad
+    231  f0f7		       20 a6 f0 	      jsr	SkSum
+    232  f0fa		       c5 ce		      cmp	SkBuf+R_CHK
+    233  f0fc		       d0 09		      bne	.SkBad
+    234  f0fe		       18		      clc
+    235  f0ff		       60		      rts
+    236  f100				   .SkAbsent
+    237  f100		       20 10 f0 	      jsr	SkStop
+    238  f103		       a9 00		      lda	#0
+    239  f105		       38		      sec
+    240  f106		       60		      rts
+    241  f107				   .SkBad
+    242  f107		       a9 01		      lda	#1
+    243  f109		       38		      sec
+    244  f10a		       60		      rts
+    245  f10b
+    246  f10b							; SkStore: complete the record (magic + checksum) and write it, then ACK-poll the
+    247  f10b							; chip's write cycle (<= 5 ms). C=0 written, C=1 the chip never answered.
+    248  f10b				   SkStore
+    249  f10b		       a9 53		      lda	#$53
+    250  f10d		       85 c3		      sta	SkBuf
+    251  f10f		       a9 01		      lda	#$01
+    252  f111		       85 c4		      sta	SkBuf+1
+    253  f113		       20 a6 f0 	      jsr	SkSum
+    254  f116		       85 ce		      sta	SkBuf+R_CHK
+    255  f118		       20 05 f0 	      jsr	SkStart
+    256  f11b		       a9 a0		      lda	#SK_CTRL_W
+    257  f11d		       20 2d f0 	      jsr	SkSend
+    258  f120		       b0 37		      bcs	.SkWfail
+    259  f122		       a9 7f		      lda	#SK_ADDR_H
+    260  f124		       20 2d f0 	      jsr	SkSend
+    261  f127		       a9 e0		      lda	#SK_ADDR_L
+    262  f129		       20 2d f0 	      jsr	SkSend
+    263  f12c		       a0 00		      ldy	#0
+    264  f12e				   .SkWr
+    265  f12e		       84 8e		      sty	SkL
+    266  f130		       b9 c3 00 	      lda	SkBuf,y
+    267  f133		       20 2d f0 	      jsr	SkSend
+    268  f136		       a4 8e		      ldy	SkL
+    269  f138		       c8		      iny
+    270  f139		       c0 0c		      cpy	#SK_REC_LEN
+    271  f13b		       d0 f1		      bne	.SkWr
+    272  f13d		       20 10 f0 	      jsr	SkStop
+    273  f140		       a9 c8		      lda	#200
+    274  f142		       85 8e		      sta	SkL	; poll up to 200 times
+    275  f144				   .SkPoll
+    276  f144		       20 05 f0 	      jsr	SkStart
+    277  f147		       a9 a0		      lda	#SK_CTRL_W
+    278  f149		       20 2d f0 	      jsr	SkSend
+    279  f14c		       20 10 f0 	      jsr	SkStop	; (keeps C)
+    280  f14f		       90 0f		      bcc	.SkWdone	; ACK: the write cycle is over
+    281  f151		       c6 8e		      dec	SkL
+    282  f153		       d0 ef		      bne	.SkPoll
+    283  f155		       38		      sec
+    284  f156		       4c 61 f1 	      jmp	SkRelease
+    285  f159				   .SkWfail
+    286  f159		       20 10 f0 	      jsr	SkStop
+    287  f15c		       38		      sec
+    288  f15d		       4c 61 f1 	      jmp	SkRelease
+    289  f160				   .SkWdone
+    290  f160		       18		      clc
+    291  f161				   SkRelease		; leave the bus released (C kept)
+    292  f161		       a9 00		      lda	#0
+    293  f163		       8d 81 02 	      sta	SWACNT
+    294  f166		       a6 89		      ldx	SkN
+    295  f168		       ca		      dex
+    296  f169		       ca		      dex
+    297  f16a		       ca		      dex		; (dex keeps C) SkN = 3: game over / run won
+    298  f16b		       d0 15		      bne	.SkBack
+    299  f16d		       a5 a3		      lda	Level	; game over / run won: the title comes back on the level
+    300  f16f		       c9 20		      cmp	#LEVEL_COUNT	;   just played (no SaveKey needed): GameStart keeps
+    301  f171		       90 04		      bcc	.SkKeep	;   Level when these two bytes hold the magic
+    302  f173		       a9 00		      lda	#0
+    303  f175		       85 a3		      sta	Level
+    304  f177				   .SkKeep
+    305  f177		       a9 5a		      lda	#$5A
+    306  f179		       85 8b		      sta	SkT
+    307  f17b		       a9 a5		      lda	#$A5
+    308  f17d		       85 8e		      sta	SkL
+    309  f17f		       4c 00 f0 	      jmp	Restart
+    310  f182				   .SkBack
+    311  f182		       4c f8 fb 	      jmp	ReturnPad	; back to the bank0 caller (the C flag survives)
+    312  f185
+    313  f185							; ------------------------------------------------------------------------------
+    314  f185							; Ops
+    315  f185							; ------------------------------------------------------------------------------
+    316  f185				   SkService
+    317  f185		       85 89		      sta	SkN	; the op: SkRelease restarts the run when it is 3
+    318  f187		       aa		      tax
+    319  f188		       f0 27		      beq	SkBoot
+    320  f18a		       ca		      dex
+    321  f18b		       f0 47		      beq	SkResume
+    322  f18d		       ca		      dex
+    323  f18e		       f0 69		      beq	SkCheckpoint
+    324  f190		       ca		      dex
+    325  f191		       f0 06		      beq	.SkGO
+    326  f193		       ca		      dex
+    327  f194		       d0 06		      bne	.SkBoard
+    328  f196		       4c 71 f2 	      jmp	SkTitle	; 4 = the title's score window
+    329  f199				   .SkGO
+    330  f199		       4c 03 f2 	      jmp	SkWriter	; 3 = game over
+    331  f19c				   .SkBoard		; X = op - 4 (>= 1): the SCOREBOARD ops 5-8 (below SkTitle)
+    332  f19c		       ca		      dex
+    333  f19d		       d0 03		      bne	.SkB6
+    334  f19f		       4c b9 f2 	      jmp	SkBoardLoad	; 5
+    335  f1a2				   .SkB6
+    336  f1a2		       ca		      dex
+    337  f1a3		       d0 03		      bne	.SkB7
+    338  f1a5		       4c 29 f3 	      jmp	SkBoardSave	; 6
+    339  f1a8				   .SkB7
+    340  f1a8		       ca		      dex
+    341  f1a9		       d0 03		      bne	.SkB8
+    342  f1ab		       4c 7c f3 	      jmp	SkBoardRank	; 7
+    343  f1ae				   .SkB8
+    344  f1ae		       4c b4 f3 	      jmp	SkBoardInsert	; 8
+    345  f1b1
+    346  f1b1
+    347  f1b1				   SkBoot
+    348  f1b1		       20 b1 f0 	      jsr	SkLoad
+    349  f1b4		       b0 16		      bcs	SkNothing
+    350  f1b6		       a0 02		      ldy	#2
+    351  f1b8				   .SkHi
+    352  f1b8		       b9 cb 00 	      lda	SkBuf+R_HIGH,y	; the title shows the high score now and then
+    353  f1bb		       99 93 00 	      sta	SkHi,y
+    354  f1be		       88		      dey
+    355  f1bf		       10 f7		      bpl	.SkHi
+    356  f1c1		       a5 c6		      lda	SkBuf+R_LEVEL	; (state 0 = no run to resume, but the level of the
+    357  f1c3		       c9 20		      cmp	#LEVEL_COUNT	;   last run stays selected: user 2026-11-11)
+    358  f1c5		       b0 05		      bcs	SkNothing
+    359  f1c7		       85 a3		      sta	Level
+    360  f1c9		       4c d0 f1 	      jmp	SkOk
+    361  f1cc				   SkNothing
+    362  f1cc		       38		      sec
+    363  f1cd		       4c 61 f1 	      jmp	SkRelease
+    364  f1d0
+    365  f1d0				   SkOk
+    366  f1d0		       18		      clc
+    367  f1d1		       4c 61 f1 	      jmp	SkRelease
+    368  f1d4
+    369  f1d4				   SkResume
+    370  f1d4		       20 b1 f0 	      jsr	SkLoad
+    371  f1d7		       b0 f3		      bcs	SkNothing
+    372  f1d9		       a5 c5		      lda	SkBuf+R_STATE
+    373  f1db		       f0 ef		      beq	SkNothing
+    374  f1dd		       a5 c6		      lda	SkBuf+R_LEVEL
+    375  f1df		       c5 a3		      cmp	Level
+    376  f1e1		       d0 e9		      bne	SkNothing	; another stage was picked: fresh start
+    377  f1e3		       a5 c7		      lda	SkBuf+R_LIVES
+    378  f1e5		       c9 09		      cmp	#LIVES_MAX+1
+    379  f1e7		       b0 e3		      bcs	SkNothing
+    380  f1e9		       85 ac		      sta	PlayerLives
+    381  f1eb		       a0 02		      ldy	#2
+    382  f1ed				   .SkSc
+    383  f1ed		       b9 c8 00 	      lda	SkBuf+R_SCORE,y
+    384  f1f0		       99 f3 00 	      sta	ScoreTh,y
+    385  f1f3		       88		      dey
+    386  f1f4		       10 f7		      bpl	.SkSc
+    387  f1f6		       4c d0 f1 	      jmp	SkOk
+    388  f1f9
+    389  f1f9							; The two writers share SkPrep (entered by `jmp`, so the call chain stays at
+    390  f1f9							; pad 2 + SkLoad 2 + a leaf 2 = 6 stack bytes - the stack mirror is only 8 wide).
+    391  f1f9							; SkN = 2 checkpoint, 3 game over. A missing key ends the op, bad data leaves a
+    392  f1f9							; zero high score. SkBuf[R_HIGH..] = max(old high, current score) on the way out.
+    393  f1f9				   SkCheckpoint
+    394  f1f9		       a5 a3		      lda	Level
+    395  f1fb		       c9 20		      cmp	#LEVEL_COUNT
+    396  f1fd		       90 04		      bcc	SkWriter	; a stage advance
+    397  f1ff		       a9 03		      lda	#3
+    398  f201		       85 89		      sta	SkN	; the last stage was cleared: the run is over
+    399  f203				   SkWriter
+    400  f203		       20 b1 f0 	      jsr	SkLoad
+    401  f206		       90 10		      bcc	.SkHave
+    402  f208		       c9 00		      cmp	#0
+    403  f20a		       d0 04		      bne	.SkBadData
+    404  f20c		       38		      sec		; absent: do not touch anything
+    405  f20d		       4c 61 f1 	      jmp	SkRelease
+    406  f210				   .SkBadData
+    407  f210		       a9 00		      lda	#0
+    408  f212		       85 cb		      sta	SkBuf+R_HIGH
+    409  f214		       85 cc		      sta	SkBuf+R_HIGH+1
+    410  f216		       85 cd		      sta	SkBuf+R_HIGH+2
+    411  f218				   .SkHave
+    412  f218		       a0 00		      ldy	#0
+    413  f21a				   .SkCmp
+    414  f21a		       b9 f3 00 	      lda	ScoreTh,y
+    415  f21d		       d9 cb 00 	      cmp	SkBuf+R_HIGH,y
+    416  f220		       d0 07		      bne	.SkDiff
+    417  f222		       c8		      iny
+    418  f223		       c0 03		      cpy	#3
+    419  f225		       d0 f3		      bne	.SkCmp
+    420  f227		       f0 0d		      beq	.SkMerged	; equal
+    421  f229				   .SkDiff
+    422  f229		       90 0b		      bcc	.SkMerged	; score < high
+    423  f22b		       a0 02		      ldy	#2
+    424  f22d				   .SkCp
+    425  f22d		       b9 f3 00 	      lda	ScoreTh,y
+    426  f230		       99 cb 00 	      sta	SkBuf+R_HIGH,y
+    427  f233		       88		      dey
+    428  f234		       10 f7		      bpl	.SkCp
+    429  f236				   .SkMerged
+    430  f236		       a5 89		      lda	SkN
+    431  f238		       c9 03		      cmp	#3
+    432  f23a		       f0 1a		      beq	.SkOver
+    433  f23c		       a9 01		      lda	#1
+    434  f23e		       85 c5		      sta	SkBuf+R_STATE
+    435  f240		       a5 a3		      lda	Level
+    436  f242		       85 c6		      sta	SkBuf+R_LEVEL
+    437  f244		       a5 ac		      lda	PlayerLives
+    438  f246		       85 c7		      sta	SkBuf+R_LIVES
+    439  f248		       a0 02		      ldy	#2
+    440  f24a				   .SkSv
+    441  f24a		       b9 f3 00 	      lda	ScoreTh,y
+    442  f24d		       99 c8 00 	      sta	SkBuf+R_SCORE,y
+    443  f250		       88		      dey
+    444  f251		       10 f7		      bpl	.SkSv
+    445  f253		       4c 0b f1 	      jmp	SkStore
+    446  f256				   .SkOver
+    447  f256		       a5 a3		      lda	Level	; the title comes back on the level just played
+    448  f258		       c9 20		      cmp	#LEVEL_COUNT	;   (a cleared last stage wraps to the first)
+    449  f25a		       90 02		      bcc	.SkOvLv
+    450  f25c		       a9 00		      lda	#0
+    451  f25e				   .SkOvLv
+    452  f25e		       85 c6		      sta	SkBuf+R_LEVEL
+    453  f260		       a9 00		      lda	#0
+    454  f262		       85 c5		      sta	SkBuf+R_STATE
+    455  f264		       85 c8		      sta	SkBuf+R_SCORE
+    456  f266		       85 c9		      sta	SkBuf+R_SCORE+1
+    457  f268		       85 ca		      sta	SkBuf+R_SCORE+2
+    458  f26a		       a9 03		      lda	#3
+    459  f26c		       85 c7		      sta	SkBuf+R_LIVES
+    460  f26e		       4c 0b f1 	      jmp	SkStore
+    461  f271
+    462  f271							; Op 4 TITLE (every title frame, no I2C): the HUD score window shows the 1-based
+    463  f271							; stage number (packed BCD, 000001 = stage 1) and, for 64 of every 256 frames
+    464  f271							; (EnemyRamP $80-$BF; it restarts at $F0 on every LoadLevel, so SELECT always
+    465  f271							; shows the stage first), the HIGH SCORE BOOT left in SkHi. No high score (no key,
+    466  f271							; blank chip) = the stage number only. DropArm's title path writes the same stage
+    467  f271							; number once per LoadLevel (SELECT); this keeps it right in between.
+    468  f271				   SkTitle
+    469  f271		       a5 a3		      lda	Level
+    470  f273		       18		      clc
+    471  f274		       69 01		      adc	#1
+    472  f276		       a2 00		      ldx	#0
+    473  f278				   .SkTen
+    474  f278		       c9 0a		      cmp	#10
+    475  f27a		       90 05		      bcc	.SkOnes
+    476  f27c		       e9 0a		      sbc	#10
+    477  f27e		       e8		      inx
+    478  f27f		       d0 f7		      bne	.SkTen	; (X <= 2: always taken)
+    479  f281				   .SkOnes
+    480  f281		       85 88		      sta	SkB
+    481  f283		       8a		      txa
+    482  f284		       0a		      asl
+    483  f285		       0a		      asl
+    484  f286		       0a		      asl
+    485  f287		       0a		      asl
+    486  f288		       05 88		      ora	SkB
+    487  f28a		       85 f5		      sta	ScoreTe	; packed BCD: tens, ones
+    488  f28c		       a9 00		      lda	#0
+    489  f28e		       85 f3		      sta	ScoreTh
+    490  f290		       85 f4		      sta	ScoreHu
+    491  f292		       a5 c2		      lda	EnemyRamP
+    492  f294		       29 c0		      and	#$C0
+    493  f296		       c9 80		      cmp	#$80
+    494  f298		       d0 11		      bne	.SkTdone	; only clock $80-$BF (64 of 256 frames) shows it
+    495  f29a		       a5 93		      lda	SkHi
+    496  f29c		       05 94		      ora	SkHi+1
+    497  f29e		       05 95		      ora	SkHi+2
+    498  f2a0		       f0 09		      beq	.SkTdone	; no high score yet
+    499  f2a2		       a2 02		      ldx	#2
+    500  f2a4				   .SkTHi
+    501  f2a4		       b5 93		      lda	SkHi,x
+    502  f2a6		       95 f3		      sta	ScoreTh,x
+    503  f2a8		       ca		      dex
+    504  f2a9		       10 f9		      bpl	.SkTHi
+    505  f2ab				   .SkTdone
+    506  f2ab		       4c f8 fb 	      jmp	ReturnPad
+    507  f2ae
+    508  f2ae							; ------------------------------------------------------------------------------
+    509  f2ae							; SCOREBOARD ops (5-8). All return C=0 when they did something, C=1 otherwise.
+    510  f2ae							;   5 BOARD_LOAD   read the block into BoardBuf. C=1: no key. Blank or damaged data gives the
+    511  f2ae							;		    DEFAULT board (5 x "---" 000000) with C=0, so the screens never see garbage.
+    512  f2ae							;   6 BOARD_SAVE   complete magic + checksum and write BoardBuf (ACK-polled). C=1: not written
+    513  f2ae							;   7 BOARD_RANK   where would the score (ScoreTh..) go? SkT ($8B) = rank 0-4, C=0; C=1 = not on the board
+    514  f2ae							;		    (strictly better than an entry: a tie stays BELOW the older score)
+    515  f2ae							;   8 BOARD_INSERT put NameBuf + the score into that rank, the lower entries move down (the 5th falls
+    516  f2ae							;		    off). C=1 when the score does not qualify. No I2C: BOARD_SAVE writes it
+    517  f2ae							; ------------------------------------------------------------------------------
+    518  f2ae				   SkBoardChk		; A = $A5 eor BoardBuf[0..31]
+    519  f2ae		       a9 a5		      lda	#$A5
+    520  f2b0		       a0 1f		      ldy	#BOARD_CHK-1
+    521  f2b2				   .SbS
+    522  f2b2		       59 af 00 	      eor	BoardBuf,y
+    523  f2b5		       88		      dey
+    524  f2b6		       10 fa		      bpl	.SbS
+    525  f2b8		       60		      rts
+    526  f2b9
+    527  f2b9				   SkBoardLoad
+    528  f2b9		       a9 00		      lda	#0
+    529  f2bb		       8d 80 02 	      sta	SWCHA
+    530  f2be		       8d 81 02 	      sta	SWACNT
+    531  f2c1		       20 05 f0 	      jsr	SkStart
+    532  f2c4		       a9 a0		      lda	#SK_CTRL_W
+    533  f2c6		       20 2d f0 	      jsr	SkSend
+    534  f2c9		       b0 58		      bcs	.SbAbsent
+    535  f2cb		       a9 7f		      lda	#SK_BADDR_H
+    536  f2cd		       20 2d f0 	      jsr	SkSend
+    537  f2d0		       a9 80		      lda	#SK_BADDR_L
+    538  f2d2		       20 2d f0 	      jsr	SkSend
+    539  f2d5		       20 20 f0 	      jsr	SkRestart
+    540  f2d8		       a9 a1		      lda	#SK_CTRL_R
+    541  f2da		       20 2d f0 	      jsr	SkSend
+    542  f2dd		       a0 00		      ldy	#0
+    543  f2df				   .SbRd
+    544  f2df		       84 8e		      sty	SkL
+    545  f2e1		       c0 20		      cpy	#BOARD_LEN-1	; C=1 for the last byte: NACK it
+    546  f2e3		       20 68 f0 	      jsr	SkRecv
+    547  f2e6		       a4 8e		      ldy	SkL
+    548  f2e8		       99 af 00 	      sta	BoardBuf,y
+    549  f2eb		       c8		      iny
+    550  f2ec		       c0 21		      cpy	#BOARD_LEN
+    551  f2ee		       d0 ef		      bne	.SbRd
+    552  f2f0		       20 10 f0 	      jsr	SkStop
+    553  f2f3		       a5 af		      lda	BoardBuf
+    554  f2f5		       c9 42		      cmp	#$42
+    555  f2f7		       d0 0d		      bne	.SbDefault
+    556  f2f9		       a5 b0		      lda	BoardBuf+1
+    557  f2fb		       c9 01		      cmp	#$01
+    558  f2fd		       d0 07		      bne	.SbDefault
+    559  f2ff		       20 ae f2 	      jsr	SkBoardChk
+    560  f302		       c5 cf		      cmp	BoardBuf+BOARD_CHK
+    561  f304		       f0 1a		      beq	.SbOk
+    562  f306				   .SbDefault		; blank / foreign / damaged: five empty entries
+    563  f306		       a2 1d		      ldx	#BOARD_ENT*6-1
+    564  f308		       a9 00		      lda	#0
+    565  f30a				   .SbZ
+    566  f30a		       95 b1		      sta	BoardBuf+2,x
+    567  f30c		       ca		      dex
+    568  f30d		       10 fb		      bpl	.SbZ
+    569  f30f		       a2 18		      ldx	#BOARD_ENT*6-6
+    570  f311				   .SbNm
+    571  f311		       a9 1a		      lda	#26	; '-'
+    572  f313		       95 b1		      sta	BoardBuf+2,x
+    573  f315		       95 b2		      sta	BoardBuf+3,x
+    574  f317		       95 b3		      sta	BoardBuf+4,x
+    575  f319		       8a		      txa
+    576  f31a		       38		      sec
+    577  f31b		       e9 06		      sbc	#6
+    578  f31d		       aa		      tax
+    579  f31e		       b0 f1		      bcs	.SbNm
+    580  f320				   .SbOk
+    581  f320		       4c d0 f1 	      jmp	SkOk
+    582  f323				   .SbAbsent
+    583  f323		       20 10 f0 	      jsr	SkStop
+    584  f326		       4c cc f1 	      jmp	SkNothing
+    585  f329
+    586  f329				   SkBoardSave
+    587  f329		       a9 42		      lda	#$42
+    588  f32b		       85 af		      sta	BoardBuf
+    589  f32d		       a9 01		      lda	#$01
+    590  f32f		       85 b0		      sta	BoardBuf+1
+    591  f331		       20 ae f2 	      jsr	SkBoardChk
+    592  f334		       85 cf		      sta	BoardBuf+BOARD_CHK
+    593  f336		       20 05 f0 	      jsr	SkStart
+    594  f339		       a9 a0		      lda	#SK_CTRL_W
+    595  f33b		       20 2d f0 	      jsr	SkSend
+    596  f33e		       b0 33		      bcs	.SbWfail
+    597  f340		       a9 7f		      lda	#SK_BADDR_H
+    598  f342		       20 2d f0 	      jsr	SkSend
+    599  f345		       a9 80		      lda	#SK_BADDR_L
+    600  f347		       20 2d f0 	      jsr	SkSend
+    601  f34a		       a0 00		      ldy	#0
+    602  f34c				   .SbWr
+    603  f34c		       84 8e		      sty	SkL
+    604  f34e		       b9 af 00 	      lda	BoardBuf,y
+    605  f351		       20 2d f0 	      jsr	SkSend
+    606  f354		       a4 8e		      ldy	SkL
+    607  f356		       c8		      iny
+    608  f357		       c0 21		      cpy	#BOARD_LEN
+    609  f359		       d0 f1		      bne	.SbWr
+    610  f35b		       20 10 f0 	      jsr	SkStop
+    611  f35e		       a9 ff		      lda	#255
+    612  f360		       85 8e		      sta	SkL	; poll the write cycle (<= 5 ms)
+    613  f362				   .SbPoll
+    614  f362		       20 05 f0 	      jsr	SkStart
+    615  f365		       a9 a0		      lda	#SK_CTRL_W
+    616  f367		       20 2d f0 	      jsr	SkSend
+    617  f36a		       20 10 f0 	      jsr	SkStop	; (keeps C)
+    618  f36d		       90 0a		      bcc	.SbWdone
+    619  f36f		       c6 8e		      dec	SkL
+    620  f371		       d0 ef		      bne	.SbPoll
+    621  f373				   .SbWfail
+    622  f373		       20 10 f0 	      jsr	SkStop
+    623  f376		       4c cc f1 	      jmp	SkNothing
+    624  f379				   .SbWdone
+    625  f379		       4c d0 f1 	      jmp	SkOk
+    626  f37c
+    627  f37c				   SkBoardRank
+    628  f37c		       20 89 f3 	      jsr	SkRank
+    629  f37f		       90 03		      bcc	.SbRk
+    630  f381		       4c cc f1 	      jmp	SkNothing	; (A = $FF)
+    631  f384				   .SbRk
+    632  f384		       85 8b		      sta	SkT	; the rank (SkRelease keeps SkT; A is clobbered by the bus release)
+    633  f386		       4c d0 f1 	      jmp	SkOk
+    634  f389
+    635  f389							; X = 6 * rank, A = rank, C=0; C=1 and A = $FF when the score is not on the board
+    636  f389				   SkRank
+    637  f389		       a2 00		      ldx	#0
+    638  f38b		       86 8e		      stx	SkL	; rank counter
+    639  f38d				   .SrEnt
+    640  f38d		       a5 f3		      lda	ScoreTh
+    641  f38f		       d5 b4		      cmp	BoardBuf+5,x	; entry's score: offset 2 + 3 + 6i
+    642  f391		       d0 0c		      bne	.SrD
+    643  f393		       a5 f4		      lda	ScoreHu
+    644  f395		       d5 b5		      cmp	BoardBuf+6,x
+    645  f397		       d0 06		      bne	.SrD
+    646  f399		       a5 f5		      lda	ScoreTe
+    647  f39b		       d5 b6		      cmp	BoardBuf+7,x
+    648  f39d		       f0 02		      beq	.SrNext	; equal: the older one stays above
+    649  f39f				   .SrD
+    650  f39f		       b0 0f		      bcs	.SrHit	; strictly greater: it goes here
+    651  f3a1				   .SrNext
+    652  f3a1		       e6 8e		      inc	SkL
+    653  f3a3		       8a		      txa
+    654  f3a4		       18		      clc
+    655  f3a5		       69 06		      adc	#6
+    656  f3a7		       aa		      tax
+    657  f3a8		       e0 1e		      cpx	#BOARD_ENT*6
+    658  f3aa		       90 e1		      bcc	.SrEnt
+    659  f3ac		       a9 ff		      lda	#$FF
+    660  f3ae		       38		      sec
+    661  f3af		       60		      rts
+    662  f3b0				   .SrHit
+    663  f3b0		       a5 8e		      lda	SkL
+    664  f3b2		       18		      clc
+    665  f3b3		       60		      rts
+    666  f3b4
+    667  f3b4				   SkBoardInsert
+    668  f3b4		       20 89 f3 	      jsr	SkRank
+    669  f3b7		       90 03		      bcc	.SiGo
+    670  f3b9		       4c cc f1 	      jmp	SkNothing
+    671  f3bc				   .SiGo
+    672  f3bc		       8a		      txa
+    673  f3bd		       18		      clc
+    674  f3be		       69 02		      adc	#2
+    675  f3c0		       85 88		      sta	SkB	; first byte of the entry that moves down
+    676  f3c2		       a0 19		      ldy	#BOARD_ENT*6+1-6	; last byte of entry 4 (the 5th entry is dropped)
+    677  f3c4				   .SiSh
+    678  f3c4		       b9 af 00 	      lda	BoardBuf,y
+    679  f3c7		       99 b5 00 	      sta	BoardBuf+6,y
+    680  f3ca		       88		      dey
+    681  f3cb		       c4 88		      cpy	SkB
+    682  f3cd		       b0 f5		      bcs	.SiSh
+    683  f3cf		       a5 d0		      lda	NameBuf
+    684  f3d1		       95 b1		      sta	BoardBuf+2,x
+    685  f3d3		       a5 d1		      lda	NameBuf+1
+    686  f3d5		       95 b2		      sta	BoardBuf+3,x
+    687  f3d7		       a5 d2		      lda	NameBuf+2
+    688  f3d9		       95 b3		      sta	BoardBuf+4,x
+    689  f3db		       a5 f3		      lda	ScoreTh
+    690  f3dd		       95 b4		      sta	BoardBuf+5,x
+    691  f3df		       a5 f4		      lda	ScoreHu
+    692  f3e1		       95 b5		      sta	BoardBuf+6,x
+    693  f3e3		       a5 f5		      lda	ScoreTe
+    694  f3e5		       95 b6		      sta	BoardBuf+7,x
+    695  f3e7		       4c d0 f1 	      jmp	SkOk
+    696  f3ea
+    697  f3ea							; ---- the SHAPE STEP of the room load (moved from bank3 2026-11-10, from bank7 to bank4 (the models share bank4) 2026-11-14) ------------------
+    698  f3ea							; bank3 B3RoomBlocks (at $F453) does `sta BK_MODELS`; the next fetch (+3) is the jmp below.
+    699  f3ea							; ShapeStep7 expands the room's shape block into the PF buffers and stages the hot flag in
+    700  f3ea							; RoomMetaB; `sta $1FF7` at +6 returns to bank3 (B3Meta, +9).
+    701  f3ea		       00 e5	   FetchPtr   =	$E5
+    702  f3ea		       00 99	   RoomPF0Lo  =	$99
+    703  f3ea		       00 9a	   RoomMetaB  =	$9A
+    704  f3ea		       00 c3	   PF0Buf     =	$C3
+    705  f3ea		       00 c7	   PF1Buf     =	$C7
+    706  f3ea		       00 cb	   PF2Buf     =	$CB
+    707  f3ea		       00 04	   TILE_ROWS  =	4
+    708  f456					      org	$F453 + 3
+    709  f456		       4c 60 f4 	      jmp	ShapeStep7
+    710  f459					      org	$F453 + 6
+    711  f459		       8d f9 1f 	      sta	BK_EXTRAS
+    712  f460					      org	$F460
+    713  f460				   ShapeStep7
+    714  f460		       a5 99		      lda	RoomPF0Lo
+    715  f462		       29 7f		      and	#$7F	; shape index, 7 bits (128 shapes)
+    716  f464		       0a		      asl		; *2: LEVEL_ShapeTable is a word table
+    717  f465		       aa		      tax
+    718  f466		       bd 10 f5 	      lda	LEVEL_ShapeTable,X	; block address = the table entry
+    719  f469		       85 e5		      sta	FetchPtr
+    720  f46b		       bd 11 f5 	      lda	LEVEL_ShapeTable+1,X
+    721  f46e		       85 e6		      sta	FetchPtr+1
+    722  f470		       a0 03		      ldy	#TILE_ROWS-1
+    723  f472				   .sp
+    724  f472		       b1 e5		      lda	(FetchPtr),Y	; row index for this band (b7 = band 1's hot flag)
+    725  f474		       29 7f		      and	#$7F
+    726  f476		       aa		      tax
+    727  f477		       bd ec f4 	      lda	RowPoolPF0,X
+    728  f47a		       99 c3 00 	      sta	PF0Buf,Y
+    729  f47d		       bd f8 f4 	      lda	RowPoolPF1,X
+    730  f480		       99 c7 00 	      sta	PF1Buf,Y
+    731  f483		       bd 04 f5 	      lda	RowPoolPF2,X
+    732  f486		       99 cb 00 	      sta	PF2Buf,Y
+    733  f489		       88		      dey
+    734  f48a		       10 e6		      bpl	.sp
+    735  f48c		       a0 01		      ldy	#1
+    736  f48e		       b1 e5		      lda	(FetchPtr),Y	; band-1 index | hot b7
+    737  f490		       29 80		      and	#$80
+    738  f492		       4a		      lsr		; $80 -> $40 (MetaB b6)
+    739  f493		       85 9a		      sta	RoomMetaB
+    740  f495		       4c 59 f4 	      jmp	$F453 + 6	; sta $1FF7 -> bank3 B3Meta
+    741  f498
+    742  f498							; ---- DATA WINDOW: shape blocks + row pool + shape address table ----------------------
+    743  f498							; (models_data.asm via generated/spill_bank3_shapes.asm; convert_level.py capacity-checks
+    744  f498							; it as _BANK3_SHAPES_SLOT = $F4C0-$FBF7, below bank4's ReturnPad.)
+    745  f498		       00 00 00 00*	      .ds	$F4C0 - *, 0
 ------- FILE generated/spill_bank3_shapes.asm LEVEL 2 PASS 2
       0  f4c0					      include	"generated/spill_bank3_shapes.asm"
       1  f4c0							; Generated by convert_level.py --levels (C12 2026-10-21).
@@ -916,37 +1136,37 @@
 ------- FILE generated/spill_bank3_shapes.asm
       4  f526
 ------- FILE bank4.asm
-    527  f526
-    528  f526
-    529  f526							; ------------------------------------------------------------------------------
-    530  f526							; Cross-bank twins (bank0 is the caller; every pad is split across the banks):
-    531  f526							;   entry  A=$FC08: bank0 runs `sta $1FF8`; the fetch at $FC0B comes from HERE
-    532  f526							;	    = `jmp SkService` (bank0's own bytes at $FC0B are never fetched)
-    533  f526							;   return $FBF8: this `sta $1FF4` selects bank0, whose `rts` at $FBFB returns
-    534  f526							;	    to the caller (bank0's ReturnPad is the same two instructions)
-    535  f526							; ------------------------------------------------------------------------------
-    536  f526		       00 00 00 00*	      .ds	$F9BF - *, 0
-    537  f9bf		       4c ea fd 	      jmp	PHMOverlay	; OverlayTramp hop (bank0 `sta BK_OVERLAY` at $F9BC)
-    538  f9c2		       00 00 00 00*	      .ds	$FBD0 - *, 0
-    539  fbd0		       8d fa 1f 	      sta	BK_ROOMS	; twin of bank0's EnterRoom pad (the transition frame jumps here)
-    540  fbd3		       00 00 00 00*	      .ds	$FBF8 - *, 0
-    541  fbf8				   ReturnPad
-    542  fbf8		       8d f4 1f 	      sta	BK_GENERAL
-    543  fbfb		       00 00 00 00*	      .ds	$FC08 - *, 0
-    544  fc08		       8d f8 1f 	      sta	BK_SAVE	; twin of CallPad_SaveKey (the `jmp` below is fetched after it)
-    545  fc0b					      .ds	$FC0B - *, 0
-    546  fc0b		       4c 85 f1 	      jmp	SkService
-    547  fc0e		       00 00 00 00*	      .ds	$FC20 - *, 0
-    548  fc20		       8d fa 1f 	      sta	BK_ROOMS	; twin of LoadLevel (bank2 serves the jmp at $FC23)
-    549  fc23		       00 00 00 00*	      .ds	$FC58 - *, 0
-    550  fc58		       8d f4 1f 	      sta	BK_GENERAL	; bank0 $FC5B = jmp StartFrame
-    551  fc5b		       4c 83 fc 	      jmp	TransBody	; $FC5B: fetched after bank0's `sta BK_TRANS` pad at $FC58
-    552  fc5e		       00 00 00 	      .ds	$FC61 - *, 0
-    553  fc61		       4c de fc 	      jmp	TransFinish	; $FC61: after bank0's second pad at $FC5E
-    554  fc64					      .ds	$FC64 - *, 0
-    555  fc64		       4c d5 fc 	      jmp	TransAfterSave	; $FC64: after bank0's third pad at $FC61
-    556  fc67		       00 00 00 00*	      .ds	$FC70 - *, 0
-    557  fc70				   RomVersion
+    747  f526
+    748  f526
+    749  f526							; ------------------------------------------------------------------------------
+    750  f526							; Cross-bank twins (bank0 is the caller; every pad is split across the banks):
+    751  f526							;   entry  A=$FC08: bank0 runs `sta $1FF8`; the fetch at $FC0B comes from HERE
+    752  f526							;	    = `jmp SkService` (bank0's own bytes at $FC0B are never fetched)
+    753  f526							;   return $FBF8: this `sta $1FF4` selects bank0, whose `rts` at $FBFB returns
+    754  f526							;	    to the caller (bank0's ReturnPad is the same two instructions)
+    755  f526							; ------------------------------------------------------------------------------
+    756  f526		       00 00 00 00*	      .ds	$F9BF - *, 0
+    757  f9bf		       4c f2 fd 	      jmp	PHMOverlay	; OverlayTramp hop (bank0 `sta BK_OVERLAY` at $F9BC)
+    758  f9c2		       00 00 00 00*	      .ds	$FBD0 - *, 0
+    759  fbd0		       8d fa 1f 	      sta	BK_ROOMS	; twin of bank0's EnterRoom pad (the transition frame jumps here)
+    760  fbd3		       00 00 00 00*	      .ds	$FBF8 - *, 0
+    761  fbf8				   ReturnPad
+    762  fbf8		       8d f4 1f 	      sta	BK_GENERAL
+    763  fbfb		       00 00 00 00*	      .ds	$FC08 - *, 0
+    764  fc08		       8d f8 1f 	      sta	BK_SAVE	; twin of CallPad_SaveKey (the `jmp` below is fetched after it)
+    765  fc0b					      .ds	$FC0B - *, 0
+    766  fc0b		       4c 85 f1 	      jmp	SkService
+    767  fc0e		       00 00 00 00*	      .ds	$FC20 - *, 0
+    768  fc20		       8d fa 1f 	      sta	BK_ROOMS	; twin of LoadLevel (bank2 serves the jmp at $FC23)
+    769  fc23		       00 00 00 00*	      .ds	$FC58 - *, 0
+    770  fc58		       8d f4 1f 	      sta	BK_GENERAL	; bank0 $FC5B = jmp StartFrame
+    771  fc5b		       4c 83 fc 	      jmp	TransBody	; $FC5B: fetched after bank0's `sta BK_TRANS` pad at $FC58
+    772  fc5e		       00 00 00 	      .ds	$FC61 - *, 0
+    773  fc61		       4c de fc 	      jmp	TransFinish	; $FC61: after bank0's second pad at $FC5E
+    774  fc64					      .ds	$FC64 - *, 0
+    775  fc64		       4c d5 fc 	      jmp	TransAfterSave	; $FC64: after bank0's third pad at $FC61
+    776  fc67		       00 00 00 00*	      .ds	$FC70 - *, 0
+    777  fc70				   RomVersion
 ------- FILE version.asm LEVEL 2 PASS 2
       0  fc70					      include	"version.asm"
       1  fc70							; generated by build.sh from VERSION - do not edit
@@ -986,493 +1206,501 @@
      30  fc83		       02 80	   SWCHA      =	$0280
      31  fc83		       02 82	   SWCHB      =	$0282
      32  fc83		       00 0c	   INPT4      =	$0C
-     33  fc83		       00 96	   IDLE_FRAMES =	150	; x2 passes = 300 frames = 5 s of an untouched title
-     34  fc83				   TransBody
-     35  fc83		       a5 a2		      lda	LevelConnSpare
-     36  fc85		       30 03		      bmi	TBgo
-     37  fc87		       4c ed fc 	      jmp	DemoHook	; the title or the demo (a plain frame never gets here:
-     38  fc8a							;   bank0's TailHook sends only pending/demo frames)
-     39  fc8a				   TBgo
-     40  fc8a		       85 02		      sta	WSYNC
-     41  fc8c		       a9 02		      lda	#2
-     42  fc8e		       85 00		      sta	VSYNC
-     43  fc90		       85 02		      sta	WSYNC
-     44  fc92		       85 02		      sta	WSYNC
-     45  fc94		       85 02		      sta	WSYNC
-     46  fc96		       a9 00		      lda	#0
-     47  fc98		       85 00		      sta	VSYNC
-     48  fc9a		       a9 ff		      lda	#255
-     49  fc9c		       8d 96 02 	      sta	TIM64T	; 255 * 64c = 214 lines, EnterRoom runs inside
-     50  fc9f		       a5 a2		      lda	LevelConnSpare
-     51  fca1		       c9 a0		      cmp	#$A0
-     52  fca3		       f0 26		      beq	.TBreload	; attract mode: reload the stage (see DemoHook)
-     53  fca5		       0a		      asl		; N = b6: new stage (TallyWork), else a room exit
-     54  fca6		       30 0d		      bmi	.TBlevel
-     55  fca8		       a9 fc		      lda	#$FC
-     56  fcaa		       48		      pha
-     57  fcab		       a9 5d		      lda	#$5D
-     58  fcad		       48		      pha		; EnterRoom's rts -> $FC5E (bank0 pad 2)
-     59  fcae		       a5 a2		      lda	LevelConnSpare
-     60  fcb0		       29 7f		      and	#$7F	; A = target room
-     61  fcb2		       4c d0 fb 	      jmp	$FBD0	; EnterRoom tramp twin: sta $1FF6, bank2 jmp $F010
-     62  fcb5				   .TBlevel
-     63  fcb5		       a5 dd		      lda	DemoOn
-     64  fcb7		       f0 03		      beq	.TBlevelOk
-     65  fcb9		       4c a0 fd 	      jmp	DHabort	; the demo must never advance/save the stage
-     66  fcbc				   .TBlevelOk
-     67  fcbc		       a9 00		      lda	#0
-     68  fcbe		       85 a2		      sta	LevelConnSpare	; consumed (LoadLevel's chain would zero it too)
-     69  fcc0		       a9 fc		      lda	#$FC
-     70  fcc2		       48		      pha
-     71  fcc3		       a9 60		      lda	#$60
-     72  fcc5		       48		      pha		; SaveKey's rts -> $FC61 (bank0 pad 3)
-     73  fcc6		       a9 02		      lda	#2	; SaveKey op 2 = CHECKPOINT (may RESTART the game)
-     74  fcc8		       4c 08 fc 	      jmp	$FC08	; twin of bank0's CallPad_SaveKey: sta $1FF8, bank4 jmp
-     75  fccb				   .TBreload
-     76  fccb		       a9 00		      lda	#0
-     77  fccd		       85 a2		      sta	LevelConnSpare
-     78  fccf		       85 19		      sta	AUDV0	; the title theme (or the demo's last sound) stops
-     79  fcd1		       85 1a		      sta	AUDV1
-     80  fcd3		       f0 00		      beq	TransAfterSave	; A = 0: always taken
-     81  fcd5				   TransAfterSave
-     82  fcd5		       a9 fc		      lda	#$FC
-     83  fcd7		       48		      pha
-     84  fcd8		       a9 5d		      lda	#$5D
-     85  fcda		       48		      pha		; LoadLevel's final rts (DropArm) -> $FC5E
-     86  fcdb		       4c 20 fc 	      jmp	$FC20	; twin of bank0's LoadLevel: sta $1FF6, bank2 jmp LoadLevelB2
-     87  fcde				   TransFinish
-     88  fcde				   .TBwait
-     89  fcde		       ad 84 02 	      lda	INTIM
-     90  fce1		       d0 fb		      bne	.TBwait
-     91  fce3		       a2 3e		      ldx	#TF_LINES
-     92  fce5				   .TBline
-     93  fce5		       85 02		      sta	WSYNC
-     94  fce7		       ca		      dex
-     95  fce8		       d0 fb		      bne	.TBline
-     96  fcea		       4c 58 fc 	      jmp	$FC58
-     97  fced
+     33  fc83		       00 20	   DEMO_LEVEL =	32	; hand copy of generated DEMO_LEVEL: the demo's own room (demo/demo_level.json)
+     34  fc83		       00 96	   IDLE_FRAMES =	150	; x2 passes = 300 frames = 5 s of an untouched title
+     35  fc83				   TransBody
+     36  fc83		       a5 a2		      lda	LevelConnSpare
+     37  fc85		       30 03		      bmi	TBgo
+     38  fc87		       4c ed fc 	      jmp	DemoHook	; the title or the demo (a plain frame never gets here:
+     39  fc8a							;   bank0's TailHook sends only pending/demo frames)
+     40  fc8a				   TBgo
+     41  fc8a		       85 02		      sta	WSYNC
+     42  fc8c		       a9 02		      lda	#2
+     43  fc8e		       85 00		      sta	VSYNC
+     44  fc90		       85 02		      sta	WSYNC
+     45  fc92		       85 02		      sta	WSYNC
+     46  fc94		       85 02		      sta	WSYNC
+     47  fc96		       a9 00		      lda	#0
+     48  fc98		       85 00		      sta	VSYNC
+     49  fc9a		       a9 ff		      lda	#255
+     50  fc9c		       8d 96 02 	      sta	TIM64T	; 255 * 64c = 214 lines, EnterRoom runs inside
+     51  fc9f		       a5 a2		      lda	LevelConnSpare
+     52  fca1		       c9 a0		      cmp	#$A0
+     53  fca3		       f0 26		      beq	.TBreload	; attract mode: reload the stage (see DemoHook)
+     54  fca5		       0a		      asl		; N = b6: new stage (TallyWork), else a room exit
+     55  fca6		       30 0d		      bmi	.TBlevel
+     56  fca8		       a9 fc		      lda	#$FC
+     57  fcaa		       48		      pha
+     58  fcab		       a9 5d		      lda	#$5D
+     59  fcad		       48		      pha		; EnterRoom's rts -> $FC5E (bank0 pad 2)
+     60  fcae		       a5 a2		      lda	LevelConnSpare
+     61  fcb0		       29 7f		      and	#$7F	; A = target room
+     62  fcb2		       4c d0 fb 	      jmp	$FBD0	; EnterRoom tramp twin: sta $1FF6, bank2 jmp $F010
+     63  fcb5				   .TBlevel
+     64  fcb5		       a5 dd		      lda	DemoOn
+     65  fcb7		       f0 03		      beq	.TBlevelOk
+     66  fcb9		       4c a0 fd 	      jmp	DHabort	; the demo must never advance/save the stage
+     67  fcbc				   .TBlevelOk
+     68  fcbc		       a9 00		      lda	#0
+     69  fcbe		       85 a2		      sta	LevelConnSpare	; consumed (LoadLevel's chain would zero it too)
+     70  fcc0		       a9 fc		      lda	#$FC
+     71  fcc2		       48		      pha
+     72  fcc3		       a9 60		      lda	#$60
+     73  fcc5		       48		      pha		; SaveKey's rts -> $FC61 (bank0 pad 3)
+     74  fcc6		       a9 02		      lda	#2	; SaveKey op 2 = CHECKPOINT (may RESTART the game)
+     75  fcc8		       4c 08 fc 	      jmp	$FC08	; twin of bank0's CallPad_SaveKey: sta $1FF8, bank4 jmp
+     76  fccb				   .TBreload
+     77  fccb		       a9 00		      lda	#0
+     78  fccd		       85 a2		      sta	LevelConnSpare
+     79  fccf		       85 19		      sta	AUDV0	; the title theme (or the demo's last sound) stops
+     80  fcd1		       85 1a		      sta	AUDV1
+     81  fcd3		       f0 00		      beq	TransAfterSave	; A = 0: always taken
+     82  fcd5				   TransAfterSave
+     83  fcd5		       a9 fc		      lda	#$FC
+     84  fcd7		       48		      pha
+     85  fcd8		       a9 5d		      lda	#$5D
+     86  fcda		       48		      pha		; LoadLevel's final rts (DropArm) -> $FC5E
+     87  fcdb		       4c 20 fc 	      jmp	$FC20	; twin of bank0's LoadLevel: sta $1FF6, bank2 jmp LoadLevelB2
+     88  fcde				   TransFinish
+     89  fcde				   .TBwait
+     90  fcde		       ad 84 02 	      lda	INTIM
+     91  fce1		       d0 fb		      bne	.TBwait
+     92  fce3		       a2 3e		      ldx	#TF_LINES
+     93  fce5				   .TBline
+     94  fce5		       85 02		      sta	WSYNC
+     95  fce7		       ca		      dex
+     96  fce8		       d0 fb		      bne	.TBline
+     97  fcea		       4c 58 fc 	      jmp	$FC58
      98  fced
-     99  fced							; ==============================================================================
-    100  fced							; DemoHook (attract mode, 2026-11) — runs at the END of every non-plain frame
-    101  fced							; (title, drop-in, tally, demo), from TransBody. Entered with A != 0.
-    102  fced							;   title idle  : 300 frames (5 s) with every title input released -> start the demo
-    103  fced							;   demo	 : play DemoScript through StickA/DemoOn (EOR-ed onto the real
-    104  fced							;		   SWCHA/INPT4 reads), any real input -> back to the title
-    105  fced							;   reload	 : LevelConnSpare = $A0 makes TransBody run LoadLevel in a blank
-    106  fced							;		   frame (like a room change); DropTarget decides the result:
-    107  fced							;		   0 = the real drop-in (demo), $FF = the title preview.
-    108  fced							; The demo is the REAL game on the selected stage (so the logo/credits band hook
-    109  fced							; of the title is off by design); lives are topped up every frame, nothing saves.
-    110  fced							; ==============================================================================
-    111  fced				   DemoHook
-    112  fced		       a5 dd		      lda	DemoOn
-    113  fcef		       d0 3c		      bne	.DHdemo
-    114  fcf1		       a5 8a		      lda	DropTarget
-    115  fcf3		       c9 ff		      cmp	#$FF
-    116  fcf5		       d0 33		      bne	.DHout	; drop-in fall / tally sentinel: not ours
-    117  fcf7		       a5 97		      lda	StepsLeft	; title's last input sample (1 = released)
-    118  fcf9		       29 17		      and	#$17
-    119  fcfb		       c9 17		      cmp	#$17
-    120  fcfd		       d0 20		      bne	.DHidleReset
-    121  fcff		       e6 df		      inc	DemoDur
-    122  fd01		       a5 df		      lda	DemoDur
-    123  fd03		       c9 96		      cmp	#IDLE_FRAMES
-    124  fd05		       90 1e		      bcc	.DHwait
-    125  fd07		       a9 00		      lda	#0
-    126  fd09		       85 df		      sta	DemoDur
-    127  fd0b		       e6 de		      inc	DemoPos
-    128  fd0d		       a5 de		      lda	DemoPos
-    129  fd0f		       c9 02		      cmp	#2
-    130  fd11		       90 12		      bcc	.DHwait
-    131  fd13		       a5 a3		      lda	Level
-    132  fd15		       09 40		      ora	#$40
-    133  fd17		       85 dd		      sta	DemoOn	; 5 s of nothing: play (remembering the title's stage)
-    134  fd19		       a9 00		      lda	#0
-    135  fd1b		       85 a3		      sta	Level	; the demo is scripted on stage 1 whatever is selected
-    136  fd1d		       f0 59		      beq	DHreload	; always taken
-    137  fd1f				   .DHidleReset
-    138  fd1f		       a9 00		      lda	#0
-    139  fd21		       85 df		      sta	DemoDur
-    140  fd23		       85 de		      sta	DemoPos
-    141  fd25				   .DHwait		; a title frame ends with its overscan timer
-    142  fd25		       ad 84 02 	      lda	INTIM
-    143  fd28		       d0 fb		      bne	.DHwait
-    144  fd2a				   .DHout
-    145  fd2a		       4c 58 fc 	      jmp	$FC58
-    146  fd2d				   .DHdemo
-    147  fd2d		       a5 8a		      lda	DropTarget
-    148  fd2f		       c9 ff		      cmp	#$FF
-    149  fd31		       f0 6d		      beq	DHabort	; a console switch (REY) already sent us to the title:
-    150  fd33							;   only the stage number and the preview are left to fix
-    151  fd33		       ad 80 02 	      lda	SWCHA
-    152  fd36		       29 f0		      and	#$F0
-    153  fd38		       c9 f0		      cmp	#$F0
-    154  fd3a		       d0 64		      bne	DHabort	; stick moved
-    155  fd3c		       a5 0c		      lda	INPT4
-    156  fd3e		       10 60		      bpl	DHabort	; fire
-    157  fd40		       ad 82 02 	      lda	SWCHB
-    158  fd43		       29 03		      and	#3
-    159  fd45		       c9 03		      cmp	#3
-    160  fd47		       d0 57		      bne	DHabort	; SELECT / RESET
-    161  fd49		       a9 03		      lda	#3
-    162  fd4b		       85 ac		      sta	PlayerLives	; the demo never loses
-    163  fd4d		       c6 df		      dec	DemoDur
-    164  fd4f		       d0 d9		      bne	.DHout	; mid-step: the virtual presses stay
-    165  fd51		       a4 de		      ldy	DemoPos
-    166  fd53		       b9 c9 fd 	      lda	DemoScript,y	; step = duration, presses (D7-D4 = R L D U, D0 = fire)
-    167  fd56		       f0 20		      beq	DHloop	; 0 = end of script: restart it
-    168  fd58		       85 df		      sta	DemoDur
-    169  fd5a		       b9 ca fd 	      lda	DemoScript+1,y
-    170  fd5d		       aa		      tax
-    171  fd5e		       29 f0		      and	#$F0
-    172  fd60		       85 dc		      sta	StickA
-    173  fd62		       a5 dd		      lda	DemoOn
-    174  fd64		       29 7f		      and	#$7F
-    175  fd66		       85 dd		      sta	DemoOn
-    176  fd68		       8a		      txa
-    177  fd69		       4a		      lsr		; C = fire
-    178  fd6a		       90 06		      bcc	.DHnoFire
-    179  fd6c		       a5 dd		      lda	DemoOn
-    180  fd6e		       09 80		      ora	#$80	; EOR-ed onto INPT4 D7: pressed
-    181  fd70		       85 dd		      sta	DemoOn
-    182  fd72				   .DHnoFire
-    183  fd72		       c8		      iny
-    184  fd73		       c8		      iny
-    185  fd74		       84 de		      sty	DemoPos
-    186  fd76		       d0 b2		      bne	.DHout	; always taken (script < 256 B)
-    187  fd78				   DHloop
-    188  fd78				   DHreload
-    189  fd78		       a5 dd		      lda	DemoOn
-    190  fd7a		       29 7f		      and	#$7F
-    191  fd7c		       85 dd		      sta	DemoOn	; fire released
-    192  fd7e		       a9 00		      lda	#0
-    193  fd80		       85 dc		      sta	StickA
-    194  fd82		       85 de		      sta	DemoPos
-    195  fd84		       85 8a		      sta	DropTarget	; 0 -> LoadLevel arms the real drop-in
-    196  fd86		       85 f3		      sta	ScoreTh
-    197  fd88		       85 f4		      sta	ScoreHu
-    198  fd8a		       85 f5		      sta	ScoreTe
-    199  fd8c		       85 f6		      sta	BombX	; the title melody's state byte
-    200  fd8e		       a9 01		      lda	#1
-    201  fd90		       85 df		      sta	DemoDur	; next frame fetches step 0
-    202  fd92		       a9 03		      lda	#3
-    203  fd94		       85 ac		      sta	PlayerLives
-    204  fd96		       a9 3c		      lda	#TICKS_PER_SEC
-    205  fd98		       85 ad		      sta	TickCounter
-    206  fd9a		       a9 78		      lda	#120
-    207  fd9c		       85 ae		      sta	BarLevel
-    208  fd9e		       d0 22		      bne	DHpend
-    209  fda0				   DHabort		; back to the title (the REY exit's state)
-    210  fda0		       a5 dd		      lda	DemoOn
-    211  fda2		       29 3f		      and	#$3F
-    212  fda4		       85 a3		      sta	Level	; the stage the player had selected
-    213  fda6		       a9 00		      lda	#0
-    214  fda8		       85 dd		      sta	DemoOn
-    215  fdaa		       85 dc		      sta	StickA
-    216  fdac		       85 de		      sta	DemoPos
-    217  fdae		       85 df		      sta	DemoDur
-    218  fdb0		       85 f6		      sta	BombX
-    219  fdb2		       85 f7		      sta	BombTimer
-    220  fdb4		       85 f3		      sta	ScoreTh
-    221  fdb6		       85 f4		      sta	ScoreHu
-    222  fdb8		       85 f5		      sta	ScoreTe
-    223  fdba		       a9 e8		      lda	#%11101000	; SELECT/RESET/UP/DOWN/FIRE count as held: no instant start
-    224  fdbc		       85 97		      sta	StepsLeft
-    225  fdbe		       a9 ff		      lda	#$FF
-    226  fdc0		       85 8a		      sta	DropTarget
-    227  fdc2				   DHpend
-    228  fdc2		       a9 a0		      lda	#$A0
-    229  fdc4		       85 a2		      sta	LevelConnSpare
-    230  fdc6		       4c 8a fc 	      jmp	TBgo
-    231  fdc9
-    232  fdc9							; The script: duration (frames), presses. Presses: $80 right, $40 left, $20 down
-    233  fdc9							; (drops the bomb on its press edge, standing only), $10 up (jet), $01 fire (laser).
-    234  fdc9							; Stage 1 (the pocket under the start): fall in, walk to both walls, drop a bomb,
-    235  fdc9							; fly out over it (the laser fires while flying), hover until it has gone off,
-    236  fdc9							; then glide back to the drop-in spot (X=39, Y=0, facing right) for a seamless loop. The first step covers the drop-in (~72 frames) and the free fall.
-    237  fdc9				   DemoScript
-    238  fdc9		       8c 00		      .byte.b	140, $00	; drop-in + fall to the floor
-    239  fdcb		       0c 80		      .byte.b	12, $80	; walk right to the wall
-    240  fdcd		       0e 40		      .byte.b	14, $40	; walk left (faces left)
-    241  fdcf		       03 20		      .byte.b	3, $20	; DOWN: bomb
-    242  fdd1		       02 00		      .byte.b	2, $00
-    243  fdd3		       0e 80		      .byte.b	14, $80	; walk right, away from it
-    244  fdd5		       28 10		      .byte.b	40, $10	; jet up out of the pocket
-    245  fdd7		       1e 90		      .byte.b	30, $90	; up + right
-    246  fdd9		       28 11		      .byte.b	40, $11	; up + FIRE: laser
-    247  fddb		       23 50		      .byte.b	35, $50	; up + left
-    248  fddd		       23 90		      .byte.b	35, $90	; up + right
-    249  fddf		       28 11		      .byte.b	40, $11	; up + FIRE
-    250  fde1		       1e 10		      .byte.b	30, $10
-    251  fde3		       27 50		      .byte.b	39, $50	; up + left along the ceiling ...
-    252  fde5		       10 90		      .byte.b	16, $90	; ... and back right (the stage-1 pocket is 17 px wide now): ends at X=39, facing right, Y=0 --
-    253  fde7		       0a 10		      .byte.b	10, $10	;   exactly where the next drop-in starts (a seamless loop)
-    254  fde9		       00		      .byte.b	0	; end: restart the demo
-    255  fdea
+     99  fced
+    100  fced							; ==============================================================================
+    101  fced							; DemoHook (attract mode, 2026-11) — runs at the END of every non-plain frame
+    102  fced							; (title, drop-in, tally, demo), from TransBody. Entered with A != 0.
+    103  fced							;   title idle  : 300 frames (5 s) with every title input released -> start the demo
+    104  fced							;   demo	 : play DemoScript through StickA/DemoOn (EOR-ed onto the real
+    105  fced							;		   SWCHA/INPT4 reads), any real input -> back to the title
+    106  fced							;   reload	 : LevelConnSpare = $A0 makes TransBody run LoadLevel in a blank
+    107  fced							;		   frame (like a room change); DropTarget decides the result:
+    108  fced							;		   0 = the real drop-in (demo), $FF = the title preview.
+    109  fced							; The demo is the REAL game on the selected stage (so the logo/credits band hook
+    110  fced							; of the title is off by design); lives are topped up every frame, nothing saves.
+    111  fced							; ==============================================================================
+    112  fced				   DemoHook
+    113  fced		       a5 dd		      lda	DemoOn
+    114  fcef		       d0 3c		      bne	.DHdemo
+    115  fcf1		       a5 8a		      lda	DropTarget
+    116  fcf3		       c9 ff		      cmp	#$FF
+    117  fcf5		       d0 33		      bne	.DHout	; drop-in fall / tally sentinel: not ours
+    118  fcf7		       a5 97		      lda	StepsLeft	; title's last input sample (1 = released)
+    119  fcf9		       29 17		      and	#$17
+    120  fcfb		       c9 17		      cmp	#$17
+    121  fcfd		       d0 20		      bne	.DHidleReset
+    122  fcff		       e6 df		      inc	DemoDur
+    123  fd01		       a5 df		      lda	DemoDur
+    124  fd03		       c9 96		      cmp	#IDLE_FRAMES
+    125  fd05		       90 1e		      bcc	.DHwait
+    126  fd07		       a9 00		      lda	#0
+    127  fd09		       85 df		      sta	DemoDur
+    128  fd0b		       e6 de		      inc	DemoPos
+    129  fd0d		       a5 de		      lda	DemoPos
+    130  fd0f		       c9 02		      cmp	#2
+    131  fd11		       90 12		      bcc	.DHwait
+    132  fd13		       a5 a3		      lda	Level
+    133  fd15		       09 40		      ora	#$40
+    134  fd17		       85 dd		      sta	DemoOn	; 5 s of nothing: play (remembering the title's stage)
+    135  fd19		       a9 20		      lda	#DEMO_LEVEL
+    136  fd1b		       85 a3		      sta	Level	; the demo plays in its OWN room (level DEMO_LEVEL) whatever stage is selected
+    137  fd1d		       d0 59		      bne	DHreload	; always taken (A = DEMO_LEVEL <> 0)
+    138  fd1f				   .DHidleReset
+    139  fd1f		       a9 00		      lda	#0
+    140  fd21		       85 df		      sta	DemoDur
+    141  fd23		       85 de		      sta	DemoPos
+    142  fd25				   .DHwait		; a title frame ends with its overscan timer
+    143  fd25		       ad 84 02 	      lda	INTIM
+    144  fd28		       d0 fb		      bne	.DHwait
+    145  fd2a				   .DHout
+    146  fd2a		       4c 58 fc 	      jmp	$FC58
+    147  fd2d				   .DHdemo
+    148  fd2d		       a5 8a		      lda	DropTarget
+    149  fd2f		       c9 ff		      cmp	#$FF
+    150  fd31		       f0 6d		      beq	DHabort	; a console switch (REY) already sent us to the title:
+    151  fd33							;   only the stage number and the preview are left to fix
+    152  fd33		       ad 80 02 	      lda	SWCHA
+    153  fd36		       29 f0		      and	#$F0
+    154  fd38		       c9 f0		      cmp	#$F0
+    155  fd3a		       d0 64		      bne	DHabort	; stick moved
+    156  fd3c		       a5 0c		      lda	INPT4
+    157  fd3e		       10 60		      bpl	DHabort	; fire
+    158  fd40		       ad 82 02 	      lda	SWCHB
+    159  fd43		       29 03		      and	#3
+    160  fd45		       c9 03		      cmp	#3
+    161  fd47		       d0 57		      bne	DHabort	; SELECT / RESET
+    162  fd49		       a9 03		      lda	#3
+    163  fd4b		       85 ac		      sta	PlayerLives	; the demo never loses
+    164  fd4d		       c6 df		      dec	DemoDur
+    165  fd4f		       d0 d9		      bne	.DHout	; mid-step: the virtual presses stay
+    166  fd51		       a4 de		      ldy	DemoPos
+    167  fd53		       b9 c9 fd 	      lda	DemoScript,y	; step = duration, presses (D7-D4 = R L D U, D0 = fire)
+    168  fd56		       f0 20		      beq	DHloop	; 0 = end of script: restart it
+    169  fd58		       85 df		      sta	DemoDur
+    170  fd5a		       b9 ca fd 	      lda	DemoScript+1,y
+    171  fd5d		       aa		      tax
+    172  fd5e		       29 f0		      and	#$F0
+    173  fd60		       85 dc		      sta	StickA
+    174  fd62		       a5 dd		      lda	DemoOn
+    175  fd64		       29 7f		      and	#$7F
+    176  fd66		       85 dd		      sta	DemoOn
+    177  fd68		       8a		      txa
+    178  fd69		       4a		      lsr		; C = fire
+    179  fd6a		       90 06		      bcc	.DHnoFire
+    180  fd6c		       a5 dd		      lda	DemoOn
+    181  fd6e		       09 80		      ora	#$80	; EOR-ed onto INPT4 D7: pressed
+    182  fd70		       85 dd		      sta	DemoOn
+    183  fd72				   .DHnoFire
+    184  fd72		       c8		      iny
+    185  fd73		       c8		      iny
+    186  fd74		       84 de		      sty	DemoPos
+    187  fd76		       d0 b2		      bne	.DHout	; always taken (script < 256 B)
+    188  fd78				   DHloop
+    189  fd78				   DHreload
+    190  fd78		       a5 dd		      lda	DemoOn
+    191  fd7a		       29 7f		      and	#$7F
+    192  fd7c		       85 dd		      sta	DemoOn	; fire released
+    193  fd7e		       a9 00		      lda	#0
+    194  fd80		       85 dc		      sta	StickA
+    195  fd82		       85 de		      sta	DemoPos
+    196  fd84		       85 8a		      sta	DropTarget	; 0 -> LoadLevel arms the real drop-in
+    197  fd86		       85 f3		      sta	ScoreTh
+    198  fd88		       85 f4		      sta	ScoreHu
+    199  fd8a		       85 f5		      sta	ScoreTe
+    200  fd8c		       85 f6		      sta	BombX	; the title melody's state byte
+    201  fd8e		       a9 01		      lda	#1
+    202  fd90		       85 df		      sta	DemoDur	; next frame fetches step 0
+    203  fd92		       a9 03		      lda	#3
+    204  fd94		       85 ac		      sta	PlayerLives
+    205  fd96		       a9 3c		      lda	#TICKS_PER_SEC
+    206  fd98		       85 ad		      sta	TickCounter
+    207  fd9a		       a9 78		      lda	#120
+    208  fd9c		       85 ae		      sta	BarLevel
+    209  fd9e		       d0 22		      bne	DHpend
+    210  fda0				   DHabort		; back to the title (the REY exit's state)
+    211  fda0		       a5 dd		      lda	DemoOn
+    212  fda2		       29 3f		      and	#$3F
+    213  fda4		       85 a3		      sta	Level	; the stage the player had selected
+    214  fda6		       a9 00		      lda	#0
+    215  fda8		       85 dd		      sta	DemoOn
+    216  fdaa		       85 dc		      sta	StickA
+    217  fdac		       85 de		      sta	DemoPos
+    218  fdae		       85 df		      sta	DemoDur
+    219  fdb0		       85 f6		      sta	BombX
+    220  fdb2		       85 f7		      sta	BombTimer
+    221  fdb4		       85 f3		      sta	ScoreTh
+    222  fdb6		       85 f4		      sta	ScoreHu
+    223  fdb8		       85 f5		      sta	ScoreTe
+    224  fdba		       a9 e8		      lda	#%11101000	; SELECT/RESET/UP/DOWN/FIRE count as held: no instant start
+    225  fdbc		       85 97		      sta	StepsLeft
+    226  fdbe		       a9 ff		      lda	#$FF
+    227  fdc0		       85 8a		      sta	DropTarget
+    228  fdc2				   DHpend
+    229  fdc2		       a9 a0		      lda	#$A0
+    230  fdc4		       85 a2		      sta	LevelConnSpare
+    231  fdc6		       4c 8a fc 	      jmp	TBgo
+    232  fdc9
+    233  fdc9							; The script: duration (frames), presses. Presses: $80 right, $40 left, $20 down
+    234  fdc9							; (drops the bomb on its press edge, standing only), $10 up (jet), $01 fire (laser).
+    235  fdc9							; The DEMO ROOM (demo/demo_level.json, level DEMO_LEVEL; user 2026-12-09: walk, blast a wall, fly, kill an
+    236  fdc9							; enemy, return to the starting point): the player drops in at X=39 over a corridor, walks to the thin
+    237  fdc9							; wall at the middle, drops a bomb, backs off and shoots/paces while the fuse burns (~186 frames), walks
+    238  fdc9							; through the hole, kills the bat with the laser, jets back over the hole and up through the skylight to
+    239  fdc9							; X=39, Y=0, facing right = the drop-in spot (a seamless loop). It is frame-exact: the room has ONE
+    240  fdc9							; enemy and no randomness. tools/test_attract.py checks every beat.
+    241  fdc9				   DemoScript
+    242  fdc9		       78 00		      .byte.b	120, $00	; the drop-in (72 frames) + the fall to the floor (~44)
+    243  fdcb		       10 80		      .byte.b	16, $80	; walk right to the thin wall
+    244  fdcd		       03 20		      .byte.b	3, $20	; DOWN: bomb
+    245  fdcf		       02 00		      .byte.b	2, $00
+    246  fdd1		       14 40		      .byte.b	20, $40	; back off to the left ...
+    247  fdd3		       0e 41		      .byte.b	14, $41	; ... firing the laser as we go
+    248  fdd5		       14 01		      .byte.b	20, $01	; stand and shoot
+    249  fdd7		       14 80		      .byte.b	20, $80	; pace right
+    250  fdd9		       14 40		      .byte.b	20, $40	; and left again
+    251  fddb		       14 01		      .byte.b	20, $01
+    252  fddd		       0a 80		      .byte.b	10, $80
+    253  fddf		       3c 00		      .byte.b	60, $00	; wait for the blast (it goes off ~186 frames after the drop)
+    254  fde1		       1e 80		      .byte.b	30, $80	; through the hole in the wall ...
+    255  fde3		       28 80		      .byte.b	40, $80
+    256  fde5		       0a 81		      .byte.b	10, $81	; ... laser on: the bat dies
+    257  fde7		       06 01		      .byte.b	6, $01
+    258  fde9		       4e 50		      .byte.b	78, $50	; jet up + left: back over the hole, under the ceiling
+    259  fdeb		       10 10		      .byte.b	16, $10	; straight up through the skylight
+    260  fded		       06 90		      .byte.b	6, $90	; up + right: ends at X=39, Y=0, facing right
+    261  fdef		       0a 00		      .byte.b	10, $00
+    262  fdf1		       00		      .byte.b	0	; end: restart the demo
+    263  fdf2
 ------- FILE bank4.asm
-    560  fdea
-    561  fdea							; ==============================================================================
-    562  fdea							; Phase 4 asym-patch collision overlay cluster - moved here from bank0 (the bank0 reserve of >= 200 B).
-    563  fdea							; Entered from bank0's OverlayTramp: `sta BK_OVERLAY` at $F9BC, then the `jmp PHMOverlay` fetched at $F9BF
-    564  fdea							; (below). Exits are `jmp ReturnPad` ($FBF8: sta BK_GENERAL, bank0's rts at $FBFB = the PHM caller; flags kept).
-    565  fdea							; DoorLocked is inlined (OvDoorLocked); its hot tail is the HotOverlapFlag twin pad at $FFEC
-    566  fdea							; (`sta BK_EXTRAS`, the extras bank serves `jmp HotOverlapBody` at $FFEF and ends through ReturnPad).
-    567  fdea							; ColOff/ColMask are copies (bank0 keeps the pair for the PHM walk); OvHead/OvTail/M1OffTab live only here.
-    568  fdea							; ==============================================================================
-    569  fdea		       00 80	   RoomX      =	$80
-    570  fdea		       00 82	   PlayerDir  =	$82
-    571  fdea		       00 84	   LineCount  =	$84
-    572  fdea		       00 88	   Temp       =	$88
-    573  fdea		       00 8b	   CollisionX =	$8B
-    574  fdea		       00 8d	   CollisionCellY =	$8D
-    575  fdea		       00 8f	   CollisionEndY =	$8F
-    576  fdea		       00 92	   RectCount  =	$92
-    577  fdea		       00 99	   RoomPF0Lo  =	$99
-    578  fdea		       00 9a	   RoomPF0Hi  =	$9A
-    579  fdea		       00 a7	   LevelStartRoom =	$A7
-    580  fdea		       00 ba	   EnemyDeadMask =	$BA
-    581  fdea		       00 c3	   PF0Buf     =	$C3
-    582  fdea		       00 07	   PLAYER_WIDTH =	7
-    583  fdea				   PHMOverlay
-    584  fdea							; LineCount packed: b4-b7 = right_col+1, b0-2 = bands with the painted
-    585  fdea							; ball-strip ($ff BandTab entries). D6 envelope: ONE right column
-    586  fdea							; [BallX-7, BallX] px, BallX = 87+8*rc — overlay is additive (cells
-    587  fdea							; painted only where the mirrored cell is open, never hot).
-    588  fdea							; Exact visible_left: PHM's prologue computed it (Y) and PhmWalk's caller stored it in CollisionX, so the
-    589  fdea							; px overlap of [vl, vl+6] (PLAYER_WIDTH=7 lit) with the patch column and the band x rows start right here.
-    590  fdea							; (CollisionX stays the box's visible left through OvM1Block; both are free to use it as input.)
-    591  fdea		       a5 84		      lda	LineCount
-    592  fdec		       29 f0		      and	#$F0	; n = right_col+1 (1..10) in the high nibble
-    593  fdee		       f0 1c		      beq	.OvClear	; 2026-10-23: n = 0 means this room has NO ball
-    594  fdf0							;   column. Without this the test invented a
-    595  fdf0							;   phantom ball at x79 (BallX = 79 + 8n) and a
-    596  fdf0							;   player standing near it was routed to the
-    597  fdf0							;   shutter/right-door path, so the LEFT (M1)
-    598  fdf0							;   door test never ran — the door never blocked.
-    599  fdf0		       4a		      lsr		; (n<<4)>>1 = 8n
-    600  fdf1		       18		      clc
-    601  fdf2		       69 4f		      adc	#79	; BallX = 79+8n = 87+8*rc (patch right edge)
-    602  fdf4		       85 92		      sta	RectCount	; scratch (NOT CollisionCellX): the prologue
-    603  fdf6							; box must survive for HotOverlapFlag — OvM1Block
-    604  fdf6							; funnels block hits there for hot-death. Scratch
-    605  fdf6							; = RectCount ($92): free after the cell walk,
-    606  fdf6							; RowIdx re-inits at kernel entry. NEVER Temp —
-    607  fdf6							; CheckP0Left/Right read the joystick in Temp
-    608  fdf6							; AFTER this physics call (Temp scratch here
-    609  fdf6							; left D3=0 = phantom right-press = drift bug).
-    610  fdf6		       a5 8b		      lda	CollisionX
-    611  fdf8		       c5 92		      cmp	RectCount	; vl vs BallX
-    612  fdfa		       f0 02		      beq	.OvT2
-    613  fdfc		       b0 0e		      bcs	.OvClear	; vl > BallX → player fully right of patch
-    614  fdfe				   .OvT2		; (vl < BallX falls through)
-    615  fdfe		       a5 92		      lda	RectCount
-    616  fe00		       38		      sec
-    617  fe01		       e9 0d		      sbc	#13	; BallX-13 (lit span is 7px, not 8: [vl,vl+6])
-    618  fe03		       c5 8b		      cmp	CollisionX	; vs vl: overlap iff BallX-13 <= vl
-    619  fe05		       f0 02		      beq	.OvBand
-    620  fe07		       b0 03		      bcs	.OvClear	; BallX-13 > vl: no overlap (2026-11-14: order swapped so the miss falls
-    621  fe09							;   straight into OvM1Block - the `jmp` is gone, -3 B in a full bank)
-    622  fe09				   .OvBand
-    623  fe09		       4c 83 fe 	      jmp	OvShutBand	; band overlap → shutter kill / strip solid
-    624  fe0c				   .OvClear
-    625  fe0c							; right-strip miss → M1 (left) strip test (OvM1Block follows);
-    626  fe0c							; IT returns with C set/clear.
-    627  fe0c							; Shutter rooms: miss here = player left of
-    628  fe0c							; the VISIBLE right-half block → passable
-    629  fe0c							; (kill follows the drawn block only, async
-    630  fe0c							; ruling 2026-10-14 — no left mirror)
-    631  fe0c
-    632  fe0c				   OvM1Block
-    633  fe0c							; Phase 4 M1 (left strip) collision overlay. Entered by JMP from
-    634  fe0c							; PHMOverlay's .OvClear — 0 pushes; both exits rts to the PHM caller.
-    635  fe0c							; In: CollisionX = vl, CollisionCellY/EndY =
-    636  fe0c							; player row range (survive the right tests — do NOT clobber the
-    637  fe0c							; prologue box: CellX/EndX/CellY/EndY must stay intact, the block
-    638  fe0c							; path hands them to HotOverlapFlag). Scratch = RectCount ($92; M1X,
-    639  fe0c							; then ℓ math — see PHMOverlay note). Kill-aware
-    640  fe0c							; (EnemyDeadMask b4); a row blocks iff its PF cell at col ℓ is open —
-    641  fe0c							; the wall-hide envelope guarantees open ⟺ patched (every band at ℓ
-    642  fe0c							; is wall or M1-patched, never plain-open).
-    643  fe0c		       a5 ba		      lda	EnemyDeadMask
-    644  fe0e		       29 10		      and	#$10	; b4 = M1 strip destroyed → transparent
-    645  fe10		       d0 6d		      bne	.OvM1no
-    646  fe12		       a5 99		      lda	RoomPF0Lo	; staged MetaA ($99)
-    647  fe14		       29 01		      and	#$01	; Phase 5: b0 = M1 strip on the RIGHT half
-    648  fe16		       aa		      tax		;   (door band mask is $02 → b0 free)
-    649  fe17		       a5 99		      lda	RoomPF0Lo	; reload MetaA
-    650  fe19		       29 f0		      and	#$F0	; m1_col+1 (0 = no M1 patch) in the high nibble
-    651  fe1b		       f0 62		      beq	.OvM1no
-    652  fe1d		       4a		      lsr		; 8*(m1_col+1)
-    653  fe1e		       18		      clc
-    654  fe1f		       7d f5 fe 	      adc	M1OffTab,X	; -1 (left, $FF) / +79 (right, $4f) → the
-    655  fe22							;   side's M1X (7+8*col / 87+8*col) — MUST
-    656  fe22							;   match B3StageBand's staging (its own twin)
-    657  fe22		       85 92		      sta	RectCount	; scratch M1X (EndX = prologue min col is
-    658  fe24							; CollisionEndX — kept intact for HotOverlapFlag)
-    659  fe24							; --- contact test: the door is a solid 8 px block [M1X-7, M1X] --------
-    660  fe24							; The player box is 7 lit px [vl, vl+6], so the block must fire as soon
-    661  fe24							; as the boxes TOUCH: vl in [M1X-13, M1X]. Both sides are right-justified
-    662  fe24							; (the M1 is drawn [x-7, x]), so the same window covers a left-wall door
-    663  fe24							; approached from its right and a right-wall one from its left.
-    664  fe24							; Two earlier shapes were wrong and are recorded here so they stay dead:
-    665  fe24							;  - one-sided [M1X-12, M1X] blocked, but the LEFT door read the wrong PF
-    666  fe24							;    register (the old (M1X-7)>>3 cell) and never fired;
-    667  fe24							;  - [M1X-6, M1X] (span the strip's last px) fired only after the player
-    668  fe24							;    had walked 7 px INTO the art: "I can enter inside it, but I can't
-    669  fe24							;    pass its right side" — the block plane sat one tile right of the
-    670  fe24							;    drawing (user report 2026-10-23).
-    671  fe24							; 2026-10-25 (user, level 7 room 1: "half the player can move inside the
-    672  fe24							; wall"): below argument 15 SetObjectXPos strobes RESM1 inside HBLANK, so
-    673  fe24							; the strip is DRAWN 3 px right of [M1X-7, M1X] - the same clamp that makes
-    674  fe24							; the player's visible edge RoomX-4 (not -7) under x=15. The col-0 strip
-    675  fe24							; (M1X 7) occupies [3,10]; test the box edge 3 px closer. vl < 3 (the
-    676  fe24							; player at the screen edge) borrows: that is still contact.
-    677  fe24		       a5 92		      lda	RectCount
-    678  fe26		       c9 0e		      cmp	#14	; M1X >= 14 (argument >= 15): no clamp
-    679  fe28		       a5 8b		      lda	CollisionX	; vl = the box's left edge (lda keeps C)
-    680  fe2a		       b0 04		      bcs	.OvM1Cmp
-    681  fe2c		       e9 02		      sbc	#2	; C clear: A - 3
-    682  fe2e		       90 0d		      bcc	.OvM1Band
-    683  fe30				   .OvM1Cmp
-    684  fe30		       c5 92		      cmp	RectCount	; M1X = the strip column
-    685  fe32		       f0 09		      beq	.OvM1Band	; the column is the box's left edge
-    686  fe34		       b0 49		      bcs	.OvM1no	; vl > M1X → the strip is left of the box
-    687  fe36		       18		      clc
-    688  fe37		       69 0d		      adc	#PLAYER_WIDTH + 6	; vl + 13 = box right edge + the strip's 7 px
-    689  fe39		       c5 92		      cmp	RectCount
-    690  fe3b		       90 42		      bcc	.OvM1no	; vl + 13 < M1X → no contact with [M1X-7, M1X]
-    691  fe3d				   .OvM1Band
-    692  fe3d							; 2026-10-23: ℓ is the PF CELL of the strip (ColOff/ColMask are indexed by
-    693  fe3d							; x>>2, 20 cells = the 80 px half, mirrored) - it was (M1X-7)>>3, which
-    694  fe3d							; pointed one register off for a left strip: a door at col 7 (x=63, cell
-    695  fe3d							; 15, PF2 bit 3) was looked up as cell 7 (PF1 bit 4), the live $FC has that
-    696  fe3d							; bit set, so the scan read a WALL and called the door passable.
-    697  fe3d		       a5 92		      lda	RectCount
-    698  fe3f		       4a		      lsr
-    699  fe40		       4a		      lsr		; ℓ = M1X / 4 = the PF cell (0..19 left half)
-    700  fe41		       c9 14		      cmp	#20	; the 80 px half = 20 PF cells (mirrored)
-    701  fe43		       90 05		      bcc	.OvM1Cell
-    702  fe45		       49 ff		      eor	#$FF	; right half: A = 255 - ℓ (one's complement)
-    703  fe47		       38		      sec
-    704  fe48		       69 27		      adc	#39	; 255 - ℓ + 40 = 295 - ℓ = 39 - ℓ (mod 256)
-    705  fe4a							; reflect mapping (test_cell_map.visible_range).
-    706  fe4a							; Was `eor #%00011111` = 31 - ℓ, off by 8 cells:
-    707  fe4a							; the level-4 room 3 door (M1X 103, cell 25)
-    708  fe4a							; read cell 6, a WALL, and returned clc — the
-    709  fe4a							; player walked through it (2026-10-23 trace:
-    710  fe4a							; 268 overlaps, all .OvM1no, X=6 at $FAA6).
-    711  fe4a				   .OvM1Cell
-    712  fe4a		       aa		      tax		; X = ℓ (PHM callers preserve X themselves)
-    713  fe4b		       a5 8d		      lda	CollisionCellY
-    714  fe4d		       85 92		      sta	RectCount	; $92 walk temp — free after the cell walk
-    715  fe4f							; (RowIdx re-inits at kernel entry)
-    716  fe4f				   .OvM1Row
-    717  fe4f		       a5 92		      lda	RectCount
-    718  fe51		       18		      clc
-    719  fe52		       7d c5 fe 	      adc	ColOff,X	; PF0/PF1/PF2 group offset (0/3/6)
-    720  fe55		       a8		      tay
-    721  fe56		       b9 c3 00 	      lda	PF0Buf,Y	; same cell read as PlayerHitsMap
-    722  fe59		       3d d9 fe 	      and	ColMask,X
-    723  fe5c		       f0 0a		      beq	.OvM1block	; open → patch cell active in this row
-    724  fe5e		       a5 92		      lda	RectCount
-    725  fe60		       c5 8f		      cmp	CollisionEndY
-    726  fe62		       f0 1b		      beq	.OvM1no
-    727  fe64		       e6 92		      inc	RectCount
-    728  fe66		       d0 e7		      bne	.OvM1Row	; row never wraps to 0
-    729  fe68				   .OvM1block
-    730  fe68							; Blocked by the M1 cell: run the hot check too — convert emits the
-    731  fe68							; M1 patch cell as a hot rect on the hot band (mask $00, never dies
-    732  fe68							; with a wall), so touching the block on a hot band = death, exactly
-    733  fe68							; like a hot PF wall. Off-band / non-hot: body finds no rect → sec,
-    734  fe68							; still blocked. b4 (strip destroyed) never reaches here (.OvM1no).
-    735  fe68							; Phase 5 key: touching the M1 strip (left door) while KeyHeld removes
-    736  fe68							; it (b4) — touch, not mere possession.
-    737  fe68		       a5 a7		      lda	LevelStartRoom
-    738  fe6a		       10 06		      bpl	.OvM1lock	; no key: solid
-    739  fe6c		       a5 99		      lda	RoomPF0Lo	; MetaA b3 = the room's M1 strip is a LOCKED DOOR; a thin wall (b3 clear)
-    740  fe6e		       29 08		      and	#$08	;   stays solid with the key in hand (playbot/test_async_wall 2026-12-09:
-    741  fe70		       d0 03		      bne	.OvM1unlock	;   the key opened every left strip it touched)
-    742  fe72				   .OvM1lock
-    743  fe72		       4c b8 fe 	      jmp	OvDoorLocked	; locked: blocks in a cold room too (fill)
-    744  fe75				   .OvM1unlock
-    745  fe75		       a5 ba		      lda	EnemyDeadMask
-    746  fe77		       09 10		      ora	#$10	; b4 = M1 strip (left door) destroyed
-    747  fe79		       85 ba		      sta	EnemyDeadMask
-    748  fe7b		       18		      clc
-    749  fe7c		       4c f8 fb 	      jmp	ReturnPad	; passable (bank0 caller)
-    750  fe7f				   .OvM1no
-    751  fe7f		       18		      clc
-    752  fe80		       4c f8 fb 	      jmp	ReturnPad
-    753  fe83
-    754  fe83							; ------------------------------------------------------------------------------
-    755  fe83							; OvShutBand — right-column strip on the PHMOverlay miss path. Entered from
-    756  fe83							; PHMOverlay .OvBand (right-column + player-band overlap). MetaB b7 marks a
-    757  fe83							; LOCKED_DOOR right strip; b7 clear is a plain D6 strip. A plain strip is
-    758  fe83							; solid. A door strip is solid until the key is held, then the touch
-    759  fe83							; destroys it (EnemyDeadMask b3) and the walk passes (Phase 5).
-    760  fe83							; Kill follows the VISIBLE right-half block only (async ruling 2026-10-14 —
-    761  fe83							; no left mirror). The retired vcrunch kill test is gone.
-    762  fe83							; ------------------------------------------------------------------------------
-    763  fe83				   OvShutBand
-    764  fe83		       a6 8d		      ldx	CollisionCellY
-    765  fe85		       bd ed fe 	      lda	OvHead,X	; bits >= row
-    766  fe88		       a6 8f		      ldx	CollisionEndY
-    767  fe8a		       3d f1 fe 	      and	OvTail,X	; bits <= row
-    768  fe8d		       25 84		      and	LineCount	; active-band mask (b0-2)
-    769  fe8f		       f0 24		      beq	.OSBm1	; not in a painted band → M1 strip test
-    770  fe91		       29 02		      and	#$02	; b1 = the box overlaps the strip's band 2 (the hot band)
-    771  fe93		       aa		      tax		;   X = 2 / 0 (PHM callers preserve X themselves)
-    772  fe94		       a5 9a		      lda	RoomPF0Hi	; staged MetaB ($9A)
-    773  fe96		       10 0d		      bpl	.OSBsolid	; b7=0: plain D6 strip → solid
-    774  fe98		       a5 a7		      lda	LevelStartRoom	; KeyHeld?
-    775  fe9a		       10 09		      bpl	.OSBsolid	; no key → locked (solid)
-    776  fe9c		       a5 ba		      lda	EnemyDeadMask	; key held: the touch destroys the strip
-    777  fe9e		       09 08		      ora	#$08	; b3 = ball strip (right door) destroyed
-    778  fea0		       85 ba		      sta	EnemyDeadMask
-    779  fea2		       4c b5 fe 	      jmp	.OSBm1	; passable (strip blanked next B3StageBand)
-    780  fea5				   .OSBsolid
-    781  fea5							; User 2026-11-11 (level 9 room 1): "all elements (PF or simulating PF) in a hot band
-    782  fea5							; should kill on touch" - the ball strip is drawn in the hot colours there, so touching
-    783  fea5							; it on the hot band is HotBump (Temp b7), like the M1 block and a hot PF wall.
-    784  fea5		       8a		      txa
-    785  fea6		       f0 09		      beq	.OSBsolidRet	; not on the hot band
-    786  fea8		       24 9a		      bit	RoomPF0Hi	; MetaB: V = b6 hot room
-    787  feaa		       50 05		      bvc	.OSBsolidRet
-    788  feac		       06 88		      asl	Temp
-    789  feae		       38		      sec
-    790  feaf		       66 88		      ror	Temp	; Temp b7 = HotBump: UpdateP0Vertical turns it into LoseLife
-    791  feb1				   .OSBsolidRet
-    792  feb1		       38		      sec
-    793  feb2		       4c f8 fb 	      jmp	ReturnPad
-    794  feb5				   .OSBm1
-    795  feb5		       4c 0c fe 	      jmp	OvM1Block
-    796  feb8
-    797  feb8				   OvDoorLocked 		; bank0's DoorLocked, inlined
-    798  feb8		       a5 9a		      lda	RoomPF0Hi	; staged MetaB
-    799  feba		       29 40		      and	#$40	; b6 = hot shape
-    800  febc		       d0 04		      bne	.ODLhot
-    801  febe		       38		      sec		; cold room: the door is simply solid
-    802  febf		       4c f8 fb 	      jmp	ReturnPad
-    803  fec2				   .ODLhot
-    804  fec2		       4c ec ff 	      jmp	$FFEC	; hot band: the overlap body owns the hit (C=1)
-    805  fec5
-    806  fec5		       00 00 00 00*ColOff     .byte.b	0,0,0,0, 4,4,4,4,4,4,4,4, 8,8,8,8,8,8,8,8
-    807  fed9		       10 20 40 80*ColMask    .byte.b	$10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01
-    808  fee5		       01 02 04 08*	      .byte.b	$01,$02,$04,$08,$10,$20,$40,$80
-    809  feed							; OvHead/OvTail/M1OffTab moved here from the overlay cluster (2026-11-11: the ball-strip
-    810  feed							; hot kill needed their 10 bytes; they are data, position-free, but keep OvHead/OvTail adjacent -
-    811  feed							; test_async_band3 reads them as one 8-byte signature).
-    812  feed				   OvHead
-    813  feed		       0f 0e 0c 08	      .byte.b	15,14,12,8	; rows 0..3 -> mask bits >= row (4 bands)
-    814  fef1				   OvTail
-    815  fef1		       01 03 07 0f	      .byte.b	1,3,7,15	; rows 0..3 -> mask bits <= row
-    816  fef5				   M1OffTab		; MetaA b0 -> M1 x-offset.
-    817  fef5		       ff 4f		      .byte.b	$ff, $4f	; B3StageBand has the twin.
-    818  fef7
-    819  fef7		       00 00 00 00*	      .ds	$FFEC - *, 0
-    820  ffec		       8d f9 1f 	      sta	BK_EXTRAS	; twin of bank0's HotOverlapFlag (the extras bank serves the jmp at $FFEF)
-    821  ffef
-    822  ffef		       00 00 00 00*	      .ds	$FFFA - *, 0
-    823  fffa		       00 f0		      .word.w	$F000
-    824  fffc		       00 f0		      .word.w	$F000
-    825  fffe		       00 f0		      .word.w	$F000
+    780  fdf2
+    781  fdf2							; ==============================================================================
+    782  fdf2							; Phase 4 asym-patch collision overlay cluster - moved here from bank0 (the bank0 reserve of >= 200 B).
+    783  fdf2							; Entered from bank0's OverlayTramp: `sta BK_OVERLAY` at $F9BC, then the `jmp PHMOverlay` fetched at $F9BF
+    784  fdf2							; (below). Exits are `jmp ReturnPad` ($FBF8: sta BK_GENERAL, bank0's rts at $FBFB = the PHM caller; flags kept).
+    785  fdf2							; DoorLocked is inlined (OvDoorLocked); its hot tail is the HotOverlapFlag twin pad at $FFEC
+    786  fdf2							; (`sta BK_EXTRAS`, the extras bank serves `jmp HotOverlapBody` at $FFEF and ends through ReturnPad).
+    787  fdf2							; ColOff/ColMask are copies (bank0 keeps the pair for the PHM walk); OvHead/OvTail/M1OffTab live only here.
+    788  fdf2							; ==============================================================================
+    789  fdf2		       00 80	   RoomX      =	$80
+    790  fdf2		       00 82	   PlayerDir  =	$82
+    791  fdf2		       00 84	   LineCount  =	$84
+    792  fdf2		       00 88	   Temp       =	$88
+    793  fdf2		       00 8b	   CollisionX =	$8B
+    794  fdf2		       00 8d	   CollisionCellY =	$8D
+    795  fdf2		       00 8f	   CollisionEndY =	$8F
+    796  fdf2		       00 92	   RectCount  =	$92
+    797  fdf2		       00 99	   RoomPF0Lo  =	$99
+    798  fdf2		       00 9a	   RoomPF0Hi  =	$9A
+    799  fdf2		       00 a7	   LevelStartRoom =	$A7
+    800  fdf2		       00 ba	   EnemyDeadMask =	$BA
+    801  fdf2		       00 c3	   PF0Buf     =	$C3
+    802  fdf2		       00 07	   PLAYER_WIDTH =	7
+    803  fdf2				   PHMOverlay
+    804  fdf2							; LineCount packed: b4-b7 = right_col+1, b0-2 = bands with the painted
+    805  fdf2							; ball-strip ($ff BandTab entries). D6 envelope: ONE right column
+    806  fdf2							; [BallX-7, BallX] px, BallX = 87+8*rc — overlay is additive (cells
+    807  fdf2							; painted only where the mirrored cell is open, never hot).
+    808  fdf2							; Exact visible_left: PHM's prologue computed it (Y) and PhmWalk's caller stored it in CollisionX, so the
+    809  fdf2							; px overlap of [vl, vl+6] (PLAYER_WIDTH=7 lit) with the patch column and the band x rows start right here.
+    810  fdf2							; (CollisionX stays the box's visible left through OvM1Block; both are free to use it as input.)
+    811  fdf2		       a5 84		      lda	LineCount
+    812  fdf4		       29 f0		      and	#$F0	; n = right_col+1 (1..10) in the high nibble
+    813  fdf6		       f0 1c		      beq	.OvClear	; 2026-10-23: n = 0 means this room has NO ball
+    814  fdf8							;   column. Without this the test invented a
+    815  fdf8							;   phantom ball at x79 (BallX = 79 + 8n) and a
+    816  fdf8							;   player standing near it was routed to the
+    817  fdf8							;   shutter/right-door path, so the LEFT (M1)
+    818  fdf8							;   door test never ran — the door never blocked.
+    819  fdf8		       4a		      lsr		; (n<<4)>>1 = 8n
+    820  fdf9		       18		      clc
+    821  fdfa		       69 4f		      adc	#79	; BallX = 79+8n = 87+8*rc (patch right edge)
+    822  fdfc		       85 92		      sta	RectCount	; scratch (NOT CollisionCellX): the prologue
+    823  fdfe							; box must survive for HotOverlapFlag — OvM1Block
+    824  fdfe							; funnels block hits there for hot-death. Scratch
+    825  fdfe							; = RectCount ($92): free after the cell walk,
+    826  fdfe							; RowIdx re-inits at kernel entry. NEVER Temp —
+    827  fdfe							; CheckP0Left/Right read the joystick in Temp
+    828  fdfe							; AFTER this physics call (Temp scratch here
+    829  fdfe							; left D3=0 = phantom right-press = drift bug).
+    830  fdfe		       a5 8b		      lda	CollisionX
+    831  fe00		       c5 92		      cmp	RectCount	; vl vs BallX
+    832  fe02		       f0 02		      beq	.OvT2
+    833  fe04		       b0 0e		      bcs	.OvClear	; vl > BallX → player fully right of patch
+    834  fe06				   .OvT2		; (vl < BallX falls through)
+    835  fe06		       a5 92		      lda	RectCount
+    836  fe08		       38		      sec
+    837  fe09		       e9 0d		      sbc	#13	; BallX-13 (lit span is 7px, not 8: [vl,vl+6])
+    838  fe0b		       c5 8b		      cmp	CollisionX	; vs vl: overlap iff BallX-13 <= vl
+    839  fe0d		       f0 02		      beq	.OvBand
+    840  fe0f		       b0 03		      bcs	.OvClear	; BallX-13 > vl: no overlap (2026-11-14: order swapped so the miss falls
+    841  fe11							;   straight into OvM1Block - the `jmp` is gone, -3 B in a full bank)
+    842  fe11				   .OvBand
+    843  fe11		       4c 8b fe 	      jmp	OvShutBand	; band overlap → shutter kill / strip solid
+    844  fe14				   .OvClear
+    845  fe14							; right-strip miss → M1 (left) strip test (OvM1Block follows);
+    846  fe14							; IT returns with C set/clear.
+    847  fe14							; Shutter rooms: miss here = player left of
+    848  fe14							; the VISIBLE right-half block → passable
+    849  fe14							; (kill follows the drawn block only, async
+    850  fe14							; ruling 2026-10-14 — no left mirror)
+    851  fe14
+    852  fe14				   OvM1Block
+    853  fe14							; Phase 4 M1 (left strip) collision overlay. Entered by JMP from
+    854  fe14							; PHMOverlay's .OvClear — 0 pushes; both exits rts to the PHM caller.
+    855  fe14							; In: CollisionX = vl, CollisionCellY/EndY =
+    856  fe14							; player row range (survive the right tests — do NOT clobber the
+    857  fe14							; prologue box: CellX/EndX/CellY/EndY must stay intact, the block
+    858  fe14							; path hands them to HotOverlapFlag). Scratch = RectCount ($92; M1X,
+    859  fe14							; then ℓ math — see PHMOverlay note). Kill-aware
+    860  fe14							; (EnemyDeadMask b4); a row blocks iff its PF cell at col ℓ is open —
+    861  fe14							; the wall-hide envelope guarantees open ⟺ patched (every band at ℓ
+    862  fe14							; is wall or M1-patched, never plain-open).
+    863  fe14		       a5 ba		      lda	EnemyDeadMask
+    864  fe16		       29 10		      and	#$10	; b4 = M1 strip destroyed → transparent
+    865  fe18		       d0 6d		      bne	.OvM1no
+    866  fe1a		       a5 99		      lda	RoomPF0Lo	; staged MetaA ($99)
+    867  fe1c		       29 01		      and	#$01	; Phase 5: b0 = M1 strip on the RIGHT half
+    868  fe1e		       aa		      tax		;   (door band mask is $02 → b0 free)
+    869  fe1f		       a5 99		      lda	RoomPF0Lo	; reload MetaA
+    870  fe21		       29 f0		      and	#$F0	; m1_col+1 (0 = no M1 patch) in the high nibble
+    871  fe23		       f0 62		      beq	.OvM1no
+    872  fe25		       4a		      lsr		; 8*(m1_col+1)
+    873  fe26		       18		      clc
+    874  fe27		       7d fd fe 	      adc	M1OffTab,X	; -1 (left, $FF) / +79 (right, $4f) → the
+    875  fe2a							;   side's M1X (7+8*col / 87+8*col) — MUST
+    876  fe2a							;   match B3StageBand's staging (its own twin)
+    877  fe2a		       85 92		      sta	RectCount	; scratch M1X (EndX = prologue min col is
+    878  fe2c							; CollisionEndX — kept intact for HotOverlapFlag)
+    879  fe2c							; --- contact test: the door is a solid 8 px block [M1X-7, M1X] --------
+    880  fe2c							; The player box is 7 lit px [vl, vl+6], so the block must fire as soon
+    881  fe2c							; as the boxes TOUCH: vl in [M1X-13, M1X]. Both sides are right-justified
+    882  fe2c							; (the M1 is drawn [x-7, x]), so the same window covers a left-wall door
+    883  fe2c							; approached from its right and a right-wall one from its left.
+    884  fe2c							; Two earlier shapes were wrong and are recorded here so they stay dead:
+    885  fe2c							;  - one-sided [M1X-12, M1X] blocked, but the LEFT door read the wrong PF
+    886  fe2c							;    register (the old (M1X-7)>>3 cell) and never fired;
+    887  fe2c							;  - [M1X-6, M1X] (span the strip's last px) fired only after the player
+    888  fe2c							;    had walked 7 px INTO the art: "I can enter inside it, but I can't
+    889  fe2c							;    pass its right side" — the block plane sat one tile right of the
+    890  fe2c							;    drawing (user report 2026-10-23).
+    891  fe2c							; 2026-10-25 (user, level 7 room 1: "half the player can move inside the
+    892  fe2c							; wall"): below argument 15 SetObjectXPos strobes RESM1 inside HBLANK, so
+    893  fe2c							; the strip is DRAWN 3 px right of [M1X-7, M1X] - the same clamp that makes
+    894  fe2c							; the player's visible edge RoomX-4 (not -7) under x=15. The col-0 strip
+    895  fe2c							; (M1X 7) occupies [3,10]; test the box edge 3 px closer. vl < 3 (the
+    896  fe2c							; player at the screen edge) borrows: that is still contact.
+    897  fe2c		       a5 92		      lda	RectCount
+    898  fe2e		       c9 0e		      cmp	#14	; M1X >= 14 (argument >= 15): no clamp
+    899  fe30		       a5 8b		      lda	CollisionX	; vl = the box's left edge (lda keeps C)
+    900  fe32		       b0 04		      bcs	.OvM1Cmp
+    901  fe34		       e9 02		      sbc	#2	; C clear: A - 3
+    902  fe36		       90 0d		      bcc	.OvM1Band
+    903  fe38				   .OvM1Cmp
+    904  fe38		       c5 92		      cmp	RectCount	; M1X = the strip column
+    905  fe3a		       f0 09		      beq	.OvM1Band	; the column is the box's left edge
+    906  fe3c		       b0 49		      bcs	.OvM1no	; vl > M1X → the strip is left of the box
+    907  fe3e		       18		      clc
+    908  fe3f		       69 0d		      adc	#PLAYER_WIDTH + 6	; vl + 13 = box right edge + the strip's 7 px
+    909  fe41		       c5 92		      cmp	RectCount
+    910  fe43		       90 42		      bcc	.OvM1no	; vl + 13 < M1X → no contact with [M1X-7, M1X]
+    911  fe45				   .OvM1Band
+    912  fe45							; 2026-10-23: ℓ is the PF CELL of the strip (ColOff/ColMask are indexed by
+    913  fe45							; x>>2, 20 cells = the 80 px half, mirrored) - it was (M1X-7)>>3, which
+    914  fe45							; pointed one register off for a left strip: a door at col 7 (x=63, cell
+    915  fe45							; 15, PF2 bit 3) was looked up as cell 7 (PF1 bit 4), the live $FC has that
+    916  fe45							; bit set, so the scan read a WALL and called the door passable.
+    917  fe45		       a5 92		      lda	RectCount
+    918  fe47		       4a		      lsr
+    919  fe48		       4a		      lsr		; ℓ = M1X / 4 = the PF cell (0..19 left half)
+    920  fe49		       c9 14		      cmp	#20	; the 80 px half = 20 PF cells (mirrored)
+    921  fe4b		       90 05		      bcc	.OvM1Cell
+    922  fe4d		       49 ff		      eor	#$FF	; right half: A = 255 - ℓ (one's complement)
+    923  fe4f		       38		      sec
+    924  fe50		       69 27		      adc	#39	; 255 - ℓ + 40 = 295 - ℓ = 39 - ℓ (mod 256)
+    925  fe52							; reflect mapping (test_cell_map.visible_range).
+    926  fe52							; Was `eor #%00011111` = 31 - ℓ, off by 8 cells:
+    927  fe52							; the level-4 room 3 door (M1X 103, cell 25)
+    928  fe52							; read cell 6, a WALL, and returned clc — the
+    929  fe52							; player walked through it (2026-10-23 trace:
+    930  fe52							; 268 overlaps, all .OvM1no, X=6 at $FAA6).
+    931  fe52				   .OvM1Cell
+    932  fe52		       aa		      tax		; X = ℓ (PHM callers preserve X themselves)
+    933  fe53		       a5 8d		      lda	CollisionCellY
+    934  fe55		       85 92		      sta	RectCount	; $92 walk temp — free after the cell walk
+    935  fe57							; (RowIdx re-inits at kernel entry)
+    936  fe57				   .OvM1Row
+    937  fe57		       a5 92		      lda	RectCount
+    938  fe59		       18		      clc
+    939  fe5a		       7d cd fe 	      adc	ColOff,X	; PF0/PF1/PF2 group offset (0/3/6)
+    940  fe5d		       a8		      tay
+    941  fe5e		       b9 c3 00 	      lda	PF0Buf,Y	; same cell read as PlayerHitsMap
+    942  fe61		       3d e1 fe 	      and	ColMask,X
+    943  fe64		       f0 0a		      beq	.OvM1block	; open → patch cell active in this row
+    944  fe66		       a5 92		      lda	RectCount
+    945  fe68		       c5 8f		      cmp	CollisionEndY
+    946  fe6a		       f0 1b		      beq	.OvM1no
+    947  fe6c		       e6 92		      inc	RectCount
+    948  fe6e		       d0 e7		      bne	.OvM1Row	; row never wraps to 0
+    949  fe70				   .OvM1block
+    950  fe70							; Blocked by the M1 cell: run the hot check too — convert emits the
+    951  fe70							; M1 patch cell as a hot rect on the hot band (mask $00, never dies
+    952  fe70							; with a wall), so touching the block on a hot band = death, exactly
+    953  fe70							; like a hot PF wall. Off-band / non-hot: body finds no rect → sec,
+    954  fe70							; still blocked. b4 (strip destroyed) never reaches here (.OvM1no).
+    955  fe70							; Phase 5 key: touching the M1 strip (left door) while KeyHeld removes
+    956  fe70							; it (b4) — touch, not mere possession.
+    957  fe70		       a5 a7		      lda	LevelStartRoom
+    958  fe72		       10 06		      bpl	.OvM1lock	; no key: solid
+    959  fe74		       a5 99		      lda	RoomPF0Lo	; MetaA b3 = the room's M1 strip is a LOCKED DOOR; a thin wall (b3 clear)
+    960  fe76		       29 08		      and	#$08	;   stays solid with the key in hand (playbot/test_async_wall 2026-12-09:
+    961  fe78		       d0 03		      bne	.OvM1unlock	;   the key opened every left strip it touched)
+    962  fe7a				   .OvM1lock
+    963  fe7a		       4c c0 fe 	      jmp	OvDoorLocked	; locked: blocks in a cold room too (fill)
+    964  fe7d				   .OvM1unlock
+    965  fe7d		       a5 ba		      lda	EnemyDeadMask
+    966  fe7f		       09 10		      ora	#$10	; b4 = M1 strip (left door) destroyed
+    967  fe81		       85 ba		      sta	EnemyDeadMask
+    968  fe83		       18		      clc
+    969  fe84		       4c f8 fb 	      jmp	ReturnPad	; passable (bank0 caller)
+    970  fe87				   .OvM1no
+    971  fe87		       18		      clc
+    972  fe88		       4c f8 fb 	      jmp	ReturnPad
+    973  fe8b
+    974  fe8b							; ------------------------------------------------------------------------------
+    975  fe8b							; OvShutBand — right-column strip on the PHMOverlay miss path. Entered from
+    976  fe8b							; PHMOverlay .OvBand (right-column + player-band overlap). MetaB b7 marks a
+    977  fe8b							; LOCKED_DOOR right strip; b7 clear is a plain D6 strip. A plain strip is
+    978  fe8b							; solid. A door strip is solid until the key is held, then the touch
+    979  fe8b							; destroys it (EnemyDeadMask b3) and the walk passes (Phase 5).
+    980  fe8b							; Kill follows the VISIBLE right-half block only (async ruling 2026-10-14 —
+    981  fe8b							; no left mirror). The retired vcrunch kill test is gone.
+    982  fe8b							; ------------------------------------------------------------------------------
+    983  fe8b				   OvShutBand
+    984  fe8b		       a6 8d		      ldx	CollisionCellY
+    985  fe8d		       bd f5 fe 	      lda	OvHead,X	; bits >= row
+    986  fe90		       a6 8f		      ldx	CollisionEndY
+    987  fe92		       3d f9 fe 	      and	OvTail,X	; bits <= row
+    988  fe95		       25 84		      and	LineCount	; active-band mask (b0-2)
+    989  fe97		       f0 24		      beq	.OSBm1	; not in a painted band → M1 strip test
+    990  fe99		       29 02		      and	#$02	; b1 = the box overlaps the strip's band 2 (the hot band)
+    991  fe9b		       aa		      tax		;   X = 2 / 0 (PHM callers preserve X themselves)
+    992  fe9c		       a5 9a		      lda	RoomPF0Hi	; staged MetaB ($9A)
+    993  fe9e		       10 0d		      bpl	.OSBsolid	; b7=0: plain D6 strip → solid
+    994  fea0		       a5 a7		      lda	LevelStartRoom	; KeyHeld?
+    995  fea2		       10 09		      bpl	.OSBsolid	; no key → locked (solid)
+    996  fea4		       a5 ba		      lda	EnemyDeadMask	; key held: the touch destroys the strip
+    997  fea6		       09 08		      ora	#$08	; b3 = ball strip (right door) destroyed
+    998  fea8		       85 ba		      sta	EnemyDeadMask
+    999  feaa		       4c bd fe 	      jmp	.OSBm1	; passable (strip blanked next B3StageBand)
+   1000  fead				   .OSBsolid
+   1001  fead							; User 2026-11-11 (level 9 room 1): "all elements (PF or simulating PF) in a hot band
+   1002  fead							; should kill on touch" - the ball strip is drawn in the hot colours there, so touching
+   1003  fead							; it on the hot band is HotBump (Temp b7), like the M1 block and a hot PF wall.
+   1004  fead		       8a		      txa
+   1005  feae		       f0 09		      beq	.OSBsolidRet	; not on the hot band
+   1006  feb0		       24 9a		      bit	RoomPF0Hi	; MetaB: V = b6 hot room
+   1007  feb2		       50 05		      bvc	.OSBsolidRet
+   1008  feb4		       06 88		      asl	Temp
+   1009  feb6		       38		      sec
+   1010  feb7		       66 88		      ror	Temp	; Temp b7 = HotBump: UpdateP0Vertical turns it into LoseLife
+   1011  feb9				   .OSBsolidRet
+   1012  feb9		       38		      sec
+   1013  feba		       4c f8 fb 	      jmp	ReturnPad
+   1014  febd				   .OSBm1
+   1015  febd		       4c 14 fe 	      jmp	OvM1Block
+   1016  fec0
+   1017  fec0				   OvDoorLocked 		; bank0's DoorLocked, inlined
+   1018  fec0		       a5 9a		      lda	RoomPF0Hi	; staged MetaB
+   1019  fec2		       29 40		      and	#$40	; b6 = hot shape
+   1020  fec4		       d0 04		      bne	.ODLhot
+   1021  fec6		       38		      sec		; cold room: the door is simply solid
+   1022  fec7		       4c f8 fb 	      jmp	ReturnPad
+   1023  feca				   .ODLhot
+   1024  feca		       4c ec ff 	      jmp	$FFEC	; hot band: the overlap body owns the hit (C=1)
+   1025  fecd
+   1026  fecd		       00 00 00 00*ColOff     .byte.b	0,0,0,0, 4,4,4,4,4,4,4,4, 8,8,8,8,8,8,8,8
+   1027  fee1		       10 20 40 80*ColMask    .byte.b	$10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01
+   1028  feed		       01 02 04 08*	      .byte.b	$01,$02,$04,$08,$10,$20,$40,$80
+   1029  fef5							; OvHead/OvTail/M1OffTab moved here from the overlay cluster (2026-11-11: the ball-strip
+   1030  fef5							; hot kill needed their 10 bytes; they are data, position-free, but keep OvHead/OvTail adjacent -
+   1031  fef5							; test_async_band3 reads them as one 8-byte signature).
+   1032  fef5				   OvHead
+   1033  fef5		       0f 0e 0c 08	      .byte.b	15,14,12,8	; rows 0..3 -> mask bits >= row (4 bands)
+   1034  fef9				   OvTail
+   1035  fef9		       01 03 07 0f	      .byte.b	1,3,7,15	; rows 0..3 -> mask bits <= row
+   1036  fefd				   M1OffTab		; MetaA b0 -> M1 x-offset.
+   1037  fefd		       ff 4f		      .byte.b	$ff, $4f	; B3StageBand has the twin.
+   1038  feff
+   1039  feff		       00 00 00 00*	      .ds	$FFEC - *, 0
+   1040  ffec		       8d f9 1f 	      sta	BK_EXTRAS	; twin of bank0's HotOverlapFlag (the extras bank serves the jmp at $FFEF)
+   1041  ffef
+   1042  ffef		       00 00 00 00*	      .ds	$FFFA - *, 0
+   1043  fffa		       00 f0		      .word.w	$F000
+   1044  fffc		       00 f0		      .word.w	$F000
+   1045  fffe		       00 f0		      .word.w	$F000
