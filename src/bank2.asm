@@ -789,6 +789,7 @@ LaserState  = $C0       ; b7 fire held this frame, b5-2 = RoomDarkMask rooms
                         ; preserve b5-2 — see LaserInput/DropArm)
 EnemyRamP   = $C2       ; free-running frame clock (bank0 RefreshEnemyY incs)
 EnemyClk    = $D7       ; enemy clock (speed multiplier, kernel.asm)
+DemoOn      = $DD       ; b6 = attract demo playing (bank0)
 RoomExits   = $DB       ; b1 = NO room to the west, b0 = NO room to the east (bank2
                         ;   SetRoomExits): the bomb leaves side walls with no room behind
 RoomNo      = $98
@@ -1868,6 +1869,36 @@ DigitGfx:
     .byte %01100110
     .byte %01100110
 
+    ; Glyph 13 = D (attract demo "DEMO" label)
+    .byte %0
+    .byte %01111100
+    .byte %01100110
+    .byte %01100110
+    .byte %01100110
+    .byte %01100110
+    .byte %01100110
+    .byte %01111100
+
+    ; Glyph 14 = E
+    .byte %0
+    .byte %01111110
+    .byte %01100000
+    .byte %01100000
+    .byte %01111100
+    .byte %01100000
+    .byte %01100000
+    .byte %01111110
+
+    ; Glyph 15 = M
+    .byte %0
+    .byte %11000110
+    .byte %11000110
+    .byte %11010110
+    .byte %11111110
+    .byte %11101110
+    .byte %11000110
+    .byte %11000110
+
 ; ========================================================================
 ; CallPad_MothYDerive twin — byte-identical with kernel.asm at $FEE7
 ; ========================================================================
@@ -1935,6 +1966,22 @@ SetupScorePointers:
     sta scorePtr5+1
     sta scorePtr6+1
 
+    lda DemoOn
+    and #$40                   ; b6 = the attract demo is playing: " DEMO " instead of the score/banner
+    beq .noDemoHud
+    lda #80                    ; glyph 10 = blank
+    sta scorePtr1
+    sta scorePtr6
+    lda #104                   ; glyph 13 = D
+    sta scorePtr2
+    lda #112                   ; glyph 14 = E
+    sta scorePtr3
+    lda #120                   ; glyph 15 = M
+    sta scorePtr4
+    lda #0                     ; digit 0 = O
+    sta scorePtr5
+    rts
+.noDemoHud:
     lda LevelShowTimer
     and #$80                   ; bit7 = banner flag (#18; tally ARM clears it)
     beq .scoreLows
