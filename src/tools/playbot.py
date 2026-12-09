@@ -1219,11 +1219,14 @@ class Pilot:
             leg = self.lv.route(here, pk)
             if leg is None or self.strips_on(leg) > have:
                 continue
-            if best is None or len(leg) < len(best[1]):
-                best = (pk, leg)
+            # detour = here -> pack -> goal minus here -> goal: a pack on the way beats a nearer one off it
+            back = self.lv.route(pk, tgt) if tgt is not None else None
+            extra = len(leg) + (len(back) if back else 0)
+            if best is None or extra < best[2]:
+                best = (pk, leg, extra)
         if best is None:
             return False
-        pk, leg = best
+        pk, leg, _extra = best
         # the pack lives only if the room LOADED while we held <= 2 bombs: standing in its room with it
         # already dead, leave and come back first (one room over, then the normal fetch runs again)
         if pk[0] == c.r("RoomNo"):
