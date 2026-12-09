@@ -735,7 +735,11 @@ OvM1Block:
     ; Phase 5 key: touching the M1 strip (left door) while KeyHeld removes
     ; it (b4) — touch, not mere possession.
     lda LevelStartRoom
-    bmi .OvM1unlock
+    bpl .OvM1lock                 ; no key: solid
+    lda RoomPF0Lo                 ; MetaA b3 = the room's M1 strip is a LOCKED DOOR; a thin wall (b3 clear)
+    and #$08                      ;   stays solid with the key in hand (playbot/test_async_wall 2026-12-09:
+    bne .OvM1unlock               ;   the key opened every left strip it touched)
+.OvM1lock:
     jmp OvDoorLocked              ; locked: blocks in a cold room too (fill)
 .OvM1unlock:
     lda EnemyDeadMask

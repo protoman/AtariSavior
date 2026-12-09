@@ -85,6 +85,25 @@ def main() -> int:
                         break
                     xs.append(con.r("RoomX"))
                 ok = not left and bool(xs) and min(xs) >= 8 * f + 8 + 7 - 2
+                # a thin wall stays solid with the KEY in hand (the left strip used to open on any touch
+                # while KeyHeld: level 24 room 3, 2026-12-09); only a locked door (patch type 9) opens
+                con.restore(base)
+                if ri:
+                    con.w("LevelConnSpare", ri | 0x80)
+                    for _ in range(4):
+                        con.frame(P.NONE)
+                con.w("PlayerLives", 8)
+                con.w("RoomY", band_y(row))
+                con.w("LevelStartRoom", con.r("LevelStartRoom") | 0x80)
+                con.w("RoomX", 8 * f + 8 + 7 + 14)
+                kx = []
+                for _ in range(90):
+                    con.frame(P.LEFT)
+                    if con.r("RoomNo") != ri:
+                        break
+                    kx.append(con.r("RoomX"))
+                if ok and kx and min(kx) < 8 * f + 8 + 7 - 2:
+                    ok = False
                 if ok and min(xs) > 8 * f + 8 + 7 + 6: unproven.append((n, ri + 1, row, f))
                 what = f"M1 strip col {f}: min RoomX {min(xs) if xs else '?'} < {8 * f + 13}"
             checked += 1

@@ -1273,7 +1273,7 @@
     620  fe07		       b0 03		      bcs	.OvClear	; BallX-13 > vl: no overlap (2026-11-14: order swapped so the miss falls
     621  fe09							;   straight into OvM1Block - the `jmp` is gone, -3 B in a full bank)
     622  fe09				   .OvBand
-    623  fe09		       4c 7d fe 	      jmp	OvShutBand	; band overlap → shutter kill / strip solid
+    623  fe09		       4c 83 fe 	      jmp	OvShutBand	; band overlap → shutter kill / strip solid
     624  fe0c				   .OvClear
     625  fe0c							; right-strip miss → M1 (left) strip test (OvM1Block follows);
     626  fe0c							; IT returns with C set/clear.
@@ -1295,16 +1295,16 @@
     642  fe0c							; is wall or M1-patched, never plain-open).
     643  fe0c		       a5 ba		      lda	EnemyDeadMask
     644  fe0e		       29 10		      and	#$10	; b4 = M1 strip destroyed → transparent
-    645  fe10		       d0 67		      bne	.OvM1no
+    645  fe10		       d0 6d		      bne	.OvM1no
     646  fe12		       a5 99		      lda	RoomPF0Lo	; staged MetaA ($99)
     647  fe14		       29 01		      and	#$01	; Phase 5: b0 = M1 strip on the RIGHT half
     648  fe16		       aa		      tax		;   (door band mask is $02 → b0 free)
     649  fe17		       a5 99		      lda	RoomPF0Lo	; reload MetaA
     650  fe19		       29 f0		      and	#$F0	; m1_col+1 (0 = no M1 patch) in the high nibble
-    651  fe1b		       f0 5c		      beq	.OvM1no
+    651  fe1b		       f0 62		      beq	.OvM1no
     652  fe1d		       4a		      lsr		; 8*(m1_col+1)
     653  fe1e		       18		      clc
-    654  fe1f		       7d ef fe 	      adc	M1OffTab,X	; -1 (left, $FF) / +79 (right, $4f) → the
+    654  fe1f		       7d f5 fe 	      adc	M1OffTab,X	; -1 (left, $FF) / +79 (right, $4f) → the
     655  fe22							;   side's M1X (7+8*col / 87+8*col) — MUST
     656  fe22							;   match B3StageBand's staging (its own twin)
     657  fe22		       85 92		      sta	RectCount	; scratch M1X (EndX = prologue min col is
@@ -1336,11 +1336,11 @@
     683  fe30				   .OvM1Cmp
     684  fe30		       c5 92		      cmp	RectCount	; M1X = the strip column
     685  fe32		       f0 09		      beq	.OvM1Band	; the column is the box's left edge
-    686  fe34		       b0 43		      bcs	.OvM1no	; vl > M1X → the strip is left of the box
+    686  fe34		       b0 49		      bcs	.OvM1no	; vl > M1X → the strip is left of the box
     687  fe36		       18		      clc
     688  fe37		       69 0d		      adc	#PLAYER_WIDTH + 6	; vl + 13 = box right edge + the strip's 7 px
     689  fe39		       c5 92		      cmp	RectCount
-    690  fe3b		       90 3c		      bcc	.OvM1no	; vl + 13 < M1X → no contact with [M1X-7, M1X]
+    690  fe3b		       90 42		      bcc	.OvM1no	; vl + 13 < M1X → no contact with [M1X-7, M1X]
     691  fe3d				   .OvM1Band
     692  fe3d							; 2026-10-23: ℓ is the PF CELL of the strip (ColOff/ColMask are indexed by
     693  fe3d							; x>>2, 20 cells = the 80 px half, mirrored) - it was (M1X-7)>>3, which
@@ -1369,14 +1369,14 @@
     716  fe4f				   .OvM1Row
     717  fe4f		       a5 92		      lda	RectCount
     718  fe51		       18		      clc
-    719  fe52		       7d bf fe 	      adc	ColOff,X	; PF0/PF1/PF2 group offset (0/3/6)
+    719  fe52		       7d c5 fe 	      adc	ColOff,X	; PF0/PF1/PF2 group offset (0/3/6)
     720  fe55		       a8		      tay
     721  fe56		       b9 c3 00 	      lda	PF0Buf,Y	; same cell read as PlayerHitsMap
-    722  fe59		       3d d3 fe 	      and	ColMask,X
+    722  fe59		       3d d9 fe 	      and	ColMask,X
     723  fe5c		       f0 0a		      beq	.OvM1block	; open → patch cell active in this row
     724  fe5e		       a5 92		      lda	RectCount
     725  fe60		       c5 8f		      cmp	CollisionEndY
-    726  fe62		       f0 15		      beq	.OvM1no
+    726  fe62		       f0 1b		      beq	.OvM1no
     727  fe64		       e6 92		      inc	RectCount
     728  fe66		       d0 e7		      bne	.OvM1Row	; row never wraps to 0
     729  fe68				   .OvM1block
@@ -1388,87 +1388,91 @@
     735  fe68							; Phase 5 key: touching the M1 strip (left door) while KeyHeld removes
     736  fe68							; it (b4) — touch, not mere possession.
     737  fe68		       a5 a7		      lda	LevelStartRoom
-    738  fe6a		       30 03		      bmi	.OvM1unlock
-    739  fe6c		       4c b2 fe 	      jmp	OvDoorLocked	; locked: blocks in a cold room too (fill)
-    740  fe6f				   .OvM1unlock
-    741  fe6f		       a5 ba		      lda	EnemyDeadMask
-    742  fe71		       09 10		      ora	#$10	; b4 = M1 strip (left door) destroyed
-    743  fe73		       85 ba		      sta	EnemyDeadMask
-    744  fe75		       18		      clc
-    745  fe76		       4c f8 fb 	      jmp	ReturnPad	; passable (bank0 caller)
-    746  fe79				   .OvM1no
-    747  fe79		       18		      clc
-    748  fe7a		       4c f8 fb 	      jmp	ReturnPad
-    749  fe7d
-    750  fe7d							; ------------------------------------------------------------------------------
-    751  fe7d							; OvShutBand — right-column strip on the PHMOverlay miss path. Entered from
-    752  fe7d							; PHMOverlay .OvBand (right-column + player-band overlap). MetaB b7 marks a
-    753  fe7d							; LOCKED_DOOR right strip; b7 clear is a plain D6 strip. A plain strip is
-    754  fe7d							; solid. A door strip is solid until the key is held, then the touch
-    755  fe7d							; destroys it (EnemyDeadMask b3) and the walk passes (Phase 5).
-    756  fe7d							; Kill follows the VISIBLE right-half block only (async ruling 2026-10-14 —
-    757  fe7d							; no left mirror). The retired vcrunch kill test is gone.
-    758  fe7d							; ------------------------------------------------------------------------------
-    759  fe7d				   OvShutBand
-    760  fe7d		       a6 8d		      ldx	CollisionCellY
-    761  fe7f		       bd e7 fe 	      lda	OvHead,X	; bits >= row
-    762  fe82		       a6 8f		      ldx	CollisionEndY
-    763  fe84		       3d eb fe 	      and	OvTail,X	; bits <= row
-    764  fe87		       25 84		      and	LineCount	; active-band mask (b0-2)
-    765  fe89		       f0 24		      beq	.OSBm1	; not in a painted band → M1 strip test
-    766  fe8b		       29 02		      and	#$02	; b1 = the box overlaps the strip's band 2 (the hot band)
-    767  fe8d		       aa		      tax		;   X = 2 / 0 (PHM callers preserve X themselves)
-    768  fe8e		       a5 9a		      lda	RoomPF0Hi	; staged MetaB ($9A)
-    769  fe90		       10 0d		      bpl	.OSBsolid	; b7=0: plain D6 strip → solid
-    770  fe92		       a5 a7		      lda	LevelStartRoom	; KeyHeld?
-    771  fe94		       10 09		      bpl	.OSBsolid	; no key → locked (solid)
-    772  fe96		       a5 ba		      lda	EnemyDeadMask	; key held: the touch destroys the strip
-    773  fe98		       09 08		      ora	#$08	; b3 = ball strip (right door) destroyed
-    774  fe9a		       85 ba		      sta	EnemyDeadMask
-    775  fe9c		       4c af fe 	      jmp	.OSBm1	; passable (strip blanked next B3StageBand)
-    776  fe9f				   .OSBsolid
-    777  fe9f							; User 2026-11-11 (level 9 room 1): "all elements (PF or simulating PF) in a hot band
-    778  fe9f							; should kill on touch" - the ball strip is drawn in the hot colours there, so touching
-    779  fe9f							; it on the hot band is HotBump (Temp b7), like the M1 block and a hot PF wall.
-    780  fe9f		       8a		      txa
-    781  fea0		       f0 09		      beq	.OSBsolidRet	; not on the hot band
-    782  fea2		       24 9a		      bit	RoomPF0Hi	; MetaB: V = b6 hot room
-    783  fea4		       50 05		      bvc	.OSBsolidRet
-    784  fea6		       06 88		      asl	Temp
-    785  fea8		       38		      sec
-    786  fea9		       66 88		      ror	Temp	; Temp b7 = HotBump: UpdateP0Vertical turns it into LoseLife
-    787  feab				   .OSBsolidRet
-    788  feab		       38		      sec
-    789  feac		       4c f8 fb 	      jmp	ReturnPad
-    790  feaf				   .OSBm1
-    791  feaf		       4c 0c fe 	      jmp	OvM1Block
-    792  feb2
-    793  feb2				   OvDoorLocked 		; bank0's DoorLocked, inlined
-    794  feb2		       a5 9a		      lda	RoomPF0Hi	; staged MetaB
-    795  feb4		       29 40		      and	#$40	; b6 = hot shape
-    796  feb6		       d0 04		      bne	.ODLhot
-    797  feb8		       38		      sec		; cold room: the door is simply solid
-    798  feb9		       4c f8 fb 	      jmp	ReturnPad
-    799  febc				   .ODLhot
-    800  febc		       4c ec ff 	      jmp	$FFEC	; hot band: the overlap body owns the hit (C=1)
-    801  febf
-    802  febf		       00 00 00 00*ColOff     .byte.b	0,0,0,0, 4,4,4,4,4,4,4,4, 8,8,8,8,8,8,8,8
-    803  fed3		       10 20 40 80*ColMask    .byte.b	$10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01
-    804  fedf		       01 02 04 08*	      .byte.b	$01,$02,$04,$08,$10,$20,$40,$80
-    805  fee7							; OvHead/OvTail/M1OffTab moved here from the overlay cluster (2026-11-11: the ball-strip
-    806  fee7							; hot kill needed their 10 bytes; they are data, position-free, but keep OvHead/OvTail adjacent -
-    807  fee7							; test_async_band3 reads them as one 8-byte signature).
-    808  fee7				   OvHead
-    809  fee7		       0f 0e 0c 08	      .byte.b	15,14,12,8	; rows 0..3 -> mask bits >= row (4 bands)
-    810  feeb				   OvTail
-    811  feeb		       01 03 07 0f	      .byte.b	1,3,7,15	; rows 0..3 -> mask bits <= row
-    812  feef				   M1OffTab		; MetaA b0 -> M1 x-offset.
-    813  feef		       ff 4f		      .byte.b	$ff, $4f	; B3StageBand has the twin.
-    814  fef1
-    815  fef1		       00 00 00 00*	      .ds	$FFEC - *, 0
-    816  ffec		       8d f9 1f 	      sta	BK_EXTRAS	; twin of bank0's HotOverlapFlag (the extras bank serves the jmp at $FFEF)
-    817  ffef
-    818  ffef		       00 00 00 00*	      .ds	$FFFA - *, 0
-    819  fffa		       00 f0		      .word.w	$F000
-    820  fffc		       00 f0		      .word.w	$F000
-    821  fffe		       00 f0		      .word.w	$F000
+    738  fe6a		       10 06		      bpl	.OvM1lock	; no key: solid
+    739  fe6c		       a5 99		      lda	RoomPF0Lo	; MetaA b3 = the room's M1 strip is a LOCKED DOOR; a thin wall (b3 clear)
+    740  fe6e		       29 08		      and	#$08	;   stays solid with the key in hand (playbot/test_async_wall 2026-12-09:
+    741  fe70		       d0 03		      bne	.OvM1unlock	;   the key opened every left strip it touched)
+    742  fe72				   .OvM1lock
+    743  fe72		       4c b8 fe 	      jmp	OvDoorLocked	; locked: blocks in a cold room too (fill)
+    744  fe75				   .OvM1unlock
+    745  fe75		       a5 ba		      lda	EnemyDeadMask
+    746  fe77		       09 10		      ora	#$10	; b4 = M1 strip (left door) destroyed
+    747  fe79		       85 ba		      sta	EnemyDeadMask
+    748  fe7b		       18		      clc
+    749  fe7c		       4c f8 fb 	      jmp	ReturnPad	; passable (bank0 caller)
+    750  fe7f				   .OvM1no
+    751  fe7f		       18		      clc
+    752  fe80		       4c f8 fb 	      jmp	ReturnPad
+    753  fe83
+    754  fe83							; ------------------------------------------------------------------------------
+    755  fe83							; OvShutBand — right-column strip on the PHMOverlay miss path. Entered from
+    756  fe83							; PHMOverlay .OvBand (right-column + player-band overlap). MetaB b7 marks a
+    757  fe83							; LOCKED_DOOR right strip; b7 clear is a plain D6 strip. A plain strip is
+    758  fe83							; solid. A door strip is solid until the key is held, then the touch
+    759  fe83							; destroys it (EnemyDeadMask b3) and the walk passes (Phase 5).
+    760  fe83							; Kill follows the VISIBLE right-half block only (async ruling 2026-10-14 —
+    761  fe83							; no left mirror). The retired vcrunch kill test is gone.
+    762  fe83							; ------------------------------------------------------------------------------
+    763  fe83				   OvShutBand
+    764  fe83		       a6 8d		      ldx	CollisionCellY
+    765  fe85		       bd ed fe 	      lda	OvHead,X	; bits >= row
+    766  fe88		       a6 8f		      ldx	CollisionEndY
+    767  fe8a		       3d f1 fe 	      and	OvTail,X	; bits <= row
+    768  fe8d		       25 84		      and	LineCount	; active-band mask (b0-2)
+    769  fe8f		       f0 24		      beq	.OSBm1	; not in a painted band → M1 strip test
+    770  fe91		       29 02		      and	#$02	; b1 = the box overlaps the strip's band 2 (the hot band)
+    771  fe93		       aa		      tax		;   X = 2 / 0 (PHM callers preserve X themselves)
+    772  fe94		       a5 9a		      lda	RoomPF0Hi	; staged MetaB ($9A)
+    773  fe96		       10 0d		      bpl	.OSBsolid	; b7=0: plain D6 strip → solid
+    774  fe98		       a5 a7		      lda	LevelStartRoom	; KeyHeld?
+    775  fe9a		       10 09		      bpl	.OSBsolid	; no key → locked (solid)
+    776  fe9c		       a5 ba		      lda	EnemyDeadMask	; key held: the touch destroys the strip
+    777  fe9e		       09 08		      ora	#$08	; b3 = ball strip (right door) destroyed
+    778  fea0		       85 ba		      sta	EnemyDeadMask
+    779  fea2		       4c b5 fe 	      jmp	.OSBm1	; passable (strip blanked next B3StageBand)
+    780  fea5				   .OSBsolid
+    781  fea5							; User 2026-11-11 (level 9 room 1): "all elements (PF or simulating PF) in a hot band
+    782  fea5							; should kill on touch" - the ball strip is drawn in the hot colours there, so touching
+    783  fea5							; it on the hot band is HotBump (Temp b7), like the M1 block and a hot PF wall.
+    784  fea5		       8a		      txa
+    785  fea6		       f0 09		      beq	.OSBsolidRet	; not on the hot band
+    786  fea8		       24 9a		      bit	RoomPF0Hi	; MetaB: V = b6 hot room
+    787  feaa		       50 05		      bvc	.OSBsolidRet
+    788  feac		       06 88		      asl	Temp
+    789  feae		       38		      sec
+    790  feaf		       66 88		      ror	Temp	; Temp b7 = HotBump: UpdateP0Vertical turns it into LoseLife
+    791  feb1				   .OSBsolidRet
+    792  feb1		       38		      sec
+    793  feb2		       4c f8 fb 	      jmp	ReturnPad
+    794  feb5				   .OSBm1
+    795  feb5		       4c 0c fe 	      jmp	OvM1Block
+    796  feb8
+    797  feb8				   OvDoorLocked 		; bank0's DoorLocked, inlined
+    798  feb8		       a5 9a		      lda	RoomPF0Hi	; staged MetaB
+    799  feba		       29 40		      and	#$40	; b6 = hot shape
+    800  febc		       d0 04		      bne	.ODLhot
+    801  febe		       38		      sec		; cold room: the door is simply solid
+    802  febf		       4c f8 fb 	      jmp	ReturnPad
+    803  fec2				   .ODLhot
+    804  fec2		       4c ec ff 	      jmp	$FFEC	; hot band: the overlap body owns the hit (C=1)
+    805  fec5
+    806  fec5		       00 00 00 00*ColOff     .byte.b	0,0,0,0, 4,4,4,4,4,4,4,4, 8,8,8,8,8,8,8,8
+    807  fed9		       10 20 40 80*ColMask    .byte.b	$10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01
+    808  fee5		       01 02 04 08*	      .byte.b	$01,$02,$04,$08,$10,$20,$40,$80
+    809  feed							; OvHead/OvTail/M1OffTab moved here from the overlay cluster (2026-11-11: the ball-strip
+    810  feed							; hot kill needed their 10 bytes; they are data, position-free, but keep OvHead/OvTail adjacent -
+    811  feed							; test_async_band3 reads them as one 8-byte signature).
+    812  feed				   OvHead
+    813  feed		       0f 0e 0c 08	      .byte.b	15,14,12,8	; rows 0..3 -> mask bits >= row (4 bands)
+    814  fef1				   OvTail
+    815  fef1		       01 03 07 0f	      .byte.b	1,3,7,15	; rows 0..3 -> mask bits <= row
+    816  fef5				   M1OffTab		; MetaA b0 -> M1 x-offset.
+    817  fef5		       ff 4f		      .byte.b	$ff, $4f	; B3StageBand has the twin.
+    818  fef7
+    819  fef7		       00 00 00 00*	      .ds	$FFEC - *, 0
+    820  ffec		       8d f9 1f 	      sta	BK_EXTRAS	; twin of bank0's HotOverlapFlag (the extras bank serves the jmp at $FFEF)
+    821  ffef
+    822  ffef		       00 00 00 00*	      .ds	$FFFA - *, 0
+    823  fffa		       00 f0		      .word.w	$F000
+    824  fffc		       00 f0		      .word.w	$F000
+    825  fffe		       00 f0		      .word.w	$F000
