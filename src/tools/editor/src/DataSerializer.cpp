@@ -19,6 +19,7 @@
 #include "DataSerializer.hpp"
 #include <algorithm>
 #include <chrono>
+#include <deque>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -1588,6 +1589,8 @@ inline int kBombsRule(int level);
 // The k-th best layout of a level (k = g_layoutPick[level]): when the finished level has a problem a layout cannot
 // avoid (no host for a cell, too few enemy kinds), the outer loop asks for the next candidate.
 static int g_layoutPick[64];
+static int g_layoutRetries = 0;
+static int g_repairPasses = 0;    // stage rebuilds forced by the repair loop (Stage C aims at 0)   // levels rebuilt on their next layout (Stage B aims at 0)
 
 std::vector<GridPos> LevelLayout(int level, int rooms) {
     struct Cand { bool sat; int score; int novel; unsigned salt; std::vector<GridPos> walk; std::vector<int> sigs; };
@@ -4973,12 +4976,14 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     for (auto* st : {&rep.flat, &rep.noPatch, &rep.noSpider})
                         for (auto it = st->begin(); it != st->end();) it = it->first == lvNo ? st->erase(it) : std::next(it);
                     for (auto it = rep.chanOff.begin(); it != rep.chanOff.end();) it = std::get<0>(*it) == lvNo ? rep.chanOff.erase(it) : std::next(it);
+                    ++g_layoutRetries;
                     if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "layout retry: level %d -> candidate %d (%s)\n", lvNo, g_layoutPick[lvNo], pr.c_str());
                 }
                 if (retried) continue;
                 break;
             }
             bool grew = false;
+            ++g_repairPasses;
             if (std::getenv("SAVIOR_GEN_DEBUG"))
                 std::fprintf(stderr, "repair pass %d: flat %zu chan %zu noPatch %zu noSpider %zu\n", pass, rep.next.size(),
                              rep.nextChan.size(), rep.nextNoPatch.size(), rep.nextNoSpider.size());
@@ -4992,6 +4997,7 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             if (!grew) break;
         }
         AuditStage(levels, models, rep.problems);
+        std::fprintf(stdout, "layout retries: %d\nrepair rebuilds: %d\n", g_layoutRetries, g_repairPasses);
         if (!rep.problems.empty() && std::getenv("SAVIOR_GEN_FORCE")) {   // debugging aid: keep the stage
             for (const auto& pr : rep.problems) std::fprintf(stderr, "FORCED past: %s\n", pr.c_str());
             return;
@@ -6519,13 +6525,27 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
         // start room it can trap the player in the arrival chamber (user report
         // 2026-10-26, level 18): drop it and rebuild the level without it.
         {
+            // Stage C: a dead decorative wall is erased IN PLACE (no rebuild of the stage): the strips of a
+            // room that is not a planned mandatory-wall room go, the edge plug and the doors stay.
             bool dropped = false;
             for (int ri : rr.deadStrips) {
-                if (repair.noPatch.count({l, ri})) continue;
-                repair.nextNoPatch.push_back({l, ri});
-                dropped = true;
+                if (gatePlan[l - 1].count(ri)) continue;
+                RoomData& dr = levels[l - 1].rooms[ri];
+                const bool west = HasRoomAt(walks[l - 1], walks[l - 1][ri].x - 1, walks[l - 1][ri].y);
+                const bool east = HasRoomAt(walks[l - 1], walks[l - 1][ri].x + 1, walks[l - 1][ri].y);
+                const int plugSide = west ? 0 : 1, plugCol = west ? 9 : 0;
+                const size_t before = dr.asym_patches.size();
+                dr.asym_patches.erase(std::remove_if(dr.asym_patches.begin(), dr.asym_patches.end(), [&](const std::vector<int>& pt) {
+                    if ((int)pt.size() < 3 || pt[2] != (int)TileType::SOLID_WALL) return false;
+                    const int side = (int)pt.size() > 3 ? pt[3] : 0;
+                    return !(west != east && side == plugSide && pt[1] == plugCol);   // the plug stays
+                }), dr.asym_patches.end());
+                if (dr.asym_patches.size() != before) {
+                    dropped = true;
+                    if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "drop DEAD strip: level %d room %d\n", l, ri + 1);
+                }
             }
-            if (dropped) continue;
+            if (dropped) { l -= 1; continue; }   // judge the level again, on its route without the wall
         }
         bool onlyStartBlock = true;     // the one block a route may cross
         for (int ri : rr.crossed)
@@ -6541,6 +6561,7 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             // block of a room on that route.
             for (int ri : rr.crossed) {
                 if (ri == 0 || repair.noPatch.count({l, ri})) continue;
+                if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "drop CROSSED block: level %d room %d (route bombs %d)\n", l, ri + 1, rr.bombs);
                 repair.nextNoPatch.push_back({l, ri});
                 queued = true;
                 break;

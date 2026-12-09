@@ -256,7 +256,16 @@ def main() -> int:
         tmp = Path(td)
         stage_a = tmp / "stage_a.json"
         stage_b = tmp / "stage_b.json"
-        print(generate(binary, stage_a))
+        gen_out = generate(binary, stage_a)
+        print(gen_out)
+        # Stage B (docs/agents/generator_items_first.md): a level whose finished stage has no host for a cell /
+        # key / door or lacks an enemy kind is rebuilt on its next-best layout (g_layoutPick). Pinned: at most
+        # 3 levels need it (a pre-shape route model cannot predict the real route time: measured 900-2200
+        # frames per room against the shortest room path), and none may stay unresolved.
+        retries = [ln for ln in gen_out.splitlines() if ln.startswith("layout retries:")]
+        if not retries or int(retries[0].split(":")[1]) > 3:
+            print(f"FAIL: {retries[0] if retries else 'no retry count'} - too many levels needed another layout")
+            return 1
         generate(binary, stage_b)
 
         # --- determinism ---------------------------------------------------
