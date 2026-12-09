@@ -324,6 +324,7 @@ RaftCellMasks:                  ; mask for source column 0..19: PF0 cols 0-3 —
 ; In bank1's $F822-$F8C6 fill; StripBlastCheck follows it directly ($F937 pin
 ; deleted 2026-10-20 — the body floats and the $F9AC pin bounds the leaves).
 ; ------------------------------------------------------------------------------
+    include "board.inc"
     .ds $F8C0 - *, 0
     sta BK_GAMEPLAY             ; byte-identical twin of bank0's pad
     .byte $4C, $E3, $FD         ; jmp $FDE3 (twin — fetched post-switch)
@@ -536,6 +537,7 @@ BMWCellSolid:
 ;   retired: HotOverlapBody now tests its parent hot cell's PF bit.
 ;   Cost: ≤4 cells × 3 rows × ~3 cell probes; blast edge only.
 
+    include "board_stubs.inc"
     .ds $FB10 - *, 0
 BombMarkWalls:
     ; visible-left mapping identical to PlayerHitsMap: the bomb is drawn from
@@ -924,6 +926,7 @@ RaftBody:
 .RaftDone:
     jmp ReturnPad
 
+    include "board_tail.inc"
     .ds $FFFA - *, 0
     .word $F000
     .word $F000

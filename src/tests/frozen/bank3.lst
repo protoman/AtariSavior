@@ -1010,607 +1010,1328 @@
     324  f34e							; In bank1's $F822-$F8C6 fill; StripBlastCheck follows it directly ($F937 pin
     325  f34e							; deleted 2026-10-20 — the body floats and the $F9AC pin bounds the leaves).
     326  f34e							; ------------------------------------------------------------------------------
-    327  f34e		       00 00 00 00*	      .ds	$F8C0 - *, 0
-    328  f8c0		       8d f7 1f 	      sta	BK_GAMEPLAY	; byte-identical twin of bank0's pad
-    329  f8c3		       4c e3 fd 	      .byte.b	$4C, $E3, $FD	; jmp $FDE3 (twin — fetched post-switch)
-    330  f8c6
-    331  f8c6							; ($F937 pin DELETED 2026-10-20, audit round 2: it pinned bank2's
-    332  f8c6							;  M1StripBlast back-jmp operand, and that body is same-bank now — the chain
-    333  f8c6							;  is .BMWDone -> M1StripBlast -> StripBlastCheck inside bank1, so
-    334  f8c6							;  StripBlastCheck is reached by label and floats. It now starts right after
-    335  f8c6							;  the raft tramp twin; the $F9AC pin still bounds the sound-leaf block.)
-    336  f8c6							; StripBlastCheck — Phase 4: bomb blast vs the D6 patch strips. Tail-jumped
-    337  f8c6							; from BombMarkWalls .BMWDone through M1StripBlast (same bank, label `jmp`s
-    338  f8c6							; — repack chunk 2; 0 pushes, no switch). Still 0 pushes (the jsr+pha
-    339  f8c6							; version measured SP $F7 < the $F8 gameplay guard, and the pha leaked on the
-    340  f8c6							; early-exit path -> runaway work -> 309-line frames in Stella 2026-10-04).
-    341  f8c6							; Every exit ends in ReturnPad with A = count.
-    342  f8c6							; In: BMWScratch = strip left col pL in RIGHT-half space ($FF = none/sym,
-    343  f8c6							; captured before the punch loop), CollisionEndX/CellX = blast window in
-    344  f8c6							; LEFT-half space (bomb col mirrored at BMW entry), CollisionX = count.
-    345  f8c6							; Overlap after mirroring (39-x) with the strip not yet dead → set
-    346  f8c6							; EnemyDeadMask b3 (ball strip; b4 = M1 strip, set by M1StripBlast) and
-    347  f8c6							; inc the count (caller's +75 loop scores it). The
-    348  f8c6							; kill bits die with the room (EnterRoom zeroes EnemyDeadMask) — same
-    349  f8c6							; lifecycle as WallMask holes (D1-B). P2b door models never
-    350  f8c6							; reach .SBtake: M1StripBlast (bank2, runs first) stashes BMWScratch :=
-    351  f8c6							; $FF when MetaB b7 — the take's window test then falls into .SBdone.
-    352  f8c6							; Key pickup (P5) sets b3/b4 for doors instead (key-only unlock).
-    353  f8c6							; ------------------------------------------------------------------------------
-    354  f8c6				   StripBlastCheck
-    355  f8c6							; --- P2b left strip take (staged by bank2 M1StripBlast) --------------
-    356  f8c6							; RectCount = 2ℓ left dcol, $FF = none / left door / right bomb.
-    357  f8c6							; Window is still LEFT-half here (the mirror below). Door models stage
-    358  f8c6							; $FF both ways (MetaA b3 / MetaB b7) so neither take runs — key (P5)
-    359  f8c6							; sets b3/b4 instead.
-    360  f8c6		       a5 92		      lda	RectCount
-    361  f8c8		       30 28		      bmi	.SBright	; $FF → no left strip this frame
-    362  f8ca		       a5 8c		      lda	CollisionCellX	; blast hi
-    363  f8cc		       c5 92		      cmp	RectCount
-    364  f8ce		       90 22		      bcc	.SBright	; hi < 2ℓ → strip right of the blast
-    365  f8d0		       a5 8e		      lda	CollisionEndX	; blast lo (C=1 from the hi cmp)
-    366  f8d2		       e5 92		      sbc	RectCount	; lo - 2ℓ (borrow ⇒ lo < 2ℓ)
-    367  f8d4		       90 04		      bcc	.SBleftTake	; blast starts left → overlap
-    368  f8d6		       c9 02		      cmp	#2
-    369  f8d8		       b0 18		      bcs	.SBright	; lo >= 2ℓ+2 → blast ends left of strip
-    370  f8da							;   (A=0/1 falls into take = overlap)
-    371  f8da				   .SBleftTake
-    372  f8da		       a5 92		      lda	RectCount
-    373  f8dc		       d0 06		      bne	.SBlOk	; an interior strip is a designed block: bombable
-    374  f8de		       a5 db		      lda	RoomExits	; the EDGE strip (dcol 0) is the dead-side plug
-    375  f8e0		       29 02		      and	#2
-    376  f8e2		       d0 0e		      bne	.SBright	;   (no room to the WEST): unbreakable
-    377  f8e4				   .SBlOk
-    378  f8e4		       a5 ba		      lda	EnemyDeadMask
-    379  f8e6		       29 10		      and	#$10
-    380  f8e8		       d0 08		      bne	.SBright	; already destroyed → no double score
-    381  f8ea		       a9 10		      lda	#$10
-    382  f8ec		       05 ba		      ora	EnemyDeadMask
-    383  f8ee		       85 ba		      sta	EnemyDeadMask	; b4 = M1 strip destroyed (room-scoped)
-    384  f8f0		       e6 8b		      inc	CollisionX	; +1 wall for the caller's score loop
-    385  f8f2				   .SBright
-    386  f8f2							; BMW blast cols are LEFT-frame; strip pL is RIGHT-frame → mirror the
-    387  f8f2							; window here (space is free in this gap): lo_r = 39-hi_l,
-    388  f8f2							; hi_r = 39-lo_l. Y holds hi_r (no stack push).
-    389  f8f2		       18		      clc
-    390  f8f3		       a5 8e		      lda	CollisionEndX	; lo_l
-    391  f8f5		       49 ff		      eor	#$FF
-    392  f8f7		       69 28		      adc	#40	; hi_r = 39-lo_l
-    393  f8f9		       a8		      tay
-    394  f8fa		       18		      clc
-    395  f8fb		       a5 8c		      lda	CollisionCellX	; hi_l
-    396  f8fd		       49 ff		      eor	#$FF
-    397  f8ff		       69 28		      adc	#40	; lo_r = 39-hi_l
-    398  f901		       85 8e		      sta	CollisionEndX	; EndX := lo_r
-    399  f903		       84 8c		      sty	CollisionCellX	; CellX := hi_r
-    400  f905		       a5 8c		      lda	CollisionCellX	; hi
-    401  f907		       38		      sec
-    402  f908		       e5 88		      sbc	BMWScratch	; hi - pL
-    403  f90a		       90 29		      bcc	.SBdone	; hi < pL → strip right of the blast
-    404  f90c		       a5 8e		      lda	CollisionEndX	; lo
-    405  f90e		       c5 88		      cmp	BMWScratch
-    406  f910		       90 09		      bcc	.SBtake	; lo < pL (blast reaches right, hi >= pL)
-    407  f912		       f0 07		      beq	.SBtake	; lo == pL
-    408  f914		       38		      sec
-    409  f915		       e9 01		      sbc	#1
-    410  f917		       c5 88		      cmp	BMWScratch
-    411  f919		       d0 1a		      bne	.SBdone	; lo >= pL+2 → blast ends left of the strip
-    412  f91b				   .SBtake
-    413  f91b		       a5 88		      lda	BMWScratch
-    414  f91d		       c9 26		      cmp	#38
-    415  f91f		       d0 06		      bne	.SBrOk	; an interior strip is a designed block: bombable
-    416  f921		       a5 db		      lda	RoomExits	; the EDGE strip (pL 38 = right_col 9) is the plug
-    417  f923		       29 01		      and	#1
-    418  f925		       d0 0e		      bne	.SBdone	;   (no room to the EAST): unbreakable
-    419  f927				   .SBrOk
-    420  f927		       a5 ba		      lda	EnemyDeadMask
-    421  f929		       29 08		      and	#$08
-    422  f92b		       d0 08		      bne	.SBdone	; already destroyed → no double score
-    423  f92d		       a9 08		      lda	#$08
-    424  f92f		       05 ba		      ora	EnemyDeadMask
-    425  f931		       85 ba		      sta	EnemyDeadMask	; b3 = strip destroyed (in-room persistent)
-    426  f933		       e6 8b		      inc	CollisionX	; +1 wall for the caller's score loop
-    427  f935				   .SBdone
-    428  f935		       a5 8b		      lda	CollisionX	; A = walls newly broken (caller contract)
-    429  f937		       4c f8 fb 	      jmp	ReturnPad	; ReturnPad → bank0 caller (0 push)
-    430  f93a
-    431  f93a							; ($F9AC pin DELETED 2026-10-20, audit round 2: the shared 12 B M1-hop pad
-    432  f93a							;  died with the M1StripBlast move — .BMWDone -> M1StripBlast ->
-    433  f93a							;  StripBlastCheck is same-bank now, so $F9AC held no byte.)
-    434  f93a
-    435  f93a							; ClearPFColumn — A = left-half col 0..19; LineCount ($84) = first row;
-    436  f93a							;   CollisionEndY = last row (inclusive). AND-clear that col's
-    437  f93a							;   PF bit in those rows only. Clobbers A/X/Y + CPCScratch ($89) — NO
-    438  f93a							;   CollisionX (plan 5.1: BombMarkWalls keeps its broken-wall count there
-    439  f93a							;   across the call). Same-bank rts tail: BombMarkWalls jsrs this directly;
-    440  f93a							;   the old CallPad_ClearPFColumn path died with ApplyBombWalls (dead pad
-    441  f93a							;   kept).
-    442  f93a							;   Scratched retargeted Temp ($AD = bank0 TickCounter!) → $89 (plan 5.1b,
-    443  f93a							;   2026-10-20): every punch used to write the 60-frame game timer, and the
-    444  f93a							;   cell punch calls this up to 24×/blast instead of 2×, so the aliasing had
-    445  f93a							;   to go. $89 was RcBase; the rect cache has no reader since 5.1b.
-    446  f93a				   ClearPFColumn
-    447  f93a		       a8		      tay		; Y = col
-    448  f93b		       b9 6b f9 	      lda	BombClearMask,Y
-    449  f93e		       85 89		      sta	CPCScratch	; AND mask (clear bit; NOT CollisionX)
-    450  f940		       a6 84		      ldx	LineCount	; first row
-    451  f942				   .CPCLoop
-    452  f942		       98		      tya		; col
-    453  f943		       c9 04		      cmp	#4
-    454  f945		       90 0d		      bcc	.CPC0
-    455  f947		       c9 0c		      cmp	#12
-    456  f949		       90 12		      bcc	.CPC1
-    457  f94b		       b5 cb		      lda	PF2Buf,X
-    458  f94d		       25 89		      and	CPCScratch
-    459  f94f		       95 cb		      sta	PF2Buf,X
-    460  f951		       4c 63 f9 	      jmp	.CPCNext
-    461  f954				   .CPC0
-    462  f954		       b5 c3		      lda	PF0Buf,X
-    463  f956		       25 89		      and	CPCScratch
-    464  f958		       95 c3		      sta	PF0Buf,X
-    465  f95a		       4c 63 f9 	      jmp	.CPCNext
-    466  f95d				   .CPC1
-    467  f95d		       b5 c7		      lda	PF1Buf,X
-    468  f95f		       25 89		      and	CPCScratch
-    469  f961		       95 c7		      sta	PF1Buf,X
-    470  f963				   .CPCNext
-    471  f963		       e4 8f		      cpx	CollisionEndY
-    472  f965		       f0 03		      beq	.CPCDone
-    473  f967		       e8		      inx
-    474  f968		       d0 d8		      bne	.CPCLoop	; rows 0..2; X never wraps here
-    475  f96a				   .CPCDone
-    476  f96a		       60		      rts		; plan 5.1: same-bank subroutine (was pad tail)
-    477  f96b
-    478  f96b							; AND-mask to clear col 0-19's PF bit (inverse of convert_room.pf_values)
-    479  f96b				   BombClearMask
-    480  f96b		       ef df bf 7f	      .byte.b	$EF, $DF, $BF, $7F	; col 0-3  (PF0)
-    481  f96f		       7f bf df ef*	      .byte.b	$7F, $BF, $DF, $EF, $F7, $FB, $FD, $FE	; col 4-11 (PF1)
-    482  f977		       fe fd fb f7*	      .byte.b	$FE, $FD, $FB, $F7, $EF, $DF, $BF, $7F	; col 12-19 (PF2)
-    483  f97f
-    484  f97f							; BMWJ — which slice of the blast this call does. Out: A = 0 (BombTimer 60 = the edge, or 59),
-    485  f97f							; 1 (timer 58), 2 (timer 57), or $80 = any other timer (legacy / tests: the whole blast). N = bit 7.
-    486  f97f				   BMWJ
-    487  f97f		       a9 3b		      lda	#59
-    488  f981		       38		      sec
-    489  f982		       e5 f7		      sbc	BombTimer
-    490  f984		       c9 03		      cmp	#3
-    491  f986		       90 06		      bcc	.BJok	; 59/58/57 -> 0/1/2
-    492  f988		       c9 ff		      cmp	#$FF
-    493  f98a		       d0 05		      bne	.BJleg	; 60 -> $FF = the edge
-    494  f98c		       a9 00		      lda	#0
-    495  f98e				   .BJok
-    496  f98e		       09 00		      ora	#0	; (re)set N/Z from A for the callers' bmi/beq
-    497  f990		       60		      rts
-    498  f991				   .BJleg
-    499  f991		       a9 80		      lda	#$80
-    500  f993		       60		      rts
-    501  f994
-    502  f994							; BMWCellSolid — plan 5.1b cell read. In: X = display col 0..19 (left half),
-    503  f994							; A = band row 0..2. Out: Z=1 if the PF cell is EMPTY, Z=0 if SOLID (A = the
-    504  f994							; masked byte). Clobbers A/Y, preserves X. Same-bank jsr (no pad nesting);
-    505  f994							; caller keeps its loop vars in ZP, so X/Y loss is invisible.
-    506  f994				   BMWCellSolid
-    507  f994		       18		      clc
-    508  f995		       7d c0 f2 	      adc	ColOff,X
-    509  f998		       a8		      tay
-    510  f999		       b9 c3 00 	      lda	PF0Buf,Y
-    511  f99c		       3d d4 f2 	      and	ColMask,X
-    512  f99f		       60		      rts
-    513  f9a0
-    514  f9a0							; ========================================================================
-    515  f9a0							; BombMarkWalls (S5.2, moved from bank0) — pinned at $FB10.
-    516  f9a0							;   On the bomb 1->2 edge: punch the THIN walls in the blast window and
-    517  f9a0							;   report how many were newly broken (A, caller scores +75 each).
-    518  f9a0							;   Bomb left-half col +-2, clamped 0..19. Score is NOT done here — pads
-    519  f9a0							;   cannot nest (ReturnPad switches to bank0), so the bank0 caller adds
-    520  f9a0							;   +75 per wall.
-    521  f9a0							;   Plan 5.1b (2026-10-20): the punch is CELL-based — no rect cache. The
-    522  f9a0							;   PF buffers ARE the map (export: convert_room.pf_values; holes included),
-    523  f9a0							;   so a bombable wall is found the same way find_rectangles finds a w==2
-    524  f9a0							;   rect: a thin wall is ONE D7 logical cell = 2 display cols = a solid
-    525  f9a0							;   PF bit-PAIR whose left and right neighbouring cells are empty. The
-    526  f9a0							;   emitted cells are pair-aligned (both bits of a cell are always written
-    527  f9a0							;   together: pf_values, ClearPFColumn, PhMaskTab), so ONE solidity read
-    528  f9a0							;   per cell covers both cols, and vertical extent needs no data: each row
-    529  f9a0							;   is tested on its own (the old rect h is exactly the run of thin rows —
-    530  f9a0							;   find_rectangles stops a w==1 rect at a row that joins a wider run, and
-    531  f9a0							;   so does the neighbour test). Col 0 (screen border, and its mirror col
-    532  f9a0							;   39) is never destroyable — the old `rect.x == 0` skip.
-    533  f9a0							;   Double-score guard = the buffer: the punched pair is empty, so a second
-    534  f9a0							;   blast in the same room finds no cell (the old WallMask bits and PairGone
-    535  f9a0							;   are gone; walls return on re-entry, D1-B). WallMask (BombPacked b3-6) is
-    536  f9a0							;   retired: HotOverlapBody now tests its parent hot cell's PF bit.
-    537  f9a0							;   Cost: ≤4 cells × 3 rows × ~3 cell probes; blast edge only.
-    538  f9a0
-    539  f9a0		       00 00 00 00*	      .ds	$FB10 - *, 0
-    540  fb10				   BombMarkWalls
-    541  fb10							; visible-left mapping identical to PlayerHitsMap: the bomb is drawn from
-    542  fb10							; BombX via SetObjectXPos, so its left edge is BombX-5 / BombX-7, not BombX.
-    543  fb10		       38		      sec
-    544  fb11		       a5 f6		      lda	BombX
-    545  fb13		       c9 0f		      cmp	#15
-    546  fb15		       90 04		      bcc	.BMWoff7
-    547  fb17		       e9 07		      sbc	#7	; visible left = BombX - 7
-    548  fb19		       b0 02		      bcs	.BMWVL	; C set (X>=15) — skip the -5 path
-    549  fb1b				   .BMWoff7
-    550  fb1b		       e9 04		      sbc	#4	; visible left = BombX - 5 (CMP clears carry)
-    551  fb1d				   .BMWVL
-    552  fb1d		       4a		      lsr
-    553  fb1e		       4a		      lsr		; screen col = visible_left/4 (0..39)
-    554  fb1f		       85 92		      sta	RectCount	; ORIGINAL screen col (0..39): >=20 = right
-    555  fb21							; bomb → real blast lives in the right half,
-    556  fb21							; so M1StripBlast must skip its left overlap
-    557  fb21							; test (the window below is mirror-space for
-    558  fb21							; right bombs). RectCount free pre-loop.
-    559  fb21		       c9 14		      cmp	#TILE_COLUMNS
-    560  fb23		       90 07		      bcc	.BMWCol
-    561  fb25		       85 88		      sta	BMWScratch
-    562  fb27		       a9 27		      lda	#39
-    563  fb29		       38		      sec
-    564  fb2a		       e5 88		      sbc	BMWScratch	; mirror right-half → left-half col
-    565  fb2c				   .BMWCol
-    566  fb2c		       85 88		      sta	BMWScratch	; bomb left-half col
-    567  fb2e							; blast lo = max(col-2, 0)   (±2: player is 8px wide, so a bomb dropped
-    568  fb2e							; blast hi = min(col+2, 19)	flush-left sits 2 cols from the wall)
-    569  fb2e		       a5 88		      lda	BMWScratch
-    570  fb30		       c9 02		      cmp	#2
-    571  fb32		       90 05		      bcc	.BMWLo0
-    572  fb34		       38		      sec
-    573  fb35		       e9 02		      sbc	#2
-    574  fb37		       b0 02		      bcs	.BMWStoreLo
-    575  fb39				   .BMWLo0
-    576  fb39		       a9 00		      lda	#0
-    577  fb3b				   .BMWStoreLo
-    578  fb3b		       85 8e		      sta	CollisionEndX	; blast_lo (free: overscan, after movement)
-    579  fb3d		       a5 88		      lda	BMWScratch
-    580  fb3f		       c9 12		      cmp	#18
-    581  fb41		       b0 05		      bcs	.BMWHi19
-    582  fb43		       18		      clc
-    583  fb44		       69 02		      adc	#2
-    584  fb46		       90 02		      bcc	.BMWStoreHi
-    585  fb48				   .BMWHi19
-    586  fb48		       a9 13		      lda	#19
-    587  fb4a				   .BMWStoreHi
-    588  fb4a		       85 8c		      sta	CollisionCellX	; blast_hi (loop compares rect.x against it)
-    589  fb4c							; --- Phase 4: capture the strip's left col BEFORE the punch loop
-    590  fb4c							; (ClearPFColumn overwrites LineCount with rect rows). pL = 18+2n,
-    591  fb4c							; n = packed nibble (right_col+1); $FF = symmetric/none. BMWScratch is
-    592  fb4c							; free here (bomb col already folded into blast lo/hi).
-    593  fb4c		       a5 84		      lda	LineCount
-    594  fb4e		       f0 0b		      beq	.SBnocap
-    595  fb50		       4a		      lsr
-    596  fb51		       4a		      lsr
-    597  fb52		       4a		      lsr
-    598  fb53		       4a		      lsr		; n = right_col+1
-    599  fb54		       0a		      asl
-    600  fb55		       18		      clc
-    601  fb56		       69 12		      adc	#18	; pL = 20+2*right_col
-    602  fb58		       4c 5d fb 	      jmp	.SBst
-    603  fb5b				   .SBnocap
-    604  fb5b		       a9 ff		      lda	#$FF
-    605  fb5d				   .SBst
-    606  fb5d		       85 88		      sta	BMWScratch
-    607  fb5f		       a9 00		      lda	#0
-    608  fb61		       85 8b		      sta	CollisionX	; walls-broken count (returned in A)
-    609  fb63							; --- cell scan (plan 5.1b): cells floor(lo/2)..floor(hi/2), rows 0..2 --
-    610  fb63							; Cell k = display cols 2k, 2k+1. k=0 is the border cell (never broken,
-    611  fb63							; and its mirror = col 39). Each row is tested on its own: the thin
-    612  fb63							; rect's h is exactly the run of thin rows (find_rectangles stops a w==1
-    613  fb63							; rect at a row that joins a wider run, and the neighbour test does too).
-    614  fb63		       a5 8e		      lda	CollisionEndX
-    615  fb65		       4a		      lsr
-    616  fb66		       d0 02		      bne	.BMWkOk
-    617  fb68		       a9 01		      lda	#1
-    618  fb6a				   .BMWkOk
-    619  fb6a		       85 8d		      sta	CollisionCellY	; cell index k
-    620  fb6c							; Spread over frames (2026-11: one blast frame measured +5.8 lines in a wall-heavy room):
-    621  fb6c							; BombTick calls this at BombTimer 60 (edge: first cell + the strips), 58 and 57 (one cell
-    622  fb6c							; each). Any other BombTimer (tests, legacy callers) = every cell in this one call.
-    623  fb6c		       20 7f f9 	      jsr	BMWJ
-    624  fb6f		       30 11		      bmi	.BMWkLoop	; legacy: all cells
-    625  fb71		       18		      clc
-    626  fb72		       65 8d		      adc	CollisionCellY
-    627  fb74		       85 8d		      sta	CollisionCellY	; k = k0 + j
-    628  fb76		       a5 8c		      lda	CollisionCellX
-    629  fb78		       4a		      lsr
-    630  fb79		       c5 8d		      cmp	CollisionCellY
-    631  fb7b		       b0 05		      bcs	.BMWkLoop	; k <= floor(hi/2): process this one cell
-    632  fb7d		       a9 00		      lda	#0	; nothing left for this frame
-    633  fb7f		       4c f8 fb 	      jmp	ReturnPad
-    634  fb82				   .BMWkLoop
-    635  fb82		       a9 00		      lda	#0
-    636  fb84		       85 8f		      sta	CollisionEndY	; row 0 for this cell
-    637  fb86				   .BMWrowLoop
-    638  fb86							; solid(cell k)?  one read covers both cols (pairs are always aligned)
-    639  fb86		       a5 8d		      lda	CollisionCellY
-    640  fb88		       0a		      asl		; 2k = display col
-    641  fb89		       aa		      tax
-    642  fb8a		       a5 8f		      lda	CollisionEndY
-    643  fb8c		       20 94 f9 	      jsr	BMWCellSolid
-    644  fb8f		       f0 3f		      beq	.BMWrNext	; empty cell
-    645  fb91							; left neighbour cell (2k-2) must be empty; k=1 → col 0 is a real cell
-    646  fb91		       8a		      txa
-    647  fb92		       38		      sec
-    648  fb93		       e9 02		      sbc	#2
-    649  fb95		       aa		      tax
-    650  fb96		       a5 8f		      lda	CollisionEndY
-    651  fb98		       20 94 f9 	      jsr	BMWCellSolid
-    652  fb9b		       d0 33		      bne	.BMWrNext	; joins a wider run on the left
-    653  fb9d							; right neighbour (2k+2); k=9 is the seam cell (cols 18/19) → open edge
-    654  fb9d		       a5 8d		      lda	CollisionCellY
-    655  fb9f		       c9 09		      cmp	#9
-    656  fba1		       f0 0c		      beq	.BMWPunch
-    657  fba3		       0a		      asl
-    658  fba4		       18		      clc
-    659  fba5		       69 02		      adc	#2
-    660  fba7		       aa		      tax
-    661  fba8		       a5 8f		      lda	CollisionEndY
-    662  fbaa		       20 94 f9 	      jsr	BMWCellSolid
-    663  fbad		       d0 21		      bne	.BMWrNext	; joins a wider run on the right
-    664  fbaf				   .BMWPunch
-    665  fbaf		       a5 8d		      lda	CollisionCellY
-    666  fbb1		       c9 01		      cmp	#1
-    667  fbb3		       d0 06		      bne	.BMWgo	; only the cell next to the screen border (k = 1)
-    668  fbb5		       a5 db		      lda	RoomExits	; the wall in front of the edge column: the PF is
-    669  fbb7		       29 03		      and	#3	;   MIRRORED, so breaking it opens BOTH sides - it
-    670  fbb9		       d0 15		      bne	.BMWrNext	;   needs a room on each (user 2026-10-26: no
-    671  fbbb							;   opening where nothing is connected)
-    672  fbbb				   .BMWgo
-    673  fbbb		       a5 8f		      lda	CollisionEndY
-    674  fbbd		       85 84		      sta	LineCount	; ClearPFColumn first row = last row = r
-    675  fbbf		       a5 8d		      lda	CollisionCellY
-    676  fbc1		       0a		      asl
-    677  fbc2		       20 3a f9 	      jsr	ClearPFColumn	; col 2k
-    678  fbc5		       a5 8d		      lda	CollisionCellY
-    679  fbc7		       0a		      asl
-    680  fbc8		       18		      clc
-    681  fbc9		       69 01		      adc	#1
-    682  fbcb		       20 3a f9 	      jsr	ClearPFColumn	; col 2k+1 (second half of the D7 cell)
-    683  fbce		       e6 8b		      inc	CollisionX	; +1 wall broken (caller scores +75 each)
-    684  fbd0				   .BMWrNext
-    685  fbd0		       e6 8f		      inc	CollisionEndY
-    686  fbd2		       a5 8f		      lda	CollisionEndY
-    687  fbd4		       c9 03		      cmp	#3
-    688  fbd6		       d0 ae		      bne	.BMWrowLoop
-    689  fbd8							; next cell; stop after floor(blast_hi/2) — CollisionCellX must survive
-    690  fbd8							; (StripBlastCheck reads the blast window), so re-derive the bound.
-    691  fbd8		       e6 8d		      inc	CollisionCellY
-    692  fbda		       20 7f f9 	      jsr	BMWJ
-    693  fbdd		       10 07		      bpl	.BMWDone	; staged: one cell per call
-    694  fbdf		       a5 8c		      lda	CollisionCellX
-    695  fbe1		       4a		      lsr
-    696  fbe2		       c5 8d		      cmp	CollisionCellY
-    697  fbe4		       b0 9c		      bcs	.BMWkLoop
-    698  fbe6				   .BMWDone
-    699  fbe6		       20 7f f9 	      jsr	BMWJ
-    700  fbe9		       30 07		      bmi	.BMWStrip	; legacy: strips now
-    701  fbeb		       f0 05		      beq	.BMWStrip	; edge call (j = 0): strips now
-    702  fbed		       a5 8b		      lda	CollisionX	; j = 1/2: just the cell's count
-    703  fbef		       4c f8 fb 	      jmp	ReturnPad
-    704  fbf2				   .BMWStrip
-    705  fbf2		       4c e8 f2 	      jmp	M1StripBlast	; same bank (repack chunk 2, 2026-10-20):
-    706  fbf5							; M1StripBlast stages the left-strip dcol and
-    707  fbf5							; sets b4, then tail-jmps StripBlastCheck.
-    708  fbf5							; Still 0 push — SP guard unchanged; the
-    709  fbf5							; check ends in ReturnPad with A = count.
-    710  fbf5
-    711  fbf5							; ---- ReturnPad: every bank's body tails `jmp $FBF8` (bank0 serves the rts at $FBFB) ----
-    712  fbf5		       00 00 00 	      .ds	$FBF8 - *, 0
-    713  fbf8				   ReturnPad
-    714  fbf8		       8d f4 1f 	      sta	BK_GENERAL
-    715  fbfb
-    716  fbfb							; ---- entry pad half: bank0's CallPad_BombMarkWalls `sta` is at $FC1A, this `jmp` is fetched at $FC1D ----
-    717  fbfb		       00 00 00 00*	      .ds	$FC1D - *, 0
-    718  fc1d		       4c 10 fb 	      jmp	BombMarkWalls
-    719  fc20
-    720  fc20		       00 00 00 00*	      .ds	$FDE3 - *, 0
-    721  fc20		       00 08	   RAFT_MIN_X =	8	; the raft's logical X is its lit span's right
-    722  fc20		       00 94	   RAFT_MAX_X =	148	; end, exactly like the player's [x-7,x]; these
-    723  fde3							; rails keep it inside the room
-    724  fde3		       00 83	   RAFTER_BASE =	131	; raft top when the tide is at 0: the 2-row
-    725  fde3							; surface (line 132) - 7, so its BOTTOM row
-    726  fde3							; sits exactly ON the surface. The live value is
-    727  fde3							; plank's BOTTOM row (top+1) lands on the water
-    728  fde3							; surface (132+off) — see the tide block below;
-    729  fde3							; never hard-code the Y: the surface MOVES.
-    730  fde3		       00 06	   RAFTER_XOFF =	6	; PLAYER_WIDTH-1: spawn x of the body span
-    731  fde3		       00 0e	   RAFTER_XSPAN =	14	; PLAYER_WIDTH+ENEMY_WIDTH-1: no-overlap gate
-    732  fde3		       00 1c	   RAFTER_YSPAN =	28	; PLAYER_SPRITE_H+6: riding when the feet are
-    733  fde3							; from 22 px above the raft's top to 5 px into it
-    734  fde3		       00 16	   RAFTER_PINFIT =	22	; PLAYER_SPRITE_H: pin = raft top - this
-    735  fde3
-    736  fde3				   RaftBody
-    737  fde3							; --- float ON the water surface, riding the TIDE ------------------------
-    738  fde3							; The water band's surface drifts 0-3 lines (the tide): the VBL stages
-    739  fde3							; 36+off into CollisionX and the kernel draws the strip as the band's last
-    740  fde3							; (12-off) lines, so the surface line is 132+off. The raft's bottom row
-    741  fde3							; (top+1, a 2-row plank) must land ON that line -> top = 131+off.
-    742  fde3							; This mirrors the VBL's
-    743  fde3							; triangle EXACTLY (p = EnemyRamP>>4: p0-3 down 0->3, p4-7 up 3->0,
-    744  fde3							; p8-15 rest), and this frame's EnemyRamP inc runs before UpdateEnemies,
-    745  fde3							; so both sides see the same p — the raft bobs with the water it floats on.
-    746  fde3							; CollisionX itself is unusable here: the input rect-walks clobber it
-    747  fde3							; before UpdateEnemies runs. Keep the two formulas in step (AGENTS).
-    748  fde3		       a5 c2		      lda	EnemyRamP
-    749  fde5		       29 f0		      and	#$F0
-    750  fde7		       f0 15		      beq	.RaftTide	; p=0 -> off 0 (A already 0)
-    751  fde9		       4a		      lsr
-    752  fdea		       4a		      lsr
-    753  fdeb		       4a		      lsr
-    754  fdec		       4a		      lsr		; A = p (1..15)
-    755  fded		       c9 08		      cmp	#8
-    756  fdef		       90 04		      bcc	.RaftTideTri
-    757  fdf1		       a9 00		      lda	#0	; rest phase p8-15
-    758  fdf3		       f0 09		      beq	.RaftTide	; always
-    759  fdf5				   .RaftTideTri
-    760  fdf5		       c9 04		      cmp	#4
-    761  fdf7		       90 05		      bcc	.RaftTide	; p1-3: off = p
-    762  fdf9		       49 ff		      eor	#$FF
-    763  fdfb		       38		      sec
-    764  fdfc		       69 07		      adc	#7	; p4-7: off = 7-p
-    765  fdfe				   .RaftTide
-    766  fdfe		       18		      clc
-    767  fdff		       69 83		      adc	#RAFTER_BASE	; + 131 -> the surface line (132+off) minus 1
-    768  fe01		       95 e2		      sta	EnemyRamY,X	; the authored y is ignored on purpose: the
-    769  fe03							; water line is what the raft floats on
-    770  fe03
-    771  fe03							; --- does the player count as "over the raft"? --------------------------
-    772  fe03							; The raft is a FERRY (user rule 2026-10-18): it moves ONLY while he is over
-    773  fe03							; it, parks the moment he steps off, and its position resets on room entry
-    774  fe03							; (LoadEnemyRam re-copies the record's spawn x). Gating the whole motion
-    775  fe03							; block here is what makes it park; the pin/carry later still applies while
-    776  fe03							; riding. The test runs against the CURRENT x (before the step), i.e. the
-    777  fe03							; raft he is actually standing on.
-    778  fe03		       a5 80		      lda	RoomX
-    779  fe05		       38		      sec
-    780  fe06		       f5 bd		      sbc	EnemyRamX,X
-    781  fe08		       18		      clc
-    782  fe09		       69 06		      adc	#RAFTER_XOFF
-    783  fe0b		       c9 0e		      cmp	#RAFTER_XSPAN
-    784  fe0d		       b0 13		      bcs	.RaftNoRide	; no X overlap: nobody aboard
-    785  fe0f		       a5 81		      lda	RoomY
-    786  fe11		       38		      sec
-    787  fe12		       f5 e2		      sbc	EnemyRamY,X
-    788  fe14		       18		      clc
-    789  fe15		       69 16		      adc	#RAFTER_PINFIT
-    790  fe17		       c9 1c		      cmp	#RAFTER_YSPAN
-    791  fe19		       b0 07		      bcs	.RaftNoRide	; not in the raft's upper rows
-    792  fe1b		       a5 94		      lda	vyHi
-    793  fe1d		       30 03		      bmi	.RaftNoRide	; rising: let him fly away (no pin)
-    794  fe1f		       4c 2b fe 	      jmp	.RaftGo
-    795  fe22				   .RaftNoRide
-    796  fe22							; nobody over the raft: PARK it (no motion) and clear the ramp state so the
-    797  fe22							; next take-off ramps again; the bomb count in b2-0 is preserved
-    798  fe22		       a5 f0		      lda	$F0
-    799  fe24		       29 07		      and	#%00000111
-    800  fe26		       85 f0		      sta	$F0
-    801  fe28		       4c f8 fb 	      jmp	ReturnPad
-    802  fe2b				   .RaftGo
-    803  fe2b							; --- pin FIRST: the rider stays on the raft even on a TURN frame --------
-    804  fe2b							; A raft boxed in by solid row-2 cells (or parked against a rail) turns
-    805  fe2b							; every frame and never moves; the turn path returns before the carry, so
-    806  fe2b							; pinning here is what keeps a rider standing on it. Without it he fell
-    807  fe2b							; through a stuck raft into the water kill line and respawned forever
-    808  fe2b							; (user report 2026-10-22: "player position keeps changing, zig-zags").
-    809  fe2b							; The vyHi < 0 escape is the gate's `.RaftNoRide` (rising is not a ride).
-    810  fe2b		       b5 e2		      lda	EnemyRamY,X
-    811  fe2d		       38		      sec
-    812  fe2e		       e9 16		      sbc	#RAFTER_PINFIT
-    813  fe30		       85 81		      sta	RoomY	; feet on the raft's top
-    814  fe32		       a9 00		      lda	#0
-    815  fe34		       85 93		      sta	vyLo
-    816  fe36		       85 94		      sta	vyHi	; landing kills the accumulated fall speed
-    817  fe38							; --- take-off ramp (inertia): heaviest right after boarding -------------
-    818  fe38							; State = PlayerBombs' ($F0) spare HIGH bits: b7 = "ridden last frame",
-    819  fe38							; b6-b3 = the ramp level (0-15); b2-0 stay the bomb count. Adding $10 never
-    820  fe38							; carries into b2-0, and the drop's `dec` is guarded by a non-zero count so
-    821  fe38							; it cannot borrow upward either (see the kernel EQU for the contract).
-    822  fe38							; Riding advances the level every 2nd frame: the raft leaves at 0.5 px/frame
-    823  fe38							; and reaches the full 0.75 px/frame after ~30 frames (~0.5 s), the
-    824  fe38							; heavy take-off. Empty (b7 clear) or level 15: full speed straight away.
-    825  fe38		       a5 f0		      lda	$F0
-    826  fe3a		       10 0b		      bpl	.RaftAtSpeed	; b7 clear = nobody aboard -> no ramp
-    827  fe3c		       c9 f8		      cmp	#%11111000	; flag + all four level bits = spun up
-    828  fe3e		       f0 07		      beq	.RaftAtSpeed
-    829  fe40		       a5 c2		      lda	EnemyRamP
-    830  fe42		       29 01		      and	#1	; still ramping: 1 px on odd frames = 0.5 px/frame
-    831  fe44		       4c 51 fe 	      jmp	.RaftHaveStep
-    832  fe47				   .RaftAtSpeed
-    833  fe47		       a5 c2		      lda	EnemyRamP
-    834  fe49		       29 03		      and	#3
-    835  fe4b		       c9 01		      cmp	#1	; C = (P&3) != 0
-    836  fe4d		       a9 00		      lda	#0
-    837  fe4f		       69 00		      adc	#0	; 1 px on 3 of 4 frames = 0.75 px/frame (user 2026-11-10:
-    838  fe51							; the raft was too quick to leave: HALF of 1.5)
-    839  fe51				   .RaftHaveStep
-    840  fe51		       85 88		      sta	$88	; bank0 Temp = this frame's step
-    841  fe53		       bd 36 f3 	      lda	RaftBitTab,X
-    842  fe56		       25 c1		      and	EnemyRamD
-    843  fe58		       f0 29		      beq	.RaftLeft
-    844  fe5a							; ---- leading edge right: candidate = x + step ---------------------------
-    845  fe5a		       b5 bd		      lda	EnemyRamX,X
-    846  fe5c		       18		      clc
-    847  fe5d		       65 88		      adc	$88
-    848  fe5f		       b0 18		      bcs	.RaftTurn	; wrapped past 255
-    849  fe61		       c9 94		      cmp	#RAFT_MAX_X
-    850  fe63		       b0 14		      bcs	.RaftTurn	; right rail
-    851  fe65		       18		      clc
-    852  fe66		       69 01		      adc	#1	; the cell just beyond the right edge
-    853  fe68		       4a		      lsr
-    854  fe69		       4a		      lsr
-    855  fe6a		       20 18 f3 	      jsr	RaftCellSolid
-    856  fe6d		       d0 0a		      bne	.RaftTurn	; solid ahead (ledge / room edge) -> turn
-    857  fe6f		       b5 bd		      lda	EnemyRamX,X
-    858  fe71		       18		      clc
-    859  fe72		       65 88		      adc	$88
-    860  fe74		       95 bd		      sta	EnemyRamX,X
-    861  fe76		       4c a3 fe 	      jmp	.RaftRide
-    862  fe79							; ---- turn-around (kept here: both arms branch to it, and the ramp pushed
-    863  fe79							; ---- it past the 127-byte relative reach when it sat at the very end) ----
-    864  fe79				   .RaftTurn
-    865  fe79		       bd 36 f3 	      lda	RaftBitTab,X
-    866  fe7c		       45 c1		      eor	EnemyRamD
-    867  fe7e		       85 c1		      sta	EnemyRamD	; flip this slot's dir bit (the high nibble is
-    868  fe80							; bank1's RoomDarkMask — must be preserved)
-    869  fe80		       4c f8 fb 	      jmp	ReturnPad	; and the turn costs this frame (the inertia)
-    870  fe83							; ---- leading edge left --------------------------------------------------
-    871  fe83				   .RaftLeft
-    872  fe83		       b5 bd		      lda	EnemyRamX,X
-    873  fe85		       38		      sec
-    874  fe86		       e5 88		      sbc	$88
-    875  fe88		       90 ef		      bcc	.RaftTurn	; wrapped below 0
-    876  fe8a		       c9 08		      cmp	#RAFT_MIN_X
-    877  fe8c		       90 eb		      bcc	.RaftTurn	; left rail
-    878  fe8e		       38		      sec
-    879  fe8f		       e9 08		      sbc	#8	; the cell just beyond the left edge
-    880  fe91		       b0 02		      bcs	.RaftLeftCol
-    881  fe93		       a9 00		      lda	#0
-    882  fe95				   .RaftLeftCol
-    883  fe95		       4a		      lsr
-    884  fe96		       4a		      lsr
-    885  fe97		       20 18 f3 	      jsr	RaftCellSolid
-    886  fe9a		       d0 dd		      bne	.RaftTurn
-    887  fe9c		       b5 bd		      lda	EnemyRamX,X
-    888  fe9e		       38		      sec
-    889  fe9f		       e5 88		      sbc	$88
-    890  fea1		       95 bd		      sta	EnemyRamX,X
-    891  fea3							; ---- carry + pin while the player is aboard -----------------------------
-    892  fea3				   .RaftRide
-    893  fea3							; (the Y pin ran at .RaftGo — it must not depend on the raft moving)
-    894  fea3							; ramp: arm the flag, and +1 level every 2nd frame (capped at 15)
-    895  fea3		       a5 f0		      lda	$F0
-    896  fea5		       09 80		      ora	#%10000000
-    897  fea7		       85 f0		      sta	$F0
-    898  fea9		       a5 c2		      lda	EnemyRamP
-    899  feab		       4a		      lsr		; C = the frame-parity bit
-    900  feac		       b0 0f		      bcs	.RaftCarry	; odd frame: flag only this time
-    901  feae		       a5 f0		      lda	$F0
-    902  feb0		       29 78		      and	#%01111000
-    903  feb2		       c9 78		      cmp	#%01111000
-    904  feb4		       f0 07		      beq	.RaftCarry	; already spun up
-    905  feb6		       a5 f0		      lda	$F0
-    906  feb8		       18		      clc
-    907  feb9		       69 10		      adc	#%00010000
-    908  febb		       85 f0		      sta	$F0
-    909  febd				   .RaftCarry
-    910  febd		       bd 36 f3 	      lda	RaftBitTab,X
-    911  fec0		       25 c1		      and	EnemyRamD
-    912  fec2		       f0 0a		      beq	.RaftCarryL
-    913  fec4		       a5 80		      lda	RoomX
-    914  fec6		       18		      clc
-    915  fec7		       65 88		      adc	$88
-    916  fec9		       85 80		      sta	RoomX
-    917  fecb		       4c d8 fe 	      jmp	.RaftDone
-    918  fece				   .RaftCarryL
-    919  fece		       a5 80		      lda	RoomX
-    920  fed0		       38		      sec
-    921  fed1		       e5 88		      sbc	$88
-    922  fed3		       85 80		      sta	RoomX
-    923  fed5		       4c d8 fe 	      jmp	.RaftDone
-    924  fed8				   .RaftDone
-    925  fed8		       4c f8 fb 	      jmp	ReturnPad
-    926  fedb
-    927  fedb		       00 00 00 00*	      .ds	$FFFA - *, 0
-    928  fffa		       00 f0		      .word.w	$F000
-    929  fffc		       00 f0		      .word.w	$F000
-    930  fffe		       00 f0		      .word.w	$F000
+------- FILE board.inc LEVEL 2 PASS 2
+      0  f34e					      include	"board.inc"
+      1  f34e							; ==============================================================================
+      2  f34e							; SCOREBOARD SCREENS (bank3). Entered from bank4 (SkService ops 9 and 10, see bank4.asm):
+      3  f34e							;   X = 0  the scoreboard (BoardBuf already loaded): 5 rows "1 ABC 012345", 6 s or FIRE
+      4  f34e							;   X = 1  GAME OVER name entry: "GAME OVER", "SCORE 012345", 3 letters picked with the stick
+      5  f34e							; Both run their OWN frame loop (VSYNC, VBLANK, kernel, overscan = 262 lines) and return
+      6  f34e							; through bank4 (`sta BK_SAVE` at $F9C8, `jmp BoardBack` at $F9CB). Stack: 4 bytes at most.
+      7  f34e							;
+      8  f34e							; Text kernel: the 12-column row kernel of github.com/dadecoza/atari2600-text-kernel (MIT,
+      9  f34e							; (c) 2023 Johannes le Roux; original author unknown), see tools/proto_board12/README.md:
+     10  f34e							; NUSIZ %110 on both players (3 copies, 32 px apart) + a mid-scanline HMOVE shift, so each
+     11  f34e							; scanline shows half of the 12 columns. Glyph rows are doubled (2 scanlines per pixel row)
+     12  f34e							; and the parity never flips, so nothing flickers (the variant the user chose in Stella).
+     13  f34e							; Font: board_font.inc (tools/gen_board_font.py), 16 bytes per glyph, page aligned.
+     14  f34e							; ==============================================================================
+------- FILE board_zp.inc LEVEL 3 PASS 2
+      0  f34e					      include	"board_zp.inc"
+      1  f34e							; ==============================================================================
+      2  f34e							; Scoreboard screens (bank3 `board.inc`) + board ops (bank4): zero page and TIA names.
+      3  f34e							; The screens run MODAL (their own frame loop) from the game-start screen or the game
+      4  f34e							; over: only Level ($A3), PlayerLives ($AC) and the score ($F3-$F5) must survive; the
+      5  f34e							; caller reloads/restarts afterwards, so the rest of the RAM is scratch.
+      6  f34e							; (user 2026-12-09: "this should run only in the game-start screen ... plenty of RAM")
+      7  f34e							; ==============================================================================
+      8  f34e		       00 ad	   BPtr       =	$AD	; 24 bytes $AD-$C4: Char1Ptr..Char12Ptr (lo,hi pairs)
+      9  f34e		       00 c5	   BoardBuf   =	$C5	; 33 bytes $C5-$E5 (bank4 SkBoard* ops; see bank4.asm)
+     10  f34e		       00 e6	   NameBuf    =	$E6	; 3 bytes $E6-$E8: the name being entered (letters 0-25)
+     11  f34e		       00 80	   RowBuf     =	$80	; 12 bytes $80-$8B: glyph indexes of the row being drawn
+     12  f34e		       00 8c	   BTmp       =	$8C
+     13  f34e		       00 8d	   BTmp2      =	$8D
+     14  f34e		       00 8e	   BCounter   =	$8E	; frame counter
+     15  f34e		       00 8f	   BFlag      =	$8F	; kernel parity flag: never changes (static = no flicker)
+     16  f34e		       00 90	   BScreen    =	$90	; 0 = scoreboard, 1 = name entry (GAME OVER)
+     17  f34e		       00 91	   BRow       =	$91	; row being drawn
+     18  f34e		       00 92	   BSel       =	$92	; name entry: slot 0-2
+     19  f34e		       00 93	   BPrev      =	$93	; previous stick sample (pressed bits)
+     20  f34e		       00 94	   BRepeat    =	$94	; auto-repeat countdown
+     21  f34e		       00 95	   BDone      =	$95	; 1 = leave the screen
+     22  f34e		       00 96	   BTimerLo   =	$96	; scoreboard: frames left (16 bit)
+     23  f34e		       00 98	   BTimerHi   =	$98
+     24  f34e		       00 99	   BFirePrev  =	$99	; previous INPT4 D7
+     25  f34e		       00 9a	   BColor     =	$9A	; colour of the row being drawn
+     26  f34e
+     27  f34e		       00 07	   BOARD_ROWS =	7	; rows per screen (skipped rows are blank gaps)
+     28  f34e		       01 68	   BOARD_FRAMES =	360	; the scoreboard stays 6 s unless FIRE is pressed
+     29  f34e
+     30  f34e				  -	      IFNCONST	VSYNC
+     31  f34e				  -VSYNC      =	$00
+     32  f34e					      ENDIF
+     33  f34e				  -	      IFNCONST	HMCLR
+     34  f34e				  -HMCLR      =	$2B
+     35  f34e					      ENDIF
+     36  f34e				  -	      IFNCONST	INTIM
+     37  f34e				  -INTIM      =	$0284
+     38  f34e					      ENDIF
+     39  f34e				  -	      IFNCONST	TIM64T
+     40  f34e				  -TIM64T     =	$0296
+     41  f34e					      ENDIF
+     42  f34e				  -	      IFNCONST	AUDV0
+     43  f34e				  -AUDV0      =	$19
+     44  f34e				  -AUDV1      =	$1A
+     45  f34e					      ENDIF
+     46  f34e				  -	      IFNCONST	SWCHA
+     47  f34e				  -SWCHA      =	$0280
+     48  f34e					      ENDIF
+     49  f34e				  -	      IFNCONST	INPT4
+     50  f34e				  -INPT4      =	$0C
+     51  f34e					      ENDIF
+------- FILE board.inc
+     16  f34e
+     17  f34e							; ---- static text rows (12 glyph indexes each) ---------------------------------------
+     18  f34e					      org	$F34E
+     19  f34e				   TextTab
+------- FILE board_text.inc LEVEL 3 PASS 2
+      0  f34e					      include	"board_text.inc"
+      1  f34e							; Generated by tools/gen_board_font.py - do not edit.
+      2  f34e							; 12-glyph text rows (glyph indexes).
+      3  f34e				   TxtHigh
+      4  f34e		       25 11 12 10*	      .byte.b	37,17,18,16,17,37,28,12,24,27,14,28	; ' HIGH SCORES'
+      5  f35a				   TxtGameOver
+      6  f35a		       25 25 10 0a*	      .byte.b	37,37,16,10,22,14,37,24,31,14,27,37	; '  GAME OVER '
+      7  f366				   TxtScore
+      8  f366		       1c 0c 18 1b*	      .byte.b	28,12,24,27,14,37,37,37,37,37,37,37	; 'SCORE	'
+      9  f372				   TxtEnter
+     10  f372		       25 0e 17 1d*	      .byte.b	37,14,23,29,14,27,37,23,10,22,14,37	; ' ENTER NAME '
+     11  f37e				   TxtBlank
+     12  f37e		       25 25 25 25*	      .byte.b	37,37,37,37,37,37,37,37,37,37,37,37	; '		'
+------- FILE board.inc
+     21  f37e		       00 00	   TX_HIGH    =	TxtHigh - TextTab
+     22  f37e		       00 0c	   TX_GAMEOVER =	TxtGameOver - TextTab
+     23  f37e		       00 18	   TX_SCORE   =	TxtScore - TextTab
+     24  f37e		       00 24	   TX_ENTER   =	TxtEnter - TextTab
+     25  f38a
+     26  f38a							; ------------------------------------------------------------------------------------------------
+     27  f38a							; Entry from bank4 (X = screen). Own frame loop; leaves through `sta BK_SAVE`.
+     28  f38a							; ------------------------------------------------------------------------------------------------
+     29  f38a				   BoardMain
+     30  f38a		       86 90		      stx	BScreen
+     31  f38c		       a9 00		      lda	#0
+     32  f38e		       85 19		      sta	AUDV0
+     33  f390		       85 1a		      sta	AUDV1
+     34  f392		       85 8f		      sta	BFlag
+     35  f394		       85 95		      sta	BDone
+     36  f396		       85 92		      sta	BSel
+     37  f398		       85 8e		      sta	BCounter
+     38  f39a		       85 93		      sta	BPrev
+     39  f39c		       85 0d		      sta	PF0
+     40  f39e		       85 0e		      sta	PF1
+     41  f3a0		       85 0f		      sta	PF2
+     42  f3a2		       85 09		      sta	COLUBK
+     43  f3a4		       85 0a		      sta	CTRLPF
+     44  f3a6		       85 1d		      sta	ENAM0
+     45  f3a8		       85 1e		      sta	ENAM1
+     46  f3aa		       85 1f		      sta	ENABL
+     47  f3ac		       85 0b		      sta	REFP0
+     48  f3ae		       85 0c		      sta	REFP1
+     49  f3b0		       85 1b		      sta	GRP0
+     50  f3b2		       85 1c		      sta	GRP1
+     51  f3b4		       a9 68		      lda	#<BOARD_FRAMES
+     52  f3b6		       85 96		      sta	BTimerLo
+     53  f3b8		       a9 01		      lda	#>BOARD_FRAMES
+     54  f3ba		       85 98		      sta	BTimerHi
+     55  f3bc		       a2 02		      ldx	#2
+     56  f3be				   .BmName
+     57  f3be		       a9 00		      lda	#0
+     58  f3c0		       95 e6		      sta	NameBuf,x	; the name starts as AAA
+     59  f3c2		       ca		      dex
+     60  f3c3		       10 f9		      bpl	.BmName
+     61  f3c5		       a5 0c		      lda	INPT4
+     62  f3c7		       29 80		      and	#$80
+     63  f3c9		       85 99		      sta	BFirePrev	; a fire already held does not count
+     64  f3cb		       a9 01		      lda	#1
+     65  f3cd		       85 25		      sta	VDELP0
+     66  f3cf		       85 26		      sta	VDELP1
+     67  f3d1		       a9 06		      lda	#%110
+     68  f3d3		       85 04		      sta	NUSIZ0
+     69  f3d5		       85 05		      sta	NUSIZ1
+     70  f3d7				   .BmWait
+     71  f3d7		       ad 84 02 	      lda	INTIM	; the caller's overscan: finish it, then own the frames
+     72  f3da		       d0 fb		      bne	.BmWait
+     73  f3dc		       4c 60 f6 	      jmp	BoardFrameLoop
+     74  f3df
+     75  f3df							; ---- the font: 3 pages, page aligned (the kernel's (ptr),Y must not cross a page) ------
+     76  f400					      org	$F400
+------- FILE board_font.inc LEVEL 3 PASS 2
+      0  f400					      include	"board_font.inc"
+      1  f400							; Generated by tools/gen_board_font.py - do not edit.
+      2  f400							; 5x5 font, rows doubled, 16 bytes per glyph, page aligned (index = 0-9, A-Z = 10-35, '-' = 36, ' ' = 37).
+      3  f400				   BoardFont
+      4  f400		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$C8,$C8,$A8,$A8,$98,$98,$70,$70,$00,$00,$00	; 0 '0'
+      5  f410		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$20,$20,$20,$20,$60,$60,$20,$20,$00,$00,$00	; 1 '1'
+      6  f420		       00 00 00 f8*	      .byte.b	$00,$00,$00,$F8,$F8,$40,$40,$30,$30,$88,$88,$70,$70,$00,$00,$00	; 2 '2'
+      7  f430		       00 00 00 f0*	      .byte.b	$00,$00,$00,$F0,$F0,$08,$08,$70,$70,$08,$08,$F0,$F0,$00,$00,$00	; 3 '3'
+      8  f440		       00 00 00 10*	      .byte.b	$00,$00,$00,$10,$10,$10,$10,$F8,$F8,$90,$90,$90,$90,$00,$00,$00	; 4 '4'
+      9  f450		       00 00 00 f0*	      .byte.b	$00,$00,$00,$F0,$F0,$08,$08,$F0,$F0,$80,$80,$F8,$F8,$00,$00,$00	; 5 '5'
+     10  f460		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$88,$88,$F0,$F0,$80,$80,$70,$70,$00,$00,$00	; 6 '6'
+     11  f470		       00 00 00 20*	      .byte.b	$00,$00,$00,$20,$20,$20,$20,$10,$10,$08,$08,$F8,$F8,$00,$00,$00	; 7 '7'
+     12  f480		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$88,$88,$70,$70,$88,$88,$70,$70,$00,$00,$00	; 8 '8'
+     13  f490		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$08,$08,$78,$78,$88,$88,$70,$70,$00,$00,$00	; 9 '9'
+     14  f4a0		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$88,$88,$F8,$F8,$88,$88,$70,$70,$00,$00,$00	; 10 'A'
+     15  f4b0		       00 00 00 f0*	      .byte.b	$00,$00,$00,$F0,$F0,$88,$88,$F0,$F0,$88,$88,$F0,$F0,$00,$00,$00	; 11 'B'
+     16  f4c0		       00 00 00 78*	      .byte.b	$00,$00,$00,$78,$78,$80,$80,$80,$80,$80,$80,$78,$78,$00,$00,$00	; 12 'C'
+     17  f4d0		       00 00 00 f0*	      .byte.b	$00,$00,$00,$F0,$F0,$88,$88,$88,$88,$88,$88,$F0,$F0,$00,$00,$00	; 13 'D'
+     18  f4e0		       00 00 00 f8*	      .byte.b	$00,$00,$00,$F8,$F8,$80,$80,$E0,$E0,$80,$80,$F8,$F8,$00,$00,$00	; 14 'E'
+     19  f4f0		       00 00 00 80*	      .byte.b	$00,$00,$00,$80,$80,$80,$80,$E0,$E0,$80,$80,$F8,$F8,$00,$00,$00	; 15 'F'
+     20  f500		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$88,$88,$98,$98,$80,$80,$78,$78,$00,$00,$00	; 16 'G'
+     21  f510		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$88,$88,$F8,$F8,$88,$88,$88,$88,$00,$00,$00	; 17 'H'
+     22  f520		       00 00 00 f8*	      .byte.b	$00,$00,$00,$F8,$F8,$20,$20,$20,$20,$20,$20,$F8,$F8,$00,$00,$00	; 18 'I'
+     23  f530		       00 00 00 60*	      .byte.b	$00,$00,$00,$60,$60,$90,$90,$10,$10,$10,$10,$38,$38,$00,$00,$00	; 19 'J'
+     24  f540		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$90,$90,$E0,$E0,$90,$90,$88,$88,$00,$00,$00	; 20 'K'
+     25  f550		       00 00 00 f8*	      .byte.b	$00,$00,$00,$F8,$F8,$80,$80,$80,$80,$80,$80,$80,$80,$00,$00,$00	; 21 'L'
+     26  f560		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$88,$88,$A8,$A8,$D8,$D8,$88,$88,$00,$00,$00	; 22 'M'
+     27  f570		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$98,$98,$A8,$A8,$C8,$C8,$88,$88,$00,$00,$00	; 23 'N'
+     28  f580		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$88,$88,$88,$88,$88,$88,$70,$70,$00,$00,$00	; 24 'O'
+     29  f590		       00 00 00 80*	      .byte.b	$00,$00,$00,$80,$80,$80,$80,$F0,$F0,$88,$88,$F0,$F0,$00,$00,$00	; 25 'P'
+     30  f5a0		       00 00 00 68*	      .byte.b	$00,$00,$00,$68,$68,$90,$90,$A8,$A8,$88,$88,$70,$70,$00,$00,$00	; 26 'Q'
+     31  f5b0		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$90,$90,$F0,$F0,$88,$88,$F0,$F0,$00,$00,$00	; 27 'R'
+     32  f5c0		       00 00 00 f0*	      .byte.b	$00,$00,$00,$F0,$F0,$08,$08,$70,$70,$80,$80,$78,$78,$00,$00,$00	; 28 'S'
+     33  f5d0		       00 00 00 20*	      .byte.b	$00,$00,$00,$20,$20,$20,$20,$20,$20,$20,$20,$F8,$F8,$00,$00,$00	; 29 'T'
+     34  f5e0		       00 00 00 70*	      .byte.b	$00,$00,$00,$70,$70,$88,$88,$88,$88,$88,$88,$88,$88,$00,$00,$00	; 30 'U'
+     35  f5f0		       00 00 00 20*	      .byte.b	$00,$00,$00,$20,$20,$50,$50,$88,$88,$88,$88,$88,$88,$00,$00,$00	; 31 'V'
+     36  f600		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$D8,$D8,$A8,$A8,$88,$88,$88,$88,$00,$00,$00	; 32 'W'
+     37  f610		       00 00 00 88*	      .byte.b	$00,$00,$00,$88,$88,$50,$50,$20,$20,$50,$50,$88,$88,$00,$00,$00	; 33 'X'
+     38  f620		       00 00 00 20*	      .byte.b	$00,$00,$00,$20,$20,$20,$20,$20,$20,$50,$50,$88,$88,$00,$00,$00	; 34 'Y'
+     39  f630		       00 00 00 f8*	      .byte.b	$00,$00,$00,$F8,$F8,$40,$40,$20,$20,$10,$10,$F8,$F8,$00,$00,$00	; 35 'Z'
+     40  f640		       00 00 00 00*	      .byte.b	$00,$00,$00,$00,$00,$00,$00,$70,$70,$00,$00,$00,$00,$00,$00,$00	; 36 '-'
+     41  f650		       00 00 00 00*	      .byte.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; 37 ' '
+------- FILE board.inc
+     78  f660
+     79  f660							; ---- the frame loop sits in the unused tail of the font's 3rd page ----
+     80  f660					      org	$F660
+     81  f660				   BoardFrameLoop
+     82  f660		       a9 02		      lda	#2
+     83  f662		       85 02		      sta	WSYNC
+     84  f664		       85 00		      sta	VSYNC
+     85  f666		       85 02		      sta	WSYNC
+     86  f668		       85 02		      sta	WSYNC
+     87  f66a		       85 02		      sta	WSYNC	; (3 lines of VSYNC after the first sync line)
+     88  f66c		       a9 00		      lda	#0
+     89  f66e		       85 00		      sta	VSYNC
+     90  f670		       a9 02		      lda	#2
+     91  f672		       85 01		      sta	VBLANK
+     92  f674		       a9 2b		      lda	#43
+     93  f676		       8d 96 02 	      sta	TIM64T
+     94  f679		       a9 15		      lda	#$15
+     95  f67b		       a2 00		      ldx	#0
+     96  f67d		       20 00 f7 	      jsr	BoardPosition
+     97  f680		       a9 25		      lda	#$25
+     98  f682		       a2 01		      ldx	#1
+     99  f684		       20 00 f7 	      jsr	BoardPosition
+    100  f687				   .BmVb
+    101  f687		       ad 84 02 	      lda	INTIM
+    102  f68a		       d0 fb		      bne	.BmVb
+    103  f68c		       85 02		      sta	WSYNC
+    104  f68e		       85 01		      sta	VBLANK	; A = 0: picture on
+    105  f690		       a9 e4		      lda	#228
+    106  f692		       8d 96 02 	      sta	TIM64T	; 192 lines
+    107  f695		       a0 08		      ldy	#8
+    108  f697				   .BmTop
+    109  f697		       85 02		      sta	WSYNC
+    110  f699		       88		      dey
+    111  f69a		       d0 fb		      bne	.BmTop
+    112  f69c		       a9 00		      lda	#0
+    113  f69e		       85 91		      sta	BRow
+    114  f6a0				   .BmRow
+    115  f6a0		       20 ce f9 	      jsr	BoardBuildRow
+    116  f6a3		       b0 0f		      bcs	.BmGap
+    117  f6a5		       20 aa f7 	      jsr	BoardSetPtrs
+    118  f6a8		       a5 9a		      lda	BColor
+    119  f6aa		       85 06		      sta	COLUP0
+    120  f6ac		       85 07		      sta	COLUP1
+    121  f6ae		       20 19 f7 	      jsr	BoardDrawRow
+    122  f6b1		       4c bb f6 	      jmp	.BmNext
+    123  f6b4				   .BmGap
+    124  f6b4		       a0 0e		      ldy	#14
+    125  f6b6				   .BmG
+    126  f6b6		       85 02		      sta	WSYNC
+    127  f6b8		       88		      dey
+    128  f6b9		       d0 fb		      bne	.BmG
+    129  f6bb				   .BmNext
+    130  f6bb		       e6 91		      inc	BRow
+    131  f6bd		       a5 91		      lda	BRow
+    132  f6bf		       c9 07		      cmp	#BOARD_ROWS
+    133  f6c1		       d0 dd		      bne	.BmRow
+    134  f6c3				   .BmEnd
+    135  f6c3		       ad 84 02 	      lda	INTIM
+    136  f6c6		       d0 fb		      bne	.BmEnd
+    137  f6c8		       a9 02		      lda	#2
+    138  f6ca		       85 02		      sta	WSYNC
+    139  f6cc		       85 01		      sta	VBLANK
+    140  f6ce		       a9 23		      lda	#35
+    141  f6d0		       8d 96 02 	      sta	TIM64T	; 30 lines of overscan
+    142  f6d3		       20 eb f7 	      jsr	BoardLogic
+    143  f6d6				   .BmOver
+    144  f6d6		       ad 84 02 	      lda	INTIM
+    145  f6d9		       d0 fb		      bne	.BmOver
+    146  f6db		       a5 95		      lda	BDone
+    147  f6dd		       f0 81		      beq	BoardFrameLoop
+    148  f6df		       a9 00		      lda	#0
+    149  f6e1		       85 1b		      sta	GRP0
+    150  f6e3		       85 1c		      sta	GRP1
+    151  f6e5		       85 25		      sta	VDELP0
+    152  f6e7		       85 26		      sta	VDELP1
+    153  f6e9		       85 04		      sta	NUSIZ0
+    154  f6eb		       85 05		      sta	NUSIZ1
+    155  f6ed		       4c 08 ff 	      jmp	BoardLeave	; the `sta BK_SAVE` stub at $F9C8 (board_stubs.inc)
+    156  f6f0
+    157  f6f0
+    158  f6f0							; ---- code -------------------------------------------------------------------------------
+    159  f700					      org	$F700
+    160  f700							; HERO-style positioning (verbatim from the text kernel): A = $15 / $25 puts P0 / P1 16 px apart.
+    161  f700				   BoardPosition
+    162  f700		       38		      sec
+    163  f701		       85 2b		      sta	HMCLR
+    164  f703		       85 02		      sta	WSYNC
+    165  f705				   .BpDiv
+    166  f705		       e9 0f		      sbc	#15
+    167  f707		       b0 fc		      bcs	.BpDiv
+    168  f709		       49 07		      eor	#7
+    169  f70b		       0a		      asl
+    170  f70c		       0a		      asl
+    171  f70d		       0a		      asl
+    172  f70e		       0a		      asl
+    173  f70f		       9d 20 00 	      sta.wx	HMP0,X
+    174  f712		       95 10		      sta	RESP0,X
+    175  f714		       85 02		      sta	WSYNC
+    176  f716		       85 2a		      sta	HMOVE
+    177  f718		       60		      rts
+    178  f719
+    179  f719							; One text row: 14 scanlines, 12 columns (the kernel of the text kernel repo, cycle-exact).
+    180  f719							; Entered after the row's pointers are set; every path ends with GRP0/GRP1 cleared.
+    181  f719				   BoardDrawRow
+    182  f719		       85 2b		      sta	HMCLR
+    183  f71b		       85 02		      sta	WSYNC
+    184  f71d					      REPEAT	18
+    185  f71d		       ea		      nop
+    184  f71d					      REPEND		; +36
+    185  f71e		       ea		      nop
+    184  f71e					      REPEND		; +36
+    185  f71f		       ea		      nop
+    184  f71f					      REPEND		; +36
+    185  f720		       ea		      nop
+    184  f720					      REPEND		; +36
+    185  f721		       ea		      nop
+    184  f721					      REPEND		; +36
+    185  f722		       ea		      nop
+    184  f722					      REPEND		; +36
+    185  f723		       ea		      nop
+    184  f723					      REPEND		; +36
+    185  f724		       ea		      nop
+    184  f724					      REPEND		; +36
+    185  f725		       ea		      nop
+    184  f725					      REPEND		; +36
+    185  f726		       ea		      nop
+    184  f726					      REPEND		; +36
+    185  f727		       ea		      nop
+    184  f727					      REPEND		; +36
+    185  f728		       ea		      nop
+    184  f728					      REPEND		; +36
+    185  f729		       ea		      nop
+    184  f729					      REPEND		; +36
+    185  f72a		       ea		      nop
+    184  f72a					      REPEND		; +36
+    185  f72b		       ea		      nop
+    184  f72b					      REPEND		; +36
+    185  f72c		       ea		      nop
+    184  f72c					      REPEND		; +36
+    185  f72d		       ea		      nop
+    184  f72d					      REPEND		; +36
+    185  f72e		       ea		      nop
+    186  f72f					      REPEND		; +36
+    187  f72f		       a2 90		      ldx	#$90
+    188  f731		       a0 0e		      ldy	#14	; +4  40
+    189  f733		       a5 8f		      lda	BFlag
+    190  f735		       29 01		      and	#1	; +5  45
+    191  f737		       f0 43		      beq	.BdLeft	; +2  47
+    192  f739		       4c 54 f7 	      jmp	.BdRight	; +3  50
+    193  f73c				   .BdA
+    194  f73c		       85 1c		      sta	GRP1	; +3	9
+    195  f73e		       b1 b5		      lda	(BPtr+8),y	; Char5
+    196  f740		       85 1b		      sta	GRP0	; +8  17
+    197  f742		       b1 b9		      lda	(BPtr+12),y	; Char7   +5 22
+    198  f744		       86 20		      stx	HMP0
+    199  f746		       86 21		      stx	HMP1	; +6  28
+    200  f748		       85 1c		      sta	GRP1	; +3  31
+    201  f74a		       b1 bd		      lda	(BPtr+16),y	; Char9
+    202  f74c		       85 1b		      sta	GRP0	; +8  39
+    203  f74e		       b1 c1		      lda	(BPtr+20),y	; Char11
+    204  f750		       85 1c		      sta	GRP1	; +8  47
+    205  f752		       85 1b		      sta	GRP0	; +3  50
+    206  f754				   .BdRight
+    207  f754		       88		      dey
+    208  f755		       f0 3b		      beq	.BdEndR	; +4  54
+    209  f757		       b1 af		      lda	(BPtr+2),y	; Char2
+    210  f759		       4a		      lsr
+    211  f75a		       85 1b		      sta	GRP0	; +10 64
+    212  f75c		       b1 b3		      lda	(BPtr+6),y	; Char4
+    213  f75e		       4a		      lsr
+    214  f75f		       8d 1c 00 	      sta.w	GRP1	; +11 75
+    215  f762		       85 2a		      sta	HMOVE	; +3	2   sprites moved right
+    216  f764		       b1 b7		      lda	(BPtr+10),y	; Char6
+    217  f766		       4a		      lsr
+    218  f767		       85 1b		      sta	GRP0	; +10 12
+    219  f769		       b1 bf		      lda	(BPtr+18),y	; Char10
+    220  f76b		       4a		      lsr
+    221  f76c		       85 8c		      sta	BTmp	; +10 22
+    222  f76e		       b1 bb		      lda	(BPtr+14),y	; Char8
+    223  f770		       4a		      lsr
+    224  f771		       85 1c		      sta	GRP1	; +10 32
+    225  f773		       a5 8c		      lda	BTmp
+    226  f775		       85 1b		      sta	GRP0	; +6  38
+    227  f777		       b1 c3		      lda	(BPtr+22),y	; Char12
+    228  f779		       4a		      lsr
+    229  f77a		       85 1c		      sta	GRP1	; +10 48
+    230  f77c				   .BdLeft
+    231  f77c		       85 1b		      sta	GRP0	; +3  51
+    232  f77e		       a9 70		      lda	#$70
+    233  f780		       85 20		      sta	HMP0
+    234  f782		       85 21		      sta	HMP1	; +8  59
+    235  f784		       88		      dey
+    236  f785		       f0 15		      beq	.BdEndL	; +4  63
+    237  f787		       b1 ad		      lda	(BPtr+0),y	; Char1
+    238  f789		       85 1b		      sta	GRP0	; +8  71
+    239  f78b		       b1 b1		      lda	(BPtr+4),y	; Char3   +5 76
+    240  f78d		       85 2a		      sta	HMOVE	; +3	3   sprites moved left
+    241  f78f		       4c 3c f7 	      jmp	.BdA	; +3	6
+    242  f792				   .BdEndR
+    243  f792		       86 20		      stx	HMP0
+    244  f794		       86 21		      stx	HMP1
+    245  f796		       85 02		      sta	WSYNC
+    246  f798		       85 2a		      sta	HMOVE
+    247  f79a		       f0 05		      beq	.BdClear	; always taken (A = 0 here: HMOVE does not touch Z; Y = 0)
+    248  f79c				   .BdEndL
+    249  f79c		       85 02		      sta	WSYNC
+    250  f79e		       ea		      nop
+    251  f79f		       ea		      nop
+    252  f7a0		       ea		      nop
+    253  f7a1				   .BdClear
+    254  f7a1		       a9 00		      lda	#0
+    255  f7a3		       85 1b		      sta	GRP0
+    256  f7a5		       85 1c		      sta	GRP1
+    257  f7a7		       85 1b		      sta	GRP0
+    258  f7a9		       60		      rts
+    259  f7aa
+    260  f7aa							; RowBuf (12 glyph indexes) -> the 12 pointers (page = idx>>4, low = idx<<4)
+    261  f7aa				   BoardSetPtrs
+    262  f7aa		       a2 00		      ldx	#0
+    263  f7ac		       a0 00		      ldy	#0
+    264  f7ae				   .BsLoop
+    265  f7ae		       b9 80 00 	      lda	RowBuf,y
+    266  f7b1		       4a		      lsr
+    267  f7b2		       4a		      lsr
+    268  f7b3		       4a		      lsr
+    269  f7b4		       4a		      lsr
+    270  f7b5		       18		      clc
+    271  f7b6		       69 f4		      adc	#>BoardFont
+    272  f7b8		       95 ae		      sta	BPtr+1,x
+    273  f7ba		       b9 80 00 	      lda	RowBuf,y
+    274  f7bd		       0a		      asl
+    275  f7be		       0a		      asl
+    276  f7bf		       0a		      asl
+    277  f7c0		       0a		      asl
+    278  f7c1		       95 ad		      sta	BPtr,x
+    279  f7c3		       e8		      inx
+    280  f7c4		       e8		      inx
+    281  f7c5		       c8		      iny
+    282  f7c6		       c0 0c		      cpy	#12
+    283  f7c8		       d0 e4		      bne	.BsLoop
+    284  f7ca		       60		      rts
+    285  f7cb
+    286  f7cb							; A = packed BCD, Y = RowBuf index: two digits (preserves X)
+    287  f7cb				   BoardPutBcd
+    288  f7cb		       85 8d		      sta	BTmp2
+    289  f7cd		       4a		      lsr
+    290  f7ce		       4a		      lsr
+    291  f7cf		       4a		      lsr
+    292  f7d0		       4a		      lsr
+    293  f7d1		       99 80 00 	      sta	RowBuf,y
+    294  f7d4		       a5 8d		      lda	BTmp2
+    295  f7d6		       29 0f		      and	#$0F
+    296  f7d8		       99 81 00 	      sta	RowBuf+1,y
+    297  f7db		       60		      rts
+    298  f7dc
+    299  f7dc							; X = text offset -> RowBuf (12 glyphs)
+    300  f7dc				   BoardCopyText
+    301  f7dc		       a0 00		      ldy	#0
+    302  f7de				   .BcLoop
+    303  f7de		       bd 4e f3 	      lda	TextTab,x
+    304  f7e1		       99 80 00 	      sta	RowBuf,y
+    305  f7e4		       e8		      inx
+    306  f7e5		       c8		      iny
+    307  f7e6		       c0 0c		      cpy	#12
+    308  f7e8		       d0 f4		      bne	.BcLoop
+    309  f7ea		       60		      rts
+    310  f7eb
+    311  f7eb							; overscan work: the countdown / the stick. BDone := 1 to leave.
+    312  f7eb				   BoardLogic
+    313  f7eb		       e6 8e		      inc	BCounter
+    314  f7ed		       a5 0c		      lda	INPT4
+    315  f7ef		       29 80		      and	#$80	; D7: 0 = pressed
+    316  f7f1		       aa		      tax
+    317  f7f2		       a5 99		      lda	BFirePrev
+    318  f7f4		       86 99		      stx	BFirePrev
+    319  f7f6		       e0 00		      cpx	#0
+    320  f7f8		       d0 0b		      bne	.BlNoFire	; not pressed now
+    321  f7fa		       c9 00		      cmp	#0
+    322  f7fc		       f0 07		      beq	.BlNoFire	; was pressed already: only a fresh press counts
+    323  f7fe		       a5 90		      lda	BScreen
+    324  f800		       f0 14		      beq	.BlLeave	; scoreboard: FIRE leaves
+    325  f802		       4c 79 f8 	      jmp	.BlNext	; name entry: FIRE accepts the letter
+    326  f805				   .BlNoFire
+    327  f805		       a5 90		      lda	BScreen
+    328  f807		       d0 12		      bne	.BlStick
+    329  f809		       a5 96		      lda	BTimerLo	; the scoreboard: 16-bit countdown
+    330  f80b		       d0 06		      bne	.BlDec
+    331  f80d		       a5 98		      lda	BTimerHi
+    332  f80f		       f0 05		      beq	.BlLeave
+    333  f811		       c6 98		      dec	BTimerHi
+    334  f813				   .BlDec
+    335  f813		       c6 96		      dec	BTimerLo
+    336  f815		       60		      rts
+    337  f816				   .BlLeave
+    338  f816		       a9 01		      lda	#1
+    339  f818		       85 95		      sta	BDone
+    340  f81a		       60		      rts
+    341  f81b				   .BlStick
+    342  f81b		       ad 80 02 	      lda	SWCHA
+    343  f81e		       49 ff		      eor	#$FF
+    344  f820		       29 f0		      and	#$F0	; pressed: D7 right, D6 left, D5 down, D4 up
+    345  f822		       85 8c		      sta	BTmp
+    346  f824		       c5 93		      cmp	BPrev
+    347  f826		       f0 09		      beq	.BlHeld
+    348  f828		       85 93		      sta	BPrev
+    349  f82a		       a2 0e		      ldx	#14
+    350  f82c		       86 94		      stx	BRepeat	; first repeat after 14 frames
+    351  f82e		       4c 3d f8 	      jmp	.BlAct
+    352  f831				   .BlHeld
+    353  f831		       c9 00		      cmp	#0
+    354  f833		       f0 2a		      beq	.BlRts
+    355  f835		       c6 94		      dec	BRepeat
+    356  f837		       d0 26		      bne	.BlRts
+    357  f839		       a2 04		      ldx	#4
+    358  f83b		       86 94		      stx	BRepeat
+    359  f83d				   .BlAct
+    360  f83d		       a5 8c		      lda	BTmp
+    361  f83f		       f0 1e		      beq	.BlRts
+    362  f841		       a6 92		      ldx	BSel
+    363  f843		       29 10		      and	#$10
+    364  f845		       d0 19		      bne	.BlUp
+    365  f847		       a5 8c		      lda	BTmp
+    366  f849		       29 20		      and	#$20
+    367  f84b		       d0 20		      bne	.BlDown
+    368  f84d		       a5 8c		      lda	BTmp
+    369  f84f		       29 80		      and	#$80
+    370  f851		       d0 26		      bne	.BlNext
+    371  f853		       a5 8c		      lda	BTmp
+    372  f855		       29 40		      and	#$40
+    373  f857		       f0 06		      beq	.BlRts
+    374  f859		       e0 00		      cpx	#0	; LEFT: back one slot
+    375  f85b		       f0 02		      beq	.BlRts
+    376  f85d		       c6 92		      dec	BSel
+    377  f85f				   .BlRts
+    378  f85f		       60		      rts
+    379  f860				   .BlUp
+    380  f860		       b5 e6		      lda	NameBuf,x
+    381  f862		       18		      clc
+    382  f863		       69 01		      adc	#1
+    383  f865		       c9 1a		      cmp	#26
+    384  f867		       90 0d		      bcc	.BlSet
+    385  f869		       a9 00		      lda	#0
+    386  f86b		       f0 09		      beq	.BlSet
+    387  f86d				   .BlDown
+    388  f86d		       b5 e6		      lda	NameBuf,x
+    389  f86f		       38		      sec
+    390  f870		       e9 01		      sbc	#1
+    391  f872		       b0 02		      bcs	.BlSet
+    392  f874		       a9 19		      lda	#25
+    393  f876				   .BlSet
+    394  f876		       95 e6		      sta	NameBuf,x
+    395  f878		       60		      rts
+    396  f879				   .BlNext		; next slot; after the third the name is done
+    397  f879		       e6 92		      inc	BSel
+    398  f87b		       a5 92		      lda	BSel
+    399  f87d		       c9 03		      cmp	#3
+    400  f87f		       90 de		      bcc	.BlRts
+    401  f881		       a9 01		      lda	#1
+    402  f883		       85 95		      sta	BDone
+    403  f885		       60		      rts
+    404  f886
+------- FILE bank3.asm
+    328  f886		       00 00 00 00*	      .ds	$F8C0 - *, 0
+    329  f8c0		       8d f7 1f 	      sta	BK_GAMEPLAY	; byte-identical twin of bank0's pad
+    330  f8c3		       4c e3 fd 	      .byte.b	$4C, $E3, $FD	; jmp $FDE3 (twin — fetched post-switch)
+    331  f8c6
+    332  f8c6							; ($F937 pin DELETED 2026-10-20, audit round 2: it pinned bank2's
+    333  f8c6							;  M1StripBlast back-jmp operand, and that body is same-bank now — the chain
+    334  f8c6							;  is .BMWDone -> M1StripBlast -> StripBlastCheck inside bank1, so
+    335  f8c6							;  StripBlastCheck is reached by label and floats. It now starts right after
+    336  f8c6							;  the raft tramp twin; the $F9AC pin still bounds the sound-leaf block.)
+    337  f8c6							; StripBlastCheck — Phase 4: bomb blast vs the D6 patch strips. Tail-jumped
+    338  f8c6							; from BombMarkWalls .BMWDone through M1StripBlast (same bank, label `jmp`s
+    339  f8c6							; — repack chunk 2; 0 pushes, no switch). Still 0 pushes (the jsr+pha
+    340  f8c6							; version measured SP $F7 < the $F8 gameplay guard, and the pha leaked on the
+    341  f8c6							; early-exit path -> runaway work -> 309-line frames in Stella 2026-10-04).
+    342  f8c6							; Every exit ends in ReturnPad with A = count.
+    343  f8c6							; In: BMWScratch = strip left col pL in RIGHT-half space ($FF = none/sym,
+    344  f8c6							; captured before the punch loop), CollisionEndX/CellX = blast window in
+    345  f8c6							; LEFT-half space (bomb col mirrored at BMW entry), CollisionX = count.
+    346  f8c6							; Overlap after mirroring (39-x) with the strip not yet dead → set
+    347  f8c6							; EnemyDeadMask b3 (ball strip; b4 = M1 strip, set by M1StripBlast) and
+    348  f8c6							; inc the count (caller's +75 loop scores it). The
+    349  f8c6							; kill bits die with the room (EnterRoom zeroes EnemyDeadMask) — same
+    350  f8c6							; lifecycle as WallMask holes (D1-B). P2b door models never
+    351  f8c6							; reach .SBtake: M1StripBlast (bank2, runs first) stashes BMWScratch :=
+    352  f8c6							; $FF when MetaB b7 — the take's window test then falls into .SBdone.
+    353  f8c6							; Key pickup (P5) sets b3/b4 for doors instead (key-only unlock).
+    354  f8c6							; ------------------------------------------------------------------------------
+    355  f8c6				   StripBlastCheck
+    356  f8c6							; --- P2b left strip take (staged by bank2 M1StripBlast) --------------
+    357  f8c6							; RectCount = 2ℓ left dcol, $FF = none / left door / right bomb.
+    358  f8c6							; Window is still LEFT-half here (the mirror below). Door models stage
+    359  f8c6							; $FF both ways (MetaA b3 / MetaB b7) so neither take runs — key (P5)
+    360  f8c6							; sets b3/b4 instead.
+    361  f8c6		       a5 92		      lda	RectCount
+    362  f8c8		       30 28		      bmi	.SBright	; $FF → no left strip this frame
+    363  f8ca		       a5 8c		      lda	CollisionCellX	; blast hi
+    364  f8cc		       c5 92		      cmp	RectCount
+    365  f8ce		       90 22		      bcc	.SBright	; hi < 2ℓ → strip right of the blast
+    366  f8d0		       a5 8e		      lda	CollisionEndX	; blast lo (C=1 from the hi cmp)
+    367  f8d2		       e5 92		      sbc	RectCount	; lo - 2ℓ (borrow ⇒ lo < 2ℓ)
+    368  f8d4		       90 04		      bcc	.SBleftTake	; blast starts left → overlap
+    369  f8d6		       c9 02		      cmp	#2
+    370  f8d8		       b0 18		      bcs	.SBright	; lo >= 2ℓ+2 → blast ends left of strip
+    371  f8da							;   (A=0/1 falls into take = overlap)
+    372  f8da				   .SBleftTake
+    373  f8da		       a5 92		      lda	RectCount
+    374  f8dc		       d0 06		      bne	.SBlOk	; an interior strip is a designed block: bombable
+    375  f8de		       a5 db		      lda	RoomExits	; the EDGE strip (dcol 0) is the dead-side plug
+    376  f8e0		       29 02		      and	#2
+    377  f8e2		       d0 0e		      bne	.SBright	;   (no room to the WEST): unbreakable
+    378  f8e4				   .SBlOk
+    379  f8e4		       a5 ba		      lda	EnemyDeadMask
+    380  f8e6		       29 10		      and	#$10
+    381  f8e8		       d0 08		      bne	.SBright	; already destroyed → no double score
+    382  f8ea		       a9 10		      lda	#$10
+    383  f8ec		       05 ba		      ora	EnemyDeadMask
+    384  f8ee		       85 ba		      sta	EnemyDeadMask	; b4 = M1 strip destroyed (room-scoped)
+    385  f8f0		       e6 8b		      inc	CollisionX	; +1 wall for the caller's score loop
+    386  f8f2				   .SBright
+    387  f8f2							; BMW blast cols are LEFT-frame; strip pL is RIGHT-frame → mirror the
+    388  f8f2							; window here (space is free in this gap): lo_r = 39-hi_l,
+    389  f8f2							; hi_r = 39-lo_l. Y holds hi_r (no stack push).
+    390  f8f2		       18		      clc
+    391  f8f3		       a5 8e		      lda	CollisionEndX	; lo_l
+    392  f8f5		       49 ff		      eor	#$FF
+    393  f8f7		       69 28		      adc	#40	; hi_r = 39-lo_l
+    394  f8f9		       a8		      tay
+    395  f8fa		       18		      clc
+    396  f8fb		       a5 8c		      lda	CollisionCellX	; hi_l
+    397  f8fd		       49 ff		      eor	#$FF
+    398  f8ff		       69 28		      adc	#40	; lo_r = 39-hi_l
+    399  f901		       85 8e		      sta	CollisionEndX	; EndX := lo_r
+    400  f903		       84 8c		      sty	CollisionCellX	; CellX := hi_r
+    401  f905		       a5 8c		      lda	CollisionCellX	; hi
+    402  f907		       38		      sec
+    403  f908		       e5 88		      sbc	BMWScratch	; hi - pL
+    404  f90a		       90 29		      bcc	.SBdone	; hi < pL → strip right of the blast
+    405  f90c		       a5 8e		      lda	CollisionEndX	; lo
+    406  f90e		       c5 88		      cmp	BMWScratch
+    407  f910		       90 09		      bcc	.SBtake	; lo < pL (blast reaches right, hi >= pL)
+    408  f912		       f0 07		      beq	.SBtake	; lo == pL
+    409  f914		       38		      sec
+    410  f915		       e9 01		      sbc	#1
+    411  f917		       c5 88		      cmp	BMWScratch
+    412  f919		       d0 1a		      bne	.SBdone	; lo >= pL+2 → blast ends left of the strip
+    413  f91b				   .SBtake
+    414  f91b		       a5 88		      lda	BMWScratch
+    415  f91d		       c9 26		      cmp	#38
+    416  f91f		       d0 06		      bne	.SBrOk	; an interior strip is a designed block: bombable
+    417  f921		       a5 db		      lda	RoomExits	; the EDGE strip (pL 38 = right_col 9) is the plug
+    418  f923		       29 01		      and	#1
+    419  f925		       d0 0e		      bne	.SBdone	;   (no room to the EAST): unbreakable
+    420  f927				   .SBrOk
+    421  f927		       a5 ba		      lda	EnemyDeadMask
+    422  f929		       29 08		      and	#$08
+    423  f92b		       d0 08		      bne	.SBdone	; already destroyed → no double score
+    424  f92d		       a9 08		      lda	#$08
+    425  f92f		       05 ba		      ora	EnemyDeadMask
+    426  f931		       85 ba		      sta	EnemyDeadMask	; b3 = strip destroyed (in-room persistent)
+    427  f933		       e6 8b		      inc	CollisionX	; +1 wall for the caller's score loop
+    428  f935				   .SBdone
+    429  f935		       a5 8b		      lda	CollisionX	; A = walls newly broken (caller contract)
+    430  f937		       4c f8 fb 	      jmp	ReturnPad	; ReturnPad → bank0 caller (0 push)
+    431  f93a
+    432  f93a							; ($F9AC pin DELETED 2026-10-20, audit round 2: the shared 12 B M1-hop pad
+    433  f93a							;  died with the M1StripBlast move — .BMWDone -> M1StripBlast ->
+    434  f93a							;  StripBlastCheck is same-bank now, so $F9AC held no byte.)
+    435  f93a
+    436  f93a							; ClearPFColumn — A = left-half col 0..19; LineCount ($84) = first row;
+    437  f93a							;   CollisionEndY = last row (inclusive). AND-clear that col's
+    438  f93a							;   PF bit in those rows only. Clobbers A/X/Y + CPCScratch ($89) — NO
+    439  f93a							;   CollisionX (plan 5.1: BombMarkWalls keeps its broken-wall count there
+    440  f93a							;   across the call). Same-bank rts tail: BombMarkWalls jsrs this directly;
+    441  f93a							;   the old CallPad_ClearPFColumn path died with ApplyBombWalls (dead pad
+    442  f93a							;   kept).
+    443  f93a							;   Scratched retargeted Temp ($AD = bank0 TickCounter!) → $89 (plan 5.1b,
+    444  f93a							;   2026-10-20): every punch used to write the 60-frame game timer, and the
+    445  f93a							;   cell punch calls this up to 24×/blast instead of 2×, so the aliasing had
+    446  f93a							;   to go. $89 was RcBase; the rect cache has no reader since 5.1b.
+    447  f93a				   ClearPFColumn
+    448  f93a		       a8		      tay		; Y = col
+    449  f93b		       b9 6b f9 	      lda	BombClearMask,Y
+    450  f93e		       85 89		      sta	CPCScratch	; AND mask (clear bit; NOT CollisionX)
+    451  f940		       a6 84		      ldx	LineCount	; first row
+    452  f942				   .CPCLoop
+    453  f942		       98		      tya		; col
+    454  f943		       c9 04		      cmp	#4
+    455  f945		       90 0d		      bcc	.CPC0
+    456  f947		       c9 0c		      cmp	#12
+    457  f949		       90 12		      bcc	.CPC1
+    458  f94b		       b5 cb		      lda	PF2Buf,X
+    459  f94d		       25 89		      and	CPCScratch
+    460  f94f		       95 cb		      sta	PF2Buf,X
+    461  f951		       4c 63 f9 	      jmp	.CPCNext
+    462  f954				   .CPC0
+    463  f954		       b5 c3		      lda	PF0Buf,X
+    464  f956		       25 89		      and	CPCScratch
+    465  f958		       95 c3		      sta	PF0Buf,X
+    466  f95a		       4c 63 f9 	      jmp	.CPCNext
+    467  f95d				   .CPC1
+    468  f95d		       b5 c7		      lda	PF1Buf,X
+    469  f95f		       25 89		      and	CPCScratch
+    470  f961		       95 c7		      sta	PF1Buf,X
+    471  f963				   .CPCNext
+    472  f963		       e4 8f		      cpx	CollisionEndY
+    473  f965		       f0 03		      beq	.CPCDone
+    474  f967		       e8		      inx
+    475  f968		       d0 d8		      bne	.CPCLoop	; rows 0..2; X never wraps here
+    476  f96a				   .CPCDone
+    477  f96a		       60		      rts		; plan 5.1: same-bank subroutine (was pad tail)
+    478  f96b
+    479  f96b							; AND-mask to clear col 0-19's PF bit (inverse of convert_room.pf_values)
+    480  f96b				   BombClearMask
+    481  f96b		       ef df bf 7f	      .byte.b	$EF, $DF, $BF, $7F	; col 0-3  (PF0)
+    482  f96f		       7f bf df ef*	      .byte.b	$7F, $BF, $DF, $EF, $F7, $FB, $FD, $FE	; col 4-11 (PF1)
+    483  f977		       fe fd fb f7*	      .byte.b	$FE, $FD, $FB, $F7, $EF, $DF, $BF, $7F	; col 12-19 (PF2)
+    484  f97f
+    485  f97f							; BMWJ — which slice of the blast this call does. Out: A = 0 (BombTimer 60 = the edge, or 59),
+    486  f97f							; 1 (timer 58), 2 (timer 57), or $80 = any other timer (legacy / tests: the whole blast). N = bit 7.
+    487  f97f				   BMWJ
+    488  f97f		       a9 3b		      lda	#59
+    489  f981		       38		      sec
+    490  f982		       e5 f7		      sbc	BombTimer
+    491  f984		       c9 03		      cmp	#3
+    492  f986		       90 06		      bcc	.BJok	; 59/58/57 -> 0/1/2
+    493  f988		       c9 ff		      cmp	#$FF
+    494  f98a		       d0 05		      bne	.BJleg	; 60 -> $FF = the edge
+    495  f98c		       a9 00		      lda	#0
+    496  f98e				   .BJok
+    497  f98e		       09 00		      ora	#0	; (re)set N/Z from A for the callers' bmi/beq
+    498  f990		       60		      rts
+    499  f991				   .BJleg
+    500  f991		       a9 80		      lda	#$80
+    501  f993		       60		      rts
+    502  f994
+    503  f994							; BMWCellSolid — plan 5.1b cell read. In: X = display col 0..19 (left half),
+    504  f994							; A = band row 0..2. Out: Z=1 if the PF cell is EMPTY, Z=0 if SOLID (A = the
+    505  f994							; masked byte). Clobbers A/Y, preserves X. Same-bank jsr (no pad nesting);
+    506  f994							; caller keeps its loop vars in ZP, so X/Y loss is invisible.
+    507  f994				   BMWCellSolid
+    508  f994		       18		      clc
+    509  f995		       7d c0 f2 	      adc	ColOff,X
+    510  f998		       a8		      tay
+    511  f999		       b9 c3 00 	      lda	PF0Buf,Y
+    512  f99c		       3d d4 f2 	      and	ColMask,X
+    513  f99f		       60		      rts
+    514  f9a0
+    515  f9a0							; ========================================================================
+    516  f9a0							; BombMarkWalls (S5.2, moved from bank0) — pinned at $FB10.
+    517  f9a0							;   On the bomb 1->2 edge: punch the THIN walls in the blast window and
+    518  f9a0							;   report how many were newly broken (A, caller scores +75 each).
+    519  f9a0							;   Bomb left-half col +-2, clamped 0..19. Score is NOT done here — pads
+    520  f9a0							;   cannot nest (ReturnPad switches to bank0), so the bank0 caller adds
+    521  f9a0							;   +75 per wall.
+    522  f9a0							;   Plan 5.1b (2026-10-20): the punch is CELL-based — no rect cache. The
+    523  f9a0							;   PF buffers ARE the map (export: convert_room.pf_values; holes included),
+    524  f9a0							;   so a bombable wall is found the same way find_rectangles finds a w==2
+    525  f9a0							;   rect: a thin wall is ONE D7 logical cell = 2 display cols = a solid
+    526  f9a0							;   PF bit-PAIR whose left and right neighbouring cells are empty. The
+    527  f9a0							;   emitted cells are pair-aligned (both bits of a cell are always written
+    528  f9a0							;   together: pf_values, ClearPFColumn, PhMaskTab), so ONE solidity read
+    529  f9a0							;   per cell covers both cols, and vertical extent needs no data: each row
+    530  f9a0							;   is tested on its own (the old rect h is exactly the run of thin rows —
+    531  f9a0							;   find_rectangles stops a w==1 rect at a row that joins a wider run, and
+    532  f9a0							;   so does the neighbour test). Col 0 (screen border, and its mirror col
+    533  f9a0							;   39) is never destroyable — the old `rect.x == 0` skip.
+    534  f9a0							;   Double-score guard = the buffer: the punched pair is empty, so a second
+    535  f9a0							;   blast in the same room finds no cell (the old WallMask bits and PairGone
+    536  f9a0							;   are gone; walls return on re-entry, D1-B). WallMask (BombPacked b3-6) is
+    537  f9a0							;   retired: HotOverlapBody now tests its parent hot cell's PF bit.
+    538  f9a0							;   Cost: ≤4 cells × 3 rows × ~3 cell probes; blast edge only.
+    539  f9a0
+------- FILE board_stubs.inc LEVEL 2 PASS 2
+      0  f9a0					      include	"board_stubs.inc"
+      1  f9a0							; Scoreboard screens: BuildRow lives here (the rest is in board.inc; the stubs in board_tail.inc).
+      2  f9a0
+      3  f9a0							; ---- BuildRow (does not fit with the rest) ----
+      4  f9a0		       00 00 00 00*	      .ds	$F9CE - *, 0
+      5  f9ce							; BRow -> RowBuf + BColor. C=1: a blank gap row (no text).
+      6  f9ce				   BoardBuildRow
+      7  f9ce		       a2 0b		      ldx	#11
+      8  f9d0		       a9 25		      lda	#37	; start from a row of spaces
+      9  f9d2				   .BbClr
+     10  f9d2		       95 80		      sta	RowBuf,x
+     11  f9d4		       ca		      dex
+     12  f9d5		       10 fb		      bpl	.BbClr
+     13  f9d7		       a9 0e		      lda	#NC_0E
+     14  f9d9		       85 9a		      sta	BColor
+     15  f9db		       a6 91		      ldx	BRow
+     16  f9dd		       a5 90		      lda	BScreen
+     17  f9df		       d0 5c		      bne	.BbName
+     18  f9e1							; ---- the scoreboard: title, gap, 5 entries
+     19  f9e1		       e0 00		      cpx	#0
+     20  f9e3		       d0 09		      bne	.BbEnt
+     21  f9e5		       a9 1c		      lda	#NC_1C
+     22  f9e7		       85 9a		      sta	BColor
+     23  f9e9		       a2 00		      ldx	#TX_HIGH
+     24  f9eb		       4c b2 fa 	      jmp	.BbText
+     25  f9ee				   .BbEnt
+     26  f9ee		       e0 01		      cpx	#1
+     27  f9f0		       d0 03		      bne	.BbE2
+     28  f9f2		       4c b7 fa 	      jmp	.BbGap
+     29  f9f5				   .BbE2
+     30  f9f5		       ca		      dex
+     31  f9f6		       ca		      dex		; X = entry 0-4
+     32  f9f7		       86 8c		      stx	BTmp
+     33  f9f9		       8a		      txa
+     34  f9fa		       0a		      asl
+     35  f9fb		       18		      clc
+     36  f9fc		       65 8c		      adc	BTmp
+     37  f9fe		       0a		      asl
+     38  f9ff		       aa		      tax		; X = 6 * entry
+     39  fa00		       a0 0b		      ldy	#11
+     40  fa02		       a9 25		      lda	#37
+     41  fa04				   .BbBl
+     42  fa04		       99 80 00 	      sta	RowBuf,y
+     43  fa07		       88		      dey
+     44  fa08		       10 fa		      bpl	.BbBl
+     45  fa0a		       a5 8c		      lda	BTmp
+     46  fa0c		       18		      clc
+     47  fa0d		       69 01		      adc	#1
+     48  fa0f		       85 80		      sta	RowBuf	; the rank digit 1-5
+     49  fa11		       b5 c7		      lda	BoardBuf+2,x
+     50  fa13		       18		      clc
+     51  fa14		       69 0a		      adc	#10
+     52  fa16		       85 82		      sta	RowBuf+2
+     53  fa18		       b5 c8		      lda	BoardBuf+3,x
+     54  fa1a		       18		      clc
+     55  fa1b		       69 0a		      adc	#10
+     56  fa1d		       85 83		      sta	RowBuf+3
+     57  fa1f		       b5 c9		      lda	BoardBuf+4,x
+     58  fa21		       18		      clc
+     59  fa22		       69 0a		      adc	#10
+     60  fa24		       85 84		      sta	RowBuf+4
+     61  fa26		       b5 ca		      lda	BoardBuf+5,x
+     62  fa28		       a0 06		      ldy	#6
+     63  fa2a		       20 cb f7 	      jsr	BoardPutBcd
+     64  fa2d		       b5 cb		      lda	BoardBuf+6,x
+     65  fa2f		       a0 08		      ldy	#8
+     66  fa31		       20 cb f7 	      jsr	BoardPutBcd
+     67  fa34		       b5 cc		      lda	BoardBuf+7,x
+     68  fa36		       a0 0a		      ldy	#10
+     69  fa38		       20 cb f7 	      jsr	BoardPutBcd
+     70  fa3b		       18		      clc
+     71  fa3c		       60		      rts
+     72  fa3d							; ---- name entry: GAME OVER, gap, SCORE n, gap, ENTER NAME, letters, cursor
+     73  fa3d				   .BbName
+     74  fa3d		       e0 00		      cpx	#0
+     75  fa3f		       d0 09		      bne	.BbN2
+     76  fa41		       a9 44		      lda	#NC_44
+     77  fa43		       85 9a		      sta	BColor
+     78  fa45		       a2 0c		      ldx	#TX_GAMEOVER
+     79  fa47		       4c b2 fa 	      jmp	.BbText
+     80  fa4a				   .BbN2
+     81  fa4a		       e0 02		      cpx	#2
+     82  fa4c		       d0 1c		      bne	.BbN4
+     83  fa4e		       a2 18		      ldx	#TX_SCORE
+     84  fa50		       20 dc f7 	      jsr	BoardCopyText
+     85  fa53		       a5 f3		      lda	ScoreTh
+     86  fa55		       a0 06		      ldy	#6
+     87  fa57		       20 cb f7 	      jsr	BoardPutBcd
+     88  fa5a		       a5 f4		      lda	ScoreHu
+     89  fa5c		       a0 08		      ldy	#8
+     90  fa5e		       20 cb f7 	      jsr	BoardPutBcd
+     91  fa61		       a5 f5		      lda	ScoreTe
+     92  fa63		       a0 0a		      ldy	#10
+     93  fa65		       20 cb f7 	      jsr	BoardPutBcd
+     94  fa68		       18		      clc
+     95  fa69		       60		      rts
+     96  fa6a				   .BbN4
+     97  fa6a		       e0 04		      cpx	#4
+     98  fa6c		       d0 09		      bne	.BbN5
+     99  fa6e		       a9 1c		      lda	#NC_1C
+    100  fa70		       85 9a		      sta	BColor
+    101  fa72		       a2 24		      ldx	#TX_ENTER
+    102  fa74		       4c b2 fa 	      jmp	.BbText
+    103  fa77				   .BbN5
+    104  fa77		       e0 05		      cpx	#5
+    105  fa79		       d0 26		      bne	.BbN6
+    106  fa7b		       a2 00		      ldx	#0
+    107  fa7d				   .BbLet		; slot k -> column 4 + 2k; the active one blinks
+    108  fa7d		       b5 e6		      lda	NameBuf,x
+    109  fa7f		       18		      clc
+    110  fa80		       69 0a		      adc	#10
+    111  fa82		       85 8c		      sta	BTmp
+    112  fa84		       e4 92		      cpx	BSel
+    113  fa86		       d0 0a		      bne	.BbPut
+    114  fa88		       a5 8e		      lda	BCounter
+    115  fa8a		       29 10		      and	#$10
+    116  fa8c		       f0 04		      beq	.BbPut
+    117  fa8e		       a9 25		      lda	#37
+    118  fa90		       85 8c		      sta	BTmp	; blink: a space
+    119  fa92				   .BbPut
+    120  fa92		       8a		      txa
+    121  fa93		       0a		      asl
+    122  fa94		       a8		      tay
+    123  fa95		       a5 8c		      lda	BTmp
+    124  fa97		       99 84 00 	      sta	RowBuf+4,y
+    125  fa9a		       e8		      inx
+    126  fa9b		       e0 03		      cpx	#3
+    127  fa9d		       d0 de		      bne	.BbLet
+    128  fa9f		       18		      clc
+    129  faa0		       60		      rts
+    130  faa1				   .BbN6
+    131  faa1		       e0 06		      cpx	#6
+    132  faa3		       f0 03		      beq	.BbN6b
+    133  faa5		       4c b7 fa 	      jmp	.BbGap
+    134  faa8				   .BbN6b
+    135  faa8		       a5 92		      lda	BSel
+    136  faaa		       0a		      asl
+    137  faab		       aa		      tax
+    138  faac		       a9 24		      lda	#36	; '-' under the active letter
+    139  faae		       95 84		      sta	RowBuf+4,x
+    140  fab0		       18		      clc
+    141  fab1		       60		      rts
+    142  fab2				   .BbText
+    143  fab2		       20 dc f7 	      jsr	BoardCopyText
+    144  fab5		       18		      clc
+    145  fab6		       60		      rts
+    146  fab7				   .BbGap
+    147  fab7		       a2 0b		      ldx	#11
+    148  fab9		       a9 25		      lda	#37
+    149  fabb				   .BbGp
+    150  fabb		       95 80		      sta	RowBuf,x
+    151  fabd		       ca		      dex
+    152  fabe		       10 fb		      bpl	.BbGp
+    153  fac0		       38		      sec
+    154  fac1		       60		      rts
+    155  fac2
+------- FILE bank3.asm
+    541  fac2		       00 00 00 00*	      .ds	$FB10 - *, 0
+    542  fb10				   BombMarkWalls
+    543  fb10							; visible-left mapping identical to PlayerHitsMap: the bomb is drawn from
+    544  fb10							; BombX via SetObjectXPos, so its left edge is BombX-5 / BombX-7, not BombX.
+    545  fb10		       38		      sec
+    546  fb11		       a5 f6		      lda	BombX
+    547  fb13		       c9 0f		      cmp	#15
+    548  fb15		       90 04		      bcc	.BMWoff7
+    549  fb17		       e9 07		      sbc	#7	; visible left = BombX - 7
+    550  fb19		       b0 02		      bcs	.BMWVL	; C set (X>=15) — skip the -5 path
+    551  fb1b				   .BMWoff7
+    552  fb1b		       e9 04		      sbc	#4	; visible left = BombX - 5 (CMP clears carry)
+    553  fb1d				   .BMWVL
+    554  fb1d		       4a		      lsr
+    555  fb1e		       4a		      lsr		; screen col = visible_left/4 (0..39)
+    556  fb1f		       85 92		      sta	RectCount	; ORIGINAL screen col (0..39): >=20 = right
+    557  fb21							; bomb → real blast lives in the right half,
+    558  fb21							; so M1StripBlast must skip its left overlap
+    559  fb21							; test (the window below is mirror-space for
+    560  fb21							; right bombs). RectCount free pre-loop.
+    561  fb21		       c9 14		      cmp	#TILE_COLUMNS
+    562  fb23		       90 07		      bcc	.BMWCol
+    563  fb25		       85 88		      sta	BMWScratch
+    564  fb27		       a9 27		      lda	#39
+    565  fb29		       38		      sec
+    566  fb2a		       e5 88		      sbc	BMWScratch	; mirror right-half → left-half col
+    567  fb2c				   .BMWCol
+    568  fb2c		       85 88		      sta	BMWScratch	; bomb left-half col
+    569  fb2e							; blast lo = max(col-2, 0)   (±2: player is 8px wide, so a bomb dropped
+    570  fb2e							; blast hi = min(col+2, 19)	flush-left sits 2 cols from the wall)
+    571  fb2e		       a5 88		      lda	BMWScratch
+    572  fb30		       c9 02		      cmp	#2
+    573  fb32		       90 05		      bcc	.BMWLo0
+    574  fb34		       38		      sec
+    575  fb35		       e9 02		      sbc	#2
+    576  fb37		       b0 02		      bcs	.BMWStoreLo
+    577  fb39				   .BMWLo0
+    578  fb39		       a9 00		      lda	#0
+    579  fb3b				   .BMWStoreLo
+    580  fb3b		       85 8e		      sta	CollisionEndX	; blast_lo (free: overscan, after movement)
+    581  fb3d		       a5 88		      lda	BMWScratch
+    582  fb3f		       c9 12		      cmp	#18
+    583  fb41		       b0 05		      bcs	.BMWHi19
+    584  fb43		       18		      clc
+    585  fb44		       69 02		      adc	#2
+    586  fb46		       90 02		      bcc	.BMWStoreHi
+    587  fb48				   .BMWHi19
+    588  fb48		       a9 13		      lda	#19
+    589  fb4a				   .BMWStoreHi
+    590  fb4a		       85 8c		      sta	CollisionCellX	; blast_hi (loop compares rect.x against it)
+    591  fb4c							; --- Phase 4: capture the strip's left col BEFORE the punch loop
+    592  fb4c							; (ClearPFColumn overwrites LineCount with rect rows). pL = 18+2n,
+    593  fb4c							; n = packed nibble (right_col+1); $FF = symmetric/none. BMWScratch is
+    594  fb4c							; free here (bomb col already folded into blast lo/hi).
+    595  fb4c		       a5 84		      lda	LineCount
+    596  fb4e		       f0 0b		      beq	.SBnocap
+    597  fb50		       4a		      lsr
+    598  fb51		       4a		      lsr
+    599  fb52		       4a		      lsr
+    600  fb53		       4a		      lsr		; n = right_col+1
+    601  fb54		       0a		      asl
+    602  fb55		       18		      clc
+    603  fb56		       69 12		      adc	#18	; pL = 20+2*right_col
+    604  fb58		       4c 5d fb 	      jmp	.SBst
+    605  fb5b				   .SBnocap
+    606  fb5b		       a9 ff		      lda	#$FF
+    607  fb5d				   .SBst
+    608  fb5d		       85 88		      sta	BMWScratch
+    609  fb5f		       a9 00		      lda	#0
+    610  fb61		       85 8b		      sta	CollisionX	; walls-broken count (returned in A)
+    611  fb63							; --- cell scan (plan 5.1b): cells floor(lo/2)..floor(hi/2), rows 0..2 --
+    612  fb63							; Cell k = display cols 2k, 2k+1. k=0 is the border cell (never broken,
+    613  fb63							; and its mirror = col 39). Each row is tested on its own: the thin
+    614  fb63							; rect's h is exactly the run of thin rows (find_rectangles stops a w==1
+    615  fb63							; rect at a row that joins a wider run, and the neighbour test does too).
+    616  fb63		       a5 8e		      lda	CollisionEndX
+    617  fb65		       4a		      lsr
+    618  fb66		       d0 02		      bne	.BMWkOk
+    619  fb68		       a9 01		      lda	#1
+    620  fb6a				   .BMWkOk
+    621  fb6a		       85 8d		      sta	CollisionCellY	; cell index k
+    622  fb6c							; Spread over frames (2026-11: one blast frame measured +5.8 lines in a wall-heavy room):
+    623  fb6c							; BombTick calls this at BombTimer 60 (edge: first cell + the strips), 58 and 57 (one cell
+    624  fb6c							; each). Any other BombTimer (tests, legacy callers) = every cell in this one call.
+    625  fb6c		       20 7f f9 	      jsr	BMWJ
+    626  fb6f		       30 11		      bmi	.BMWkLoop	; legacy: all cells
+    627  fb71		       18		      clc
+    628  fb72		       65 8d		      adc	CollisionCellY
+    629  fb74		       85 8d		      sta	CollisionCellY	; k = k0 + j
+    630  fb76		       a5 8c		      lda	CollisionCellX
+    631  fb78		       4a		      lsr
+    632  fb79		       c5 8d		      cmp	CollisionCellY
+    633  fb7b		       b0 05		      bcs	.BMWkLoop	; k <= floor(hi/2): process this one cell
+    634  fb7d		       a9 00		      lda	#0	; nothing left for this frame
+    635  fb7f		       4c f8 fb 	      jmp	ReturnPad
+    636  fb82				   .BMWkLoop
+    637  fb82		       a9 00		      lda	#0
+    638  fb84		       85 8f		      sta	CollisionEndY	; row 0 for this cell
+    639  fb86				   .BMWrowLoop
+    640  fb86							; solid(cell k)?  one read covers both cols (pairs are always aligned)
+    641  fb86		       a5 8d		      lda	CollisionCellY
+    642  fb88		       0a		      asl		; 2k = display col
+    643  fb89		       aa		      tax
+    644  fb8a		       a5 8f		      lda	CollisionEndY
+    645  fb8c		       20 94 f9 	      jsr	BMWCellSolid
+    646  fb8f		       f0 3f		      beq	.BMWrNext	; empty cell
+    647  fb91							; left neighbour cell (2k-2) must be empty; k=1 → col 0 is a real cell
+    648  fb91		       8a		      txa
+    649  fb92		       38		      sec
+    650  fb93		       e9 02		      sbc	#2
+    651  fb95		       aa		      tax
+    652  fb96		       a5 8f		      lda	CollisionEndY
+    653  fb98		       20 94 f9 	      jsr	BMWCellSolid
+    654  fb9b		       d0 33		      bne	.BMWrNext	; joins a wider run on the left
+    655  fb9d							; right neighbour (2k+2); k=9 is the seam cell (cols 18/19) → open edge
+    656  fb9d		       a5 8d		      lda	CollisionCellY
+    657  fb9f		       c9 09		      cmp	#9
+    658  fba1		       f0 0c		      beq	.BMWPunch
+    659  fba3		       0a		      asl
+    660  fba4		       18		      clc
+    661  fba5		       69 02		      adc	#2
+    662  fba7		       aa		      tax
+    663  fba8		       a5 8f		      lda	CollisionEndY
+    664  fbaa		       20 94 f9 	      jsr	BMWCellSolid
+    665  fbad		       d0 21		      bne	.BMWrNext	; joins a wider run on the right
+    666  fbaf				   .BMWPunch
+    667  fbaf		       a5 8d		      lda	CollisionCellY
+    668  fbb1		       c9 01		      cmp	#1
+    669  fbb3		       d0 06		      bne	.BMWgo	; only the cell next to the screen border (k = 1)
+    670  fbb5		       a5 db		      lda	RoomExits	; the wall in front of the edge column: the PF is
+    671  fbb7		       29 03		      and	#3	;   MIRRORED, so breaking it opens BOTH sides - it
+    672  fbb9		       d0 15		      bne	.BMWrNext	;   needs a room on each (user 2026-10-26: no
+    673  fbbb							;   opening where nothing is connected)
+    674  fbbb				   .BMWgo
+    675  fbbb		       a5 8f		      lda	CollisionEndY
+    676  fbbd		       85 84		      sta	LineCount	; ClearPFColumn first row = last row = r
+    677  fbbf		       a5 8d		      lda	CollisionCellY
+    678  fbc1		       0a		      asl
+    679  fbc2		       20 3a f9 	      jsr	ClearPFColumn	; col 2k
+    680  fbc5		       a5 8d		      lda	CollisionCellY
+    681  fbc7		       0a		      asl
+    682  fbc8		       18		      clc
+    683  fbc9		       69 01		      adc	#1
+    684  fbcb		       20 3a f9 	      jsr	ClearPFColumn	; col 2k+1 (second half of the D7 cell)
+    685  fbce		       e6 8b		      inc	CollisionX	; +1 wall broken (caller scores +75 each)
+    686  fbd0				   .BMWrNext
+    687  fbd0		       e6 8f		      inc	CollisionEndY
+    688  fbd2		       a5 8f		      lda	CollisionEndY
+    689  fbd4		       c9 03		      cmp	#3
+    690  fbd6		       d0 ae		      bne	.BMWrowLoop
+    691  fbd8							; next cell; stop after floor(blast_hi/2) — CollisionCellX must survive
+    692  fbd8							; (StripBlastCheck reads the blast window), so re-derive the bound.
+    693  fbd8		       e6 8d		      inc	CollisionCellY
+    694  fbda		       20 7f f9 	      jsr	BMWJ
+    695  fbdd		       10 07		      bpl	.BMWDone	; staged: one cell per call
+    696  fbdf		       a5 8c		      lda	CollisionCellX
+    697  fbe1		       4a		      lsr
+    698  fbe2		       c5 8d		      cmp	CollisionCellY
+    699  fbe4		       b0 9c		      bcs	.BMWkLoop
+    700  fbe6				   .BMWDone
+    701  fbe6		       20 7f f9 	      jsr	BMWJ
+    702  fbe9		       30 07		      bmi	.BMWStrip	; legacy: strips now
+    703  fbeb		       f0 05		      beq	.BMWStrip	; edge call (j = 0): strips now
+    704  fbed		       a5 8b		      lda	CollisionX	; j = 1/2: just the cell's count
+    705  fbef		       4c f8 fb 	      jmp	ReturnPad
+    706  fbf2				   .BMWStrip
+    707  fbf2		       4c e8 f2 	      jmp	M1StripBlast	; same bank (repack chunk 2, 2026-10-20):
+    708  fbf5							; M1StripBlast stages the left-strip dcol and
+    709  fbf5							; sets b4, then tail-jmps StripBlastCheck.
+    710  fbf5							; Still 0 push — SP guard unchanged; the
+    711  fbf5							; check ends in ReturnPad with A = count.
+    712  fbf5
+    713  fbf5							; ---- ReturnPad: every bank's body tails `jmp $FBF8` (bank0 serves the rts at $FBFB) ----
+    714  fbf5		       00 00 00 	      .ds	$FBF8 - *, 0
+    715  fbf8				   ReturnPad
+    716  fbf8		       8d f4 1f 	      sta	BK_GENERAL
+    717  fbfb
+    718  fbfb							; ---- entry pad half: bank0's CallPad_BombMarkWalls `sta` is at $FC1A, this `jmp` is fetched at $FC1D ----
+    719  fbfb		       00 00 00 00*	      .ds	$FC1D - *, 0
+    720  fc1d		       4c 10 fb 	      jmp	BombMarkWalls
+    721  fc20
+    722  fc20		       00 00 00 00*	      .ds	$FDE3 - *, 0
+    723  fc20		       00 08	   RAFT_MIN_X =	8	; the raft's logical X is its lit span's right
+    724  fc20		       00 94	   RAFT_MAX_X =	148	; end, exactly like the player's [x-7,x]; these
+    725  fde3							; rails keep it inside the room
+    726  fde3		       00 83	   RAFTER_BASE =	131	; raft top when the tide is at 0: the 2-row
+    727  fde3							; surface (line 132) - 7, so its BOTTOM row
+    728  fde3							; sits exactly ON the surface. The live value is
+    729  fde3							; plank's BOTTOM row (top+1) lands on the water
+    730  fde3							; surface (132+off) — see the tide block below;
+    731  fde3							; never hard-code the Y: the surface MOVES.
+    732  fde3		       00 06	   RAFTER_XOFF =	6	; PLAYER_WIDTH-1: spawn x of the body span
+    733  fde3		       00 0e	   RAFTER_XSPAN =	14	; PLAYER_WIDTH+ENEMY_WIDTH-1: no-overlap gate
+    734  fde3		       00 1c	   RAFTER_YSPAN =	28	; PLAYER_SPRITE_H+6: riding when the feet are
+    735  fde3							; from 22 px above the raft's top to 5 px into it
+    736  fde3		       00 16	   RAFTER_PINFIT =	22	; PLAYER_SPRITE_H: pin = raft top - this
+    737  fde3
+    738  fde3				   RaftBody
+    739  fde3							; --- float ON the water surface, riding the TIDE ------------------------
+    740  fde3							; The water band's surface drifts 0-3 lines (the tide): the VBL stages
+    741  fde3							; 36+off into CollisionX and the kernel draws the strip as the band's last
+    742  fde3							; (12-off) lines, so the surface line is 132+off. The raft's bottom row
+    743  fde3							; (top+1, a 2-row plank) must land ON that line -> top = 131+off.
+    744  fde3							; This mirrors the VBL's
+    745  fde3							; triangle EXACTLY (p = EnemyRamP>>4: p0-3 down 0->3, p4-7 up 3->0,
+    746  fde3							; p8-15 rest), and this frame's EnemyRamP inc runs before UpdateEnemies,
+    747  fde3							; so both sides see the same p — the raft bobs with the water it floats on.
+    748  fde3							; CollisionX itself is unusable here: the input rect-walks clobber it
+    749  fde3							; before UpdateEnemies runs. Keep the two formulas in step (AGENTS).
+    750  fde3		       a5 c2		      lda	EnemyRamP
+    751  fde5		       29 f0		      and	#$F0
+    752  fde7		       f0 15		      beq	.RaftTide	; p=0 -> off 0 (A already 0)
+    753  fde9		       4a		      lsr
+    754  fdea		       4a		      lsr
+    755  fdeb		       4a		      lsr
+    756  fdec		       4a		      lsr		; A = p (1..15)
+    757  fded		       c9 08		      cmp	#8
+    758  fdef		       90 04		      bcc	.RaftTideTri
+    759  fdf1		       a9 00		      lda	#0	; rest phase p8-15
+    760  fdf3		       f0 09		      beq	.RaftTide	; always
+    761  fdf5				   .RaftTideTri
+    762  fdf5		       c9 04		      cmp	#4
+    763  fdf7		       90 05		      bcc	.RaftTide	; p1-3: off = p
+    764  fdf9		       49 ff		      eor	#$FF
+    765  fdfb		       38		      sec
+    766  fdfc		       69 07		      adc	#7	; p4-7: off = 7-p
+    767  fdfe				   .RaftTide
+    768  fdfe		       18		      clc
+    769  fdff		       69 83		      adc	#RAFTER_BASE	; + 131 -> the surface line (132+off) minus 1
+    770  fe01		       95 e2		      sta	EnemyRamY,X	; the authored y is ignored on purpose: the
+    771  fe03							; water line is what the raft floats on
+    772  fe03
+    773  fe03							; --- does the player count as "over the raft"? --------------------------
+    774  fe03							; The raft is a FERRY (user rule 2026-10-18): it moves ONLY while he is over
+    775  fe03							; it, parks the moment he steps off, and its position resets on room entry
+    776  fe03							; (LoadEnemyRam re-copies the record's spawn x). Gating the whole motion
+    777  fe03							; block here is what makes it park; the pin/carry later still applies while
+    778  fe03							; riding. The test runs against the CURRENT x (before the step), i.e. the
+    779  fe03							; raft he is actually standing on.
+    780  fe03		       a5 80		      lda	RoomX
+    781  fe05		       38		      sec
+    782  fe06		       f5 bd		      sbc	EnemyRamX,X
+    783  fe08		       18		      clc
+    784  fe09		       69 06		      adc	#RAFTER_XOFF
+    785  fe0b		       c9 0e		      cmp	#RAFTER_XSPAN
+    786  fe0d		       b0 13		      bcs	.RaftNoRide	; no X overlap: nobody aboard
+    787  fe0f		       a5 81		      lda	RoomY
+    788  fe11		       38		      sec
+    789  fe12		       f5 e2		      sbc	EnemyRamY,X
+    790  fe14		       18		      clc
+    791  fe15		       69 16		      adc	#RAFTER_PINFIT
+    792  fe17		       c9 1c		      cmp	#RAFTER_YSPAN
+    793  fe19		       b0 07		      bcs	.RaftNoRide	; not in the raft's upper rows
+    794  fe1b		       a5 94		      lda	vyHi
+    795  fe1d		       30 03		      bmi	.RaftNoRide	; rising: let him fly away (no pin)
+    796  fe1f		       4c 2b fe 	      jmp	.RaftGo
+    797  fe22				   .RaftNoRide
+    798  fe22							; nobody over the raft: PARK it (no motion) and clear the ramp state so the
+    799  fe22							; next take-off ramps again; the bomb count in b2-0 is preserved
+    800  fe22		       a5 f0		      lda	$F0
+    801  fe24		       29 07		      and	#%00000111
+    802  fe26		       85 f0		      sta	$F0
+    803  fe28		       4c f8 fb 	      jmp	ReturnPad
+    804  fe2b				   .RaftGo
+    805  fe2b							; --- pin FIRST: the rider stays on the raft even on a TURN frame --------
+    806  fe2b							; A raft boxed in by solid row-2 cells (or parked against a rail) turns
+    807  fe2b							; every frame and never moves; the turn path returns before the carry, so
+    808  fe2b							; pinning here is what keeps a rider standing on it. Without it he fell
+    809  fe2b							; through a stuck raft into the water kill line and respawned forever
+    810  fe2b							; (user report 2026-10-22: "player position keeps changing, zig-zags").
+    811  fe2b							; The vyHi < 0 escape is the gate's `.RaftNoRide` (rising is not a ride).
+    812  fe2b		       b5 e2		      lda	EnemyRamY,X
+    813  fe2d		       38		      sec
+    814  fe2e		       e9 16		      sbc	#RAFTER_PINFIT
+    815  fe30		       85 81		      sta	RoomY	; feet on the raft's top
+    816  fe32		       a9 00		      lda	#0
+    817  fe34		       85 93		      sta	vyLo
+    818  fe36		       85 94		      sta	vyHi	; landing kills the accumulated fall speed
+    819  fe38							; --- take-off ramp (inertia): heaviest right after boarding -------------
+    820  fe38							; State = PlayerBombs' ($F0) spare HIGH bits: b7 = "ridden last frame",
+    821  fe38							; b6-b3 = the ramp level (0-15); b2-0 stay the bomb count. Adding $10 never
+    822  fe38							; carries into b2-0, and the drop's `dec` is guarded by a non-zero count so
+    823  fe38							; it cannot borrow upward either (see the kernel EQU for the contract).
+    824  fe38							; Riding advances the level every 2nd frame: the raft leaves at 0.5 px/frame
+    825  fe38							; and reaches the full 0.75 px/frame after ~30 frames (~0.5 s), the
+    826  fe38							; heavy take-off. Empty (b7 clear) or level 15: full speed straight away.
+    827  fe38		       a5 f0		      lda	$F0
+    828  fe3a		       10 0b		      bpl	.RaftAtSpeed	; b7 clear = nobody aboard -> no ramp
+    829  fe3c		       c9 f8		      cmp	#%11111000	; flag + all four level bits = spun up
+    830  fe3e		       f0 07		      beq	.RaftAtSpeed
+    831  fe40		       a5 c2		      lda	EnemyRamP
+    832  fe42		       29 01		      and	#1	; still ramping: 1 px on odd frames = 0.5 px/frame
+    833  fe44		       4c 51 fe 	      jmp	.RaftHaveStep
+    834  fe47				   .RaftAtSpeed
+    835  fe47		       a5 c2		      lda	EnemyRamP
+    836  fe49		       29 03		      and	#3
+    837  fe4b		       c9 01		      cmp	#1	; C = (P&3) != 0
+    838  fe4d		       a9 00		      lda	#0
+    839  fe4f		       69 00		      adc	#0	; 1 px on 3 of 4 frames = 0.75 px/frame (user 2026-11-10:
+    840  fe51							; the raft was too quick to leave: HALF of 1.5)
+    841  fe51				   .RaftHaveStep
+    842  fe51		       85 88		      sta	$88	; bank0 Temp = this frame's step
+    843  fe53		       bd 36 f3 	      lda	RaftBitTab,X
+    844  fe56		       25 c1		      and	EnemyRamD
+    845  fe58		       f0 29		      beq	.RaftLeft
+    846  fe5a							; ---- leading edge right: candidate = x + step ---------------------------
+    847  fe5a		       b5 bd		      lda	EnemyRamX,X
+    848  fe5c		       18		      clc
+    849  fe5d		       65 88		      adc	$88
+    850  fe5f		       b0 18		      bcs	.RaftTurn	; wrapped past 255
+    851  fe61		       c9 94		      cmp	#RAFT_MAX_X
+    852  fe63		       b0 14		      bcs	.RaftTurn	; right rail
+    853  fe65		       18		      clc
+    854  fe66		       69 01		      adc	#1	; the cell just beyond the right edge
+    855  fe68		       4a		      lsr
+    856  fe69		       4a		      lsr
+    857  fe6a		       20 18 f3 	      jsr	RaftCellSolid
+    858  fe6d		       d0 0a		      bne	.RaftTurn	; solid ahead (ledge / room edge) -> turn
+    859  fe6f		       b5 bd		      lda	EnemyRamX,X
+    860  fe71		       18		      clc
+    861  fe72		       65 88		      adc	$88
+    862  fe74		       95 bd		      sta	EnemyRamX,X
+    863  fe76		       4c a3 fe 	      jmp	.RaftRide
+    864  fe79							; ---- turn-around (kept here: both arms branch to it, and the ramp pushed
+    865  fe79							; ---- it past the 127-byte relative reach when it sat at the very end) ----
+    866  fe79				   .RaftTurn
+    867  fe79		       bd 36 f3 	      lda	RaftBitTab,X
+    868  fe7c		       45 c1		      eor	EnemyRamD
+    869  fe7e		       85 c1		      sta	EnemyRamD	; flip this slot's dir bit (the high nibble is
+    870  fe80							; bank1's RoomDarkMask — must be preserved)
+    871  fe80		       4c f8 fb 	      jmp	ReturnPad	; and the turn costs this frame (the inertia)
+    872  fe83							; ---- leading edge left --------------------------------------------------
+    873  fe83				   .RaftLeft
+    874  fe83		       b5 bd		      lda	EnemyRamX,X
+    875  fe85		       38		      sec
+    876  fe86		       e5 88		      sbc	$88
+    877  fe88		       90 ef		      bcc	.RaftTurn	; wrapped below 0
+    878  fe8a		       c9 08		      cmp	#RAFT_MIN_X
+    879  fe8c		       90 eb		      bcc	.RaftTurn	; left rail
+    880  fe8e		       38		      sec
+    881  fe8f		       e9 08		      sbc	#8	; the cell just beyond the left edge
+    882  fe91		       b0 02		      bcs	.RaftLeftCol
+    883  fe93		       a9 00		      lda	#0
+    884  fe95				   .RaftLeftCol
+    885  fe95		       4a		      lsr
+    886  fe96		       4a		      lsr
+    887  fe97		       20 18 f3 	      jsr	RaftCellSolid
+    888  fe9a		       d0 dd		      bne	.RaftTurn
+    889  fe9c		       b5 bd		      lda	EnemyRamX,X
+    890  fe9e		       38		      sec
+    891  fe9f		       e5 88		      sbc	$88
+    892  fea1		       95 bd		      sta	EnemyRamX,X
+    893  fea3							; ---- carry + pin while the player is aboard -----------------------------
+    894  fea3				   .RaftRide
+    895  fea3							; (the Y pin ran at .RaftGo — it must not depend on the raft moving)
+    896  fea3							; ramp: arm the flag, and +1 level every 2nd frame (capped at 15)
+    897  fea3		       a5 f0		      lda	$F0
+    898  fea5		       09 80		      ora	#%10000000
+    899  fea7		       85 f0		      sta	$F0
+    900  fea9		       a5 c2		      lda	EnemyRamP
+    901  feab		       4a		      lsr		; C = the frame-parity bit
+    902  feac		       b0 0f		      bcs	.RaftCarry	; odd frame: flag only this time
+    903  feae		       a5 f0		      lda	$F0
+    904  feb0		       29 78		      and	#%01111000
+    905  feb2		       c9 78		      cmp	#%01111000
+    906  feb4		       f0 07		      beq	.RaftCarry	; already spun up
+    907  feb6		       a5 f0		      lda	$F0
+    908  feb8		       18		      clc
+    909  feb9		       69 10		      adc	#%00010000
+    910  febb		       85 f0		      sta	$F0
+    911  febd				   .RaftCarry
+    912  febd		       bd 36 f3 	      lda	RaftBitTab,X
+    913  fec0		       25 c1		      and	EnemyRamD
+    914  fec2		       f0 0a		      beq	.RaftCarryL
+    915  fec4		       a5 80		      lda	RoomX
+    916  fec6		       18		      clc
+    917  fec7		       65 88		      adc	$88
+    918  fec9		       85 80		      sta	RoomX
+    919  fecb		       4c d8 fe 	      jmp	.RaftDone
+    920  fece				   .RaftCarryL
+    921  fece		       a5 80		      lda	RoomX
+    922  fed0		       38		      sec
+    923  fed1		       e5 88		      sbc	$88
+    924  fed3		       85 80		      sta	RoomX
+    925  fed5		       4c d8 fe 	      jmp	.RaftDone
+    926  fed8				   .RaftDone
+    927  fed8		       4c f8 fb 	      jmp	ReturnPad
+    928  fedb
+------- FILE board_tail.inc LEVEL 2 PASS 2
+      0  fedb					      include	"board_tail.inc"
+      1  fedb							; Scoreboard screens: the two bank-switch stubs of the bank3 half (bank4 has the other halves at the
+      2  fedb							; same addresses; bank4 is the SaveKey bank that runs the board ops). Entering: bank4 `sta BK_GAMEPLAY`
+      3  fedb							; at $FF00, this bank's `jmp BoardMain` is fetched at $FF03. Leaving: `sta BK_SAVE` at $FF08,
+      4  fedb							; bank4's `jmp BoardBack` is fetched at $FF0B.
+      5  fedb		       00 00 00 00*	      .ds	$FF03 - *, 0
+      6  ff03		       4c 8a f3 	      jmp	BoardMain
+      7  ff06		       00 00		      .ds	$FF08 - *, 0
+      8  ff08				   BoardLeave
+      9  ff08		       8d f8 1f 	      sta	BK_SAVE
+------- FILE bank3.asm
+    930  ff0b		       00 00 00 00*	      .ds	$FFFA - *, 0
+    931  fffa		       00 f0		      .word.w	$F000
+    932  fffc		       00 f0		      .word.w	$F000
+    933  fffe		       00 f0		      .word.w	$F000

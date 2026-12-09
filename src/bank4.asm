@@ -82,13 +82,14 @@ SkBuf       = $C3               ; 12 bytes = PF0Buf..PF2Buf (rebuilt by the room
 ;   32 checksum = $A5 eor bytes 0-31
 ; BoardBuf and NameBuf are scratch that is dead on the screens that use them (game over, the title's
 ; scoreboard after the demo): the room is reloaded afterwards. Score = ScoreTh/Hu/Te.
+; Ops 9 and 10 run the bank3 SCREENS (board.inc): 9 = the scoreboard (BoardBuf loaded by op 5 first),
+; 10 = the GAME OVER name entry (NameBuf out). They do no I2C and return C=0.
 SK_BADDR_H  = $7F               ; board block $7F80 (the run record is at $7FE0)
 SK_BADDR_L  = $80
 BOARD_LEN   = 33
 BOARD_CHK   = 32
 BOARD_ENT   = 5
-BoardBuf    = $AF               ; 33 bytes $AF-$CF
-NameBuf     = $D0               ; the 3 letters being entered ($D0-$D2)
+    include "board_zp.inc"      ; BoardBuf ($C5-$E5), NameBuf ($E6-$E8) and the screens' scratch
 
 ; ------------------------------------------------------------------------------
 ; I2C primitives. Between bits SCL is low; STOP/START leave the bus released/low.
@@ -341,7 +342,17 @@ SkService:
     bne .SkB8
     jmp SkBoardRank             ; 7
 .SkB8:
+    dex
+    bne .SkB9
     jmp SkBoardInsert           ; 8
+.SkB9:
+    dex
+    bne .SkB10
+    ldx #0                      ; 9 = the scoreboard
+    jmp BoardStub
+.SkB10:
+    ldx #1                      ; 10 = the name entry
+    jmp BoardStub
 
 
 SkBoot:
@@ -1035,6 +1046,20 @@ OvTail:
     .byte 1,3,7,15              ; rows 0..3 -> mask bits <= row
 M1OffTab:                       ; MetaA b0 -> M1 x-offset.
     .byte $ff, $4f              ; B3StageBand has the twin.
+
+; ---- scoreboard screens (bank3 board.inc): the bank4 halves of the two bank-switch stubs ----
+;   enter: `sta BK_GAMEPLAY` at $FF00 (bank3 serves `jmp BoardMain` at $FF03, X = the screen)
+;   back:  bank3 runs `sta BK_SAVE` at $FF08, the fetch at $FF0B is this bank's `jmp BoardBack`
+    .ds $FF00 - *, 0
+BoardEnter:
+    sta BK_GAMEPLAY
+    .ds $FF0B - *, 0
+    jmp BoardBack
+BoardStub:
+    jmp BoardEnter
+BoardBack:
+    clc
+    jmp ReturnPad
 
     .ds $FFEC - *, 0
     sta BK_EXTRAS                   ; twin of bank0's HotOverlapFlag (the extras bank serves the jmp at $FFEF)

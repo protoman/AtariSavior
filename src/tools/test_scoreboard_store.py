@@ -2,10 +2,10 @@
 """Scoreboard storage leaf (bank4 SkService ops 5-8): the best 5 scores with 3-letter names.
 
 Drives the frozen bank4 against the 24LC256 model (same harness as tools/test_savekey.py):
-  5 BOARD_LOAD    chip -> BoardBuf ($AF-$CF); no key C=1; blank / damaged data = the default board
+  5 BOARD_LOAD    chip -> BoardBuf ($C5-$E5); no key C=1; blank / damaged data = the default board
   6 BOARD_SAVE    BoardBuf -> chip with magic $42,$01 + checksum
   7 BOARD_RANK    SkT ($8B) = where the score (ScoreTh..) would go; C=1 = not on the board
-  8 BOARD_INSERT  NameBuf ($D0-$D2) + the score into that rank, the rest moves down
+  8 BOARD_INSERT  NameBuf ($E6-$E8) + the score into that rank, the rest moves down
 Block: 33 bytes at $7F80 (the run record at $7FE0 is untouched). Ties stay below the older score.
 
 Run: /home/iuri/python3/bin/python3 tools/test_scoreboard_store.py
@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import test_savekey as K  # noqa: E402
 
-BOARD, BADDR, BLEN = 0xAF, 0x7F80, 33
-NAME = 0xD0
+BOARD, BADDR, BLEN = 0xC5, 0x7F80, 33
+NAME = 0xE6
 SKT = 0x8B
 OP_LOAD, OP_SAVE, OP_RANK, OP_INSERT = 5, 6, 7, 8
 fails = []
