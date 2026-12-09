@@ -1905,16 +1905,26 @@ int AirRun(const ModelData& m, int band, int cell) {
     return hi - lo + 1;
 }
 constexpr int kMinEnemyRun = 4;      // a moving creature needs room to move
+// No creature or pickup in the first / last two columns of a room (user 2026-12-09: a bat one column from
+// the side left the player no room to enter and stand still; a bomb pack on the first column was taken
+// without being noticed). Cells are mirrored to the right half. EXCEPTION (user): the SECOND column is fine
+// when the first one is a wall in that band.
+constexpr int kEdgeCols = 2;
 
 // Nearest AIR cell of `band` to `prefer` (search outward), or -1 if the band is
 // fully solid.
+bool EdgeOk(const ModelData& m, int band, int c) {
+    if (c >= kEdgeCols) return true;
+    return c == 1 && band >= 0 && band < m.height && m.tiles[band * m.width] != (int)TileType::AIR;
+}
+
 int NearestAir(const ModelData& m, int band, int prefer) {
     if (prefer < 0) prefer = 0;
     if (prefer >= kRoomWidth) prefer = kRoomWidth - 1;
-    if (CellAir(m, band, prefer)) return prefer;
+    if (EdgeOk(m, band, prefer) && CellAir(m, band, prefer)) return prefer;
     for (int d = 1; d < kRoomWidth; ++d) {
-        if (CellAir(m, band, prefer - d)) return prefer - d;
-        if (CellAir(m, band, prefer + d)) return prefer + d;
+        if (prefer - d >= 0 && EdgeOk(m, band, prefer - d) && CellAir(m, band, prefer - d)) return prefer - d;
+        if (EdgeOk(m, band, prefer + d) && CellAir(m, band, prefer + d)) return prefer + d;
     }
     return -1;
 }
@@ -1980,6 +1990,60 @@ void FixSpiderSweeps(RoomData& room, const ModelData& sm) {
     }
 }
 
+// User rule 2026-12-09 (see kEdgeCols): creatures, lamps, keys, power cells and bomb packs keep off the
+// first / last two columns (the second one is allowed behind a wall). Creatures sit on model cells
+// (x = cell * 2); a snake's x is a column. Move an offender to the nearest fitting cell of its band,
+// else drop it.
+int BandOfY(const ModelData& sm, float y) {
+    const int rowsPerBand = std::max(1, 12 / std::max(1, sm.height));
+    return std::min(sm.height - 1, std::max(0, (int)y / rowsPerBand));
+}
+
+bool GuardedType(int t) {
+    return t == (int)EnemyType::BAT || t == (int)EnemyType::SPIDER || t == (int)EnemyType::GIANT_MOTH
+        || t == (int)EnemyType::SNAKE || t == (int)EnemyType::KEY || t == (int)EnemyType::POWER_CELL;
+}
+
+int EdgeCellOf(const EnemyData& e) {
+    const int x = (int)std::lround(e.x);
+    return e.type == (int)EnemyType::SNAKE ? x : x / 2;
+}
+
+bool OnEdgeColumns(const EnemyData& e, const ModelData& sm) {
+    if (!GuardedType(e.type)) return false;
+    return !EdgeOk(sm, BandOfY(sm, e.y), EdgeCellOf(e));
+}
+
+void FixEdgeColumns(RoomData& room, const ModelData& sm) {
+    auto& es = room.enemies;
+    for (size_t k = 0; k < es.size();) {
+        if (!OnEdgeColumns(es[k], sm)) { ++k; continue; }
+        EnemyData& e = es[k];
+        const int band = BandOfY(sm, e.y);
+        const bool snake = e.type == (int)EnemyType::SNAKE;
+        const bool pickup = e.type == (int)EnemyType::KEY || e.type == (int)EnemyType::POWER_CELL;
+        bool moved = false;
+        for (int c = 1; c < kRoomWidth - 1 && !moved; ++c) {
+            if (!EdgeOk(sm, band, c) || sm.tiles[band * sm.width + c] != (int)TileType::AIR) continue;
+            if (pickup ? (band + 1 >= sm.height || CellAir(sm, band + 1, c)) : AirRun(sm, band, c) < kMinEnemyRun) continue;
+            const int nx = snake ? c : c * 2;
+            bool clash = false;
+            for (size_t q = 0; q < es.size(); ++q)
+                if (q != k && std::abs((int)std::lround(es[q].x) - nx) < 3) clash = true;
+            for (const LampData& lp : room.lamps)
+                if (std::abs((int)std::lround(lp.x) - nx) < 3) clash = true;
+            if (clash || (e.type == (int)EnemyType::SPIDER && !SpiderSweepFreeIn(sm, e.y, nx))) continue;
+            e.x = (float)nx;
+            moved = true;
+        }
+        if (moved) ++k; else es.erase(es.begin() + (long)k);
+    }
+    for (size_t k = 0; k < room.lamps.size();) {
+        if (EdgeOk(sm, BandOfY(sm, room.lamps[k].y), (int)std::lround(room.lamps[k].x) / 2)) ++k;
+        else room.lamps.erase(room.lamps.begin() + (long)k);
+    }
+}
+
 // User rule 2026-10-29 (no forced life loss): an enemy must not sit on the
 // player's way through a vertical opening. A ceiling/floor row with only a few
 // air cells is an EXIT GAP; a bat at the foot of the gap that drops in (or
@@ -2002,7 +2066,7 @@ int NearestAirClear(const ModelData& m, int band, int prefer) {
         for (int c = 0; c < kRoomWidth; ++c) if (CellAir(m, h - 1, c)) gaps.push_back(c);
     }
     auto clear = [&](int c) {
-        if (!CellAir(m, band, c) || AirRun(m, band, c) < kMinEnemyRun) return false;
+        if (!EdgeOk(m, band, c) || !CellAir(m, band, c) || AirRun(m, band, c) < kMinEnemyRun) return false;
         for (int g : gaps) if (std::abs(g - c) <= 1) return false;
         return true;
     };
@@ -3401,8 +3465,19 @@ bool FindPhaseHost(const LevelData& lv, const std::vector<ModelData>& models, in
 // PRIORITY RULE (user 2026-12-08): power cells, bomb packs, doors and keys come before phase walls
 // and crunches. A room whose only features are those two may be taken: its phase wall moves to
 // another corridor room (FindPhaseHost) or is dropped, its crunch is dropped.
-bool FeaturesYield(const RoomData& r) {
+// The level's LAST crunch never yields: levels from 14 keep one (tools/test_generator.py).
+bool FeaturesYield(const RoomData& r, const LevelData& lv) {
     if (r.feature_cells.empty()) return false;
+    int crunchRooms = 0;
+    bool mine = false;
+    for (const RoomData& q : lv.rooms)
+        for (const auto& ft : q.feature_cells)
+            if ((int)ft.size() >= 3 && ft[2] == (int)TileType::HCRUNCH) {
+                ++crunchRooms;
+                if (&q == &r) mine = true;
+                break;
+            }
+    if (mine && crunchRooms <= 1) return false;
     for (const auto& ft : r.feature_cells)
         if ((int)ft.size() < 3 || (ft[2] != (int)TileType::PHASE && ft[2] != (int)TileType::HCRUNCH)) return false;
     return true;
@@ -3594,7 +3669,7 @@ int PlanBombPacks(LevelData& lv, const std::vector<ModelData>& models, int level
             bool bad = false;
             for (const auto& pt : room.asym_patches)
                 if ((int)pt.size() >= 3 && pt[2] == (int)TileType::LOCKED_DOOR) bad = true;
-            if (!room.feature_cells.empty() && !FeaturesYield(room)) bad = true;
+            if (!room.feature_cells.empty() && !FeaturesYield(room, lv)) bad = true;
             if (bad) continue;
             // cells and packs have PRIORITY over other objects (user 2026-12-08): a full room, or one
             // whose enemy blocks the cell, gives up a plain bat / spider / snake / moth for the pack
@@ -3603,7 +3678,7 @@ int PlanBombPacks(LevelData& lv, const std::vector<ModelData>& models, int level
                     const auto [r0, b, f] = t;
                     if (r0 != ri) continue;
                     if (m->mid_band_type == 1 && b == 1) continue;
-                    if (!HasFloor(*m, room, b, f)) continue;
+                    if (!HasFloor(*m, room, b, f) || !EdgeOk(*m, b, f)) continue;
                     int evict = -1;
                     auto blocks = [&](int skip) {
                         int cnt = 0;
@@ -3731,7 +3806,7 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
         RoomData& r = lv.rooms[i];
         const ModelData* m = ShapeOf(models, r.model_id);
         if (i == 0 || !m || m->height < 4 || ProtoRoomHot(*m) || g_gateRoomSet.count({l, i})) { ++rej[0]; continue; }
-        if ((!r.feature_cells.empty() && !FeaturesYield(r)) || r.bottom_band || HasPatch(r, (int)TileType::LOCKED_DOOR) || HasM1Plug(r)) { ++rej[1]; continue; }
+        if ((!r.feature_cells.empty() && !FeaturesYield(r, lv)) || r.bottom_band || HasPatch(r, (int)TileType::LOCKED_DOOR) || HasM1Plug(r)) { ++rej[1]; continue; }
         // convert: a door room has at most ONE enemy, no key / power cell / extra miner, no lamp, no miner
         // (surplus lamps / bats / spiders are trimmed when the door is placed)
         if (lv.miner_room == i) { ++rej[2]; continue; }
@@ -3841,7 +3916,7 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
         if (jj == 0) continue;                // the start room is the clean spawn (test_generator: no objects there) - never a key host
         RoomData& r = lv.rooms[jj];
         const ModelData* m = ShapeOf(models, r.model_id);
-        if (!m || (!r.feature_cells.empty() && !FeaturesYield(r)) || HasPatch(r, (int)TileType::LOCKED_DOOR)) continue;
+        if (!m || (!r.feature_cells.empty() && !FeaturesYield(r, lv)) || HasPatch(r, (int)TileType::LOCKED_DOOR)) continue;
         if (ProtoRoomHot(*m)) continue;                        // no objects in a hot middle band
         EnemyData victim;
         int victimAt = -1;
@@ -3869,17 +3944,18 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
             std::fprintf(stderr, "  key try room %d pass %s objs %d\n", jj + 1, swapPass ? "swap" : "free", (int)ObjectCount(r));
         // never band 0 (the arrival band); a cell with GROUND under it first (the key rests
         // there), any air cell of bands 1/2/floor only when the room has none
-        for (int pass = 0; pass < 2; ++pass)
+        // keys rest ON THE GROUND like power cells and bomb packs (user 2026-12-09): no pass for a floating key
+        for (int pass = 0; pass < 1; ++pass)
         for (const int b : {1, 2, FloorBand(*m)}) {
             if (pass == 0 && b == FloorBand(*m)) continue;
-            const float y = BandY(*m, b);
+            const float y = GroundY(*m, b, 12);
             if (BandUsed(r, *m, b, lv.miner_room == jj ? lv.miner_y : -1.0f)) continue;
             int c = -1;
             for (int d = 0; d < kRoomWidth && c < 0; ++d)
                 for (int sgn : {1, -1}) {
                     const int q = 5 + sgn * d;
-                    if (q < 1 || q > 8 || !CellAir(*m, b, q)) continue;
-                    if (pass == 0 && (b + 1 >= m->height || CellAir(*m, b + 1, q))) continue;
+                    if (q < 1 || q > 8 || !EdgeOk(*m, b, q) || !CellAir(*m, b, q)) continue;
+                    if (b + 1 >= m->height || CellAir(*m, b + 1, q)) continue;
                     c = q;
                     break;
                 }
@@ -4167,7 +4243,7 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
         }
         // a crunch / phase room is NOT a reason to refuse (user 2026-12-08: cells outrank them);
         // it yields when the cell is placed. Other features still refuse.
-        if (!room.feature_cells.empty() && !FeaturesYield(room)) { why = 8; return false; }
+        if (!room.feature_cells.empty() && !FeaturesYield(room, lv)) { why = 8; return false; }
         auto bandOf = [&](float y) { return std::min(h - 1, (int)y / (12 / h)); };
         // free air cells of the room, nearest to the route node first
         std::vector<std::tuple<int, int, int>> cand;       // (dist, band, col)
@@ -4201,7 +4277,7 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
         };
         for (const auto& [dist, b, f] : cand) {
             (void)dist;
-            if (firstTouchOk(hr, b, f, hostOverride >= 0 ? (int)k : -1) && clear(-1, b, f * 2)) { cBand = b; cCol = f; return true; }
+            if (EdgeOk(*modelOf(lv.rooms[hr].model_id), b, f) && firstTouchOk(hr, b, f, hostOverride >= 0 ? (int)k : -1) && clear(-1, b, f * 2)) { cBand = b; cCol = f; return true; }
         }
         if (!replace) { why = 9; return false; }
         for (const auto& [dist, b, f] : cand) {
@@ -4211,7 +4287,7 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
                 if (t != (int)EnemyType::BAT && t != (int)EnemyType::SPIDER
                         && t != (int)EnemyType::SNAKE
                         && t != (int)EnemyType::GIANT_MOTH) continue;
-                if (firstTouchOk(hr, b, f, hostOverride >= 0 ? (int)k : -1) && clear(i, b, f * 2)) { evict = i; cBand = b; cCol = f; return true; }
+                if (EdgeOk(*modelOf(lv.rooms[hr].model_id), b, f) && firstTouchOk(hr, b, f, hostOverride >= 0 ? (int)k : -1) && clear(i, b, f * 2)) { evict = i; cBand = b; cCol = f; return true; }
             }
         }
         why = 91; return false;
@@ -4697,6 +4773,22 @@ void AuditStage(const std::vector<LevelData>& levels,
     for (int t : typesPerLevel) std::fprintf(stdout, " %d", t);
     std::fprintf(stdout, "   (>=2 from L4, >=3 from L8, >=4 from L12)\n");
     }
+    // nothing on the first / last two columns of a room (user 2026-12-09; 2nd column ok behind a wall)
+    for (size_t li = 0; li < levels.size(); ++li)
+        for (size_t ri = 0; ri < levels[li].rooms.size(); ++ri) {
+            const RoomData& r = levels[li].rooms[ri];
+            const ModelData* sm = ShapeOf(models, r.model_id);
+            if (!sm) continue;
+            for (const EnemyData& e : r.enemies)
+                if (OnEdgeColumns(e, *sm))
+                    problems.push_back("level " + std::to_string(li + 1) + " room " + std::to_string(ri + 1)
+                                       + ": object type " + std::to_string(e.type) + " on an edge column (x "
+                                       + std::to_string((int)std::lround(e.x)) + ")");
+            for (const LampData& lp : r.lamps)
+                if (!EdgeOk(*sm, BandOfY(*sm, lp.y), (int)std::lround(lp.x) / 2))
+                    problems.push_back("level " + std::to_string(li + 1) + " room " + std::to_string(ri + 1)
+                                       + ": lamp on an edge column");
+        }
     // every level from 6 keeps a phase wall (a level whose corridors are all taken takes its next layout)
     for (size_t li = 5; li < levels.size(); ++li) {
         bool has = false;
@@ -6355,6 +6447,7 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                 if (m.id == room.model_id) { sm = &m; break; }
             }
             if (!sm) continue;
+            FixEdgeColumns(room, *sm);
             FixSpiderSweeps(room, *sm);
             for (EnemyData& e : room.enemies) {
                 int f = 0;

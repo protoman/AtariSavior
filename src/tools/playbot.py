@@ -883,7 +883,7 @@ class Pilot:
             if not (0 <= g < 20 and air[sb][g] and (sb + 1 >= len(air) or not air[sb + 1][g])):
                 break
             away = g
-        self.say("bomb planted at", c.pos(), "retreat to cell", away)
+        self.say("bomb planted at", c.pos(), "retreat to cell", away, "bombs", c.r("PlayerBombs"))
         self.to_x(x_for_cell(away), sb)
         self.land()
         if __import__('os').environ.get('PB_DBG'):
@@ -1159,6 +1159,10 @@ class Pilot:
                     best_c = None
                     if os.environ.get('PB_CELLS'): self.say('lowbar', c.r('BarLevel'), here, 'near', near, 'cells', sorted(self.lv.cells))
                     for k in near:
+                        # out of bombs, a cell in another room means walking back through every strip this
+                        # room re-closes behind us: only a cell in THIS room is safe then
+                        if (c.r("PlayerBombs") & 7) == 0 and k[0] != here[0]:
+                            continue
                         leg_c = self.lv.route(here, k)
                         if leg_c is not None and self.strips_on(leg_c) == 0 and len(leg_c) <= 60 \
                                 and (best_c is None or len(leg_c) < len(best_c[1])):
@@ -1269,7 +1273,7 @@ class Pilot:
                     self.fly(hop)
                     return True
         self.say("bomb pack at", pk, "- carrying", have, "need", need, "leg strips", self.strips_on(leg), "from", here, "len", len(leg))
-        self.lv.packs.discard(pk)
+        # (a pack shows again whenever its room loads while we hold <= 2 bombs: it stays a fetch candidate)
         b0 = c.r("PlayerBombs") & 7
         _st = self.step
         def _tr(sw=NONE, _st=_st):
