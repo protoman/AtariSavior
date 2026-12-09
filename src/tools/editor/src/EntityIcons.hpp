@@ -51,7 +51,7 @@ inline QColor EntityIconColor(EntityIcon k) {
         case EntityIcon::Miner2: return QColor(255, 140, 180);
         case EntityIcon::Lamp: return QColor(255, 230, 80);
         case EntityIcon::Door: return QColor(255, 200, 40);
-        case EntityIcon::Phase: return QColor(0, 180, 90);
+        case EntityIcon::Phase: return QColor(255, 150, 0);
         case EntityIcon::Crunch: return QColor(0, 170, 200);
         default: return QColor(200, 200, 200);
     }
@@ -335,8 +335,9 @@ inline void DrawEntityIcon(QPainter& p, EntityIcon k, const QRectF& r, bool lit 
             p.drawRect(QRectF(4, 3, 8, 26));
             p.setBrush(c.darker(160));
             p.drawRect(QRectF(20, 3, 8, 26));
-            pen(c.lighter(160), 2);
+            pen(QColor(150, 70, 0), 2);
             p.setBrush(Qt::NoBrush);
+            p.drawRect(QRectF(4, 3, 8, 26));
             p.drawRect(QRectF(20, 3, 8, 26));
             pen(QColor(255, 255, 255), 1.8);
             p.drawLine(QPointF(14, 10), QPointF(18, 16));

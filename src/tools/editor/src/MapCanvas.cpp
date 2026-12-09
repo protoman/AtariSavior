@@ -508,6 +508,11 @@ void MapCanvas::paintEvent(QPaintEvent* /*event*/) {
                     painter.drawRect(cellRect);
                 }
 
+                if (tileType == (int)hero::TileType::PHASE) {
+                    painter.setPen(QPen(editor::PhaseBorderColor(), 2));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawRect(cellRect.adjusted(1, 1, -1, -1));
+                }
                 if (tileType == (int)hero::TileType::FRAGILE_WALL) {
                     painter.setPen(QColor(140, 90, 30));
                     painter.drawLine(cellRect.topLeft(), cellRect.bottomRight());

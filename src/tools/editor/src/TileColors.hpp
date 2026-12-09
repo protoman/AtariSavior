@@ -36,12 +36,14 @@ inline QColor TileColor(int tileType, int tileY, const QColor& wall,
         case hero::TileType::LOCKED_DOOR:
             return QColor(150, 154, 170);   // async door = grey 4clk stripe
         case hero::TileType::PHASE:
-            return QColor(0, 180, 90);
+            return QColor(255, 150, 0);   // phase = orange, dark-orange border (user 2026-12-09)
         case hero::TileType::HCRUNCH:
             return QColor(0, 170, 200);
         default:
             return QColor(15, 15, 20);
     }
 }
+
+inline QColor PhaseBorderColor() { return QColor(150, 70, 0); }
 
 }  // namespace editor

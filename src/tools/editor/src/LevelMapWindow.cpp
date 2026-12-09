@@ -129,6 +129,11 @@ protected:
                     }
                     p.fillRect(ox + dcol * kColW, oy + row * kRowH,
                                kColW, kRowH, col);
+                    if (tile == (int)hero::TileType::PHASE && (dcol & 1) == 0) {
+                        p.setPen(QPen(PhaseBorderColor(), 2));
+                        p.setBrush(Qt::NoBrush);
+                        p.drawRect(QRect(ox + dcol * kColW + 1, oy + row * kRowH + 1, 2 * kColW - 2, kRowH - 2));
+                    }
                     if (tile == (int)hero::TileType::LOCKED_DOOR)
                         DrawDoorBars(p, QRectF(ox + dcol * kColW, oy + row * kRowH, kColW, kRowH));
                 }
