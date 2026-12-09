@@ -101,13 +101,6 @@ inline void DrawDoorBars(QPainter& p, const QRectF& r) {
 // Draws the picture inside `r` (any size; designed on a 32 x 32 grid). The caller draws the label.
 inline void DrawEntityIcon(QPainter& p, EntityIcon k, const QRectF& r, bool lit = true) {
     p.save();
-            p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            p.drawPixmap(r.toRect(), art);
-            p.restore();
-            return;
-        }
-    }
-    p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     p.translate(r.topLeft());
     p.scale(r.width() / 32.0, r.height() / 32.0);
