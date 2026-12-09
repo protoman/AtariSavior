@@ -5,9 +5,12 @@ classic Atari 2600 cartridge booklets.
 Sprites are read straight from bank0.asm (ObjSprites / ObjColorTab /
 PlayerSpriteA / PlayerColTable), so the pictures follow the art in the ROM.
 
-Run:  python3 docs/manual/build_manual.py     ->  docs/manual/savior_manual.pdf
+Run:  python3 docs/manual/build_manual.py     ->  docs/manual/savior_manual_built.pdf
+(The released manual is docs/manual/savior_manual.pdf, exported from the hand-edited savior_manual.odg; this script
+reproduces it: the user's placed art is replayed from overlays.json, made by extract_overlays.py.)
 """
 import io
+import json
 import re
 from pathlib import Path
 
@@ -22,7 +25,7 @@ from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, KeepTogether,
                                 Paragraph, Spacer, Table, TableStyle)
 
 SRC = Path(__file__).resolve().parents[2]
-OUT = SRC / "docs" / "manual" / "savior_manual.pdf"
+OUT = SRC / "docs" / "manual" / "savior_manual_built.pdf"   # never savior_manual.pdf: that one is exported by hand from savior_manual.odg
 KERNEL = (SRC / "bank0.asm").read_text()
 VERSION = (SRC / "VERSION").read_text().strip()      # the release version (src/VERSION)
 SHOT_HUD = Path(__file__).resolve().parent / "hud_8lives.png"
@@ -465,19 +468,24 @@ class Joystick(Flowable):
     def draw(self):
         c = self.canv
         cx, cy = 1.0 * inch, self.height / 2 + 2
-        c.setFillColor(HexColor("#2b2b33"))
-        c.roundRect(cx - 0.62 * inch, cy - 0.62 * inch, 1.24 * inch,
-                    1.24 * inch, 10, fill=1, stroke=0)
-        c.setFillColor(black)
-        c.circle(cx, cy, 0.26 * inch, fill=1, stroke=0)
-        c.setStrokeColor(HexColor("#c0c0c8"))
-        c.setLineWidth(3)
-        c.line(cx, cy, cx, cy + 0.42 * inch)
-        c.setFillColor(HexColor("#d63a28"))
-        c.circle(cx, cy + 0.46 * inch, 0.1 * inch, fill=1, stroke=0)
-        c.setFillColor(HexColor("#d63a28"))
-        c.roundRect(cx + 0.3 * inch, cy - 0.57 * inch, 0.24 * inch, 0.12 * inch,
-                    3, fill=1, stroke=0)
+        joy = overlay_item(4, 0)
+        if joy:                       # the drawing from the edited manual (an Atari joystick seen from above)
+            c.drawImage(ImageReader(str(Path(__file__).resolve().parent / joy["file"])),
+                        cx - joy["w"] / 2, cy - joy["h"] / 2, joy["w"], joy["h"], mask="auto")
+        else:
+            c.setFillColor(HexColor("#2b2b33"))
+            c.roundRect(cx - 0.62 * inch, cy - 0.62 * inch, 1.24 * inch,
+                        1.24 * inch, 10, fill=1, stroke=0)
+            c.setFillColor(black)
+            c.circle(cx, cy, 0.26 * inch, fill=1, stroke=0)
+            c.setStrokeColor(HexColor("#c0c0c8"))
+            c.setLineWidth(3)
+            c.line(cx, cy, cx, cy + 0.42 * inch)
+            c.setFillColor(HexColor("#d63a28"))
+            c.circle(cx, cy + 0.46 * inch, 0.1 * inch, fill=1, stroke=0)
+            c.setFillColor(HexColor("#d63a28"))
+            c.roundRect(cx + 0.3 * inch, cy - 0.57 * inch, 0.24 * inch, 0.12 * inch,
+                        3, fill=1, stroke=0)
         arrows = [("UP", cx, cy + 0.92 * inch, "Jet pack: rise"),
                   ("DOWN", cx, cy - 0.86 * inch, "Drop a bomb"),
                   ("LEFT", cx - 0.97 * inch, cy, "Fly left"),
@@ -529,7 +537,7 @@ def cover(c, doc):
     c.setFont("Helvetica-Bold", 10)
     c.drawCentredString(w / 2, 5.5 * inch, "I N S T R U C T I O N   M A N U A L")
     c.setFillColor(CREAM)
-    c.setFont("Helvetica", 9)
+    c.setFont("Helvetica-Bold", 9)
     c.drawCentredString(w / 2, 5.15 * inch,
                         "Dive into the caves. Bring every miner home.")
     c.setFont("Helvetica-Oblique", 8.4)
@@ -537,22 +545,8 @@ def cover(c, doc):
                         "A game cartridge for the Atari 2600™ Video Computer System™")
     c.setFont("Helvetica", 8)
     c.drawCentredString(w / 2, 0.46 * inch, f"© 2026 Iuri Fiedoruk   ·   Version {VERSION}")
-    # the rescue pilot and a miner waiting (user art, cropped to the drawing itself)
-    avail_top, avail_bot = 4.95 * inch, 1.32 * inch
-    boxes = ((ART_PILOT, 3.55 * inch, w / 2 - 1.3 * inch),     # (art, height, centre x)
-             (ART_GIRL, 2.55 * inch, w / 2 + 1.4 * inch))
-    for path, hh, cx in boxes:
-        im = PILImage.open(path).convert("RGBA")
-        bb = im.split()[-1].point(lambda v: 255 if v > 24 else 0).getbbox()
-        im = im.crop(bb)
-        ww = hh * im.width / im.height
-        px = max(1, int(hh / inch * 200))
-        im = im.resize((max(1, int(px * im.width / im.height)), px), PILImage.LANCZOS)
-        buf = io.BytesIO()
-        im.save(buf, "PNG", optimize=True)
-        buf.seek(0)
-        y = avail_bot if path == ART_PILOT else avail_bot + 0.1 * inch
-        c.drawImage(ImageReader(buf), cx - ww / 2, y, ww, hh, mask="auto")
+    # the rescue pilot and the girl miner, where the user placed them (page 1 of the edited PDF)
+    draw_overlays(c, 1)
 
 
 def backcover(c, doc):
@@ -565,7 +559,12 @@ def backcover(c, doc):
     p = c.beginPath()
     p.rect(0, 0, w, h)
     c.clipPath(p, stroke=0, fill=0)
-    c.drawImage(picture(POSTER, 5.5), (w - dw) / 2, (h - dh) / 2, dw, dh)
+    bg = overlay_item(15, 0)
+    if bg:                                   # the user's own crop of the poster (edited manual)
+        c.drawImage(ImageReader(str(Path(__file__).resolve().parent / bg["file"])), bg["x"], bg["y"],
+                    bg["w"], bg["h"])
+    else:
+        c.drawImage(picture(POSTER, 5.5), (w - dw) / 2, (h - dh) / 2, dw, dh)
     c.restoreState()
     band = 2.0 * inch
     c.setFillColor(NAVY)
@@ -574,14 +573,62 @@ def backcover(c, doc):
     c.rect(0, band, w, 0.06 * inch, stroke=0, fill=1)
     lw = 2.5 * inch
     lh = lw * 835.0 / 1883.0
-    c.drawImage(picture(LOGO, 2.5), (w - lw) / 2, band - 0.16 * inch - lh, lw, lh,
-                mask="auto")
+    lg = overlay_item(15, 1)
+    if lg:
+        c.drawImage(ImageReader(str(Path(__file__).resolve().parent / lg["file"])), lg["x"], lg["y"],
+                    lg["w"], lg["h"], mask="auto")
+    else:
+        c.drawImage(picture(LOGO, 2.5), (w - lw) / 2, band - 0.16 * inch - lh, lw, lh,
+                    mask="auto")
     c.setFillColor(CREAM)
     c.setFont("Helvetica", 7.8)
     c.drawCentredString(w / 2, 0.58 * inch,
                         "S.A.V.I.O.R.  ·  Strategic Aerial Vehicle Infiltration "
                         "Operations Rescue")
     c.drawCentredString(w / 2, 0.38 * inch, f"© 2026 Iuri Fiedoruk   ·   Version {VERSION}")
+
+
+_OVERLAYS = None
+
+
+def overlay_item(page, index):
+    """The index-th overlay record of a page, whatever the page's skip rules (None if the file is absent)."""
+    ov = overlays_for(page, all_items=True)
+    return ov[index] if index < len(ov) else None
+
+
+class PlacedImage(Flowable):
+    """An overlay picture used inline (the joystick drawing of the edited manual)."""
+
+    def __init__(self, item):
+        super().__init__()
+        self.item = item
+        self.width, self.height = item["w"], item["h"]
+
+    def draw(self):
+        base = Path(__file__).resolve().parent
+        self.canv.drawImage(ImageReader(str(base / self.item["file"])), 0, 0, self.width, self.height,
+                            mask="auto")
+
+
+def overlays_for(page, all_items=False):
+    """The user's hand-placed art (docs/manual/overlays.json, made by extract_overlays.py from the PDF edited in
+    LibreOffice Draw): page, x, y, w, h in points (origin bottom-left). Pages 4, 6 and 15 already carry the
+    build's own picture (joystick, HUD, back cover), so only the new art is replayed."""
+    global _OVERLAYS
+    if _OVERLAYS is None:
+        f = Path(__file__).resolve().parent / "overlays.json"
+        _OVERLAYS = json.loads(f.read_text()) if f.exists() else []
+    if all_items:
+        return [o for o in _OVERLAYS if o["page"] == page]
+    return [o for o in _OVERLAYS if o["page"] == page and page not in (4, 6, 15)
+            and not (page == 1 and o["px"] == [830, 368])]
+
+
+def draw_overlays(c, page):
+    base = Path(__file__).resolve().parent
+    for o in overlays_for(page):
+        c.drawImage(ImageReader(str(base / o["file"])), o["x"], o["y"], o["w"], o["h"], mask="auto")
 
 
 def inside(c, doc):
@@ -599,6 +646,7 @@ def inside(c, doc):
     c.setFillColor(CREAM)
     c.setFont("Courier-Bold", 8)
     c.drawRightString(w - MARGIN, 0.15 * inch, f"{doc.page:02d}")
+    draw_overlays(c, doc.page)
 
 
 # ----------------------------------------------------------------- content ---
@@ -652,7 +700,7 @@ def story():
     toc = [("Your mission", 3), ("The controls", 4), ("Reading the screen", 6),
            ("Your equipment", 7), ("The cave", 8), ("Creatures", 9),
            ("Objects", 10), ("Scoring and levels", 11), ("Saving your game", 12),
-           ("Hints from the pros", 13), ("Credits", 14), ("Gallery", 15)]
+           ("Hints from the pros", 13), ("Credits", 14)]
     for t, p in toc:
         s.append(TocLine(t, p, W))
     s.append(PageBreak())
@@ -1018,35 +1066,7 @@ def story():
           Spacer(1, 14),
           Paragraph("<i>Atari 2600 and Video Computer System are trademarks "
                     "of their respective owners. This manual is an independent "
-                    "document for a fan-made cartridge.</i>", SMALL),
-          Spacer(1, 6),
-          Table([[Paragraph("<i>Every miner you save is someone's mum, dad, son or "
-                            "daughter. Fly safe.</i>", SMALL),
-                  ArtPlate(ART_GIRL, 1.15 * inch, crop=(0.22, 0.0, 0.78, 1.0))]],
-                colWidths=[W - 1.15 * inch, 1.15 * inch],
-                style=TableStyle([("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
-                                  ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                                  ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))]
-
-    # ---- gallery (art pages at the end)
-    s.append(PageBreak())
-    s += head("Gallery", "The cave and its people")
-    s += [ArtPlate(ART_BARRIERS, W), Spacer(1, 3),
-          Paragraph("<b>Barriers.</b> From the left: the <b>phase wall</b> that "
-                    "flickers on and off, the <b>crunch wall</b> that closes in "
-                    "from both sides, the <b>locked door</b> (a key opens it) and "
-                    "the <b>thin wall</b> that a bomb can blow open.", CELLT),
-          Spacer(1, 8),
-          ArtPlate(ART_MINERS, W), Spacer(1, 3),
-          Paragraph("<b>Miners waiting for rescue.</b> Every level hides at least "
-                    "one of them. Touch a miner to save the day.", CELLT)]
-    s.append(PageBreak())
-    s += head("Gallery", "Objects and creatures")
-    s += [ArtPlate(ART_ITEMS, W), Spacer(1, 3),
-          Paragraph("<b>Top row:</b> lamp, key, raft, power cell and bomb. "
-                    "<b>Bottom row:</b> spider, bat, snake, tentacle and giant "
-                    "moth. In the game they are drawn in the Atari's own blocky "
-                    "style, as shown in the pages before.", CELLT)]
+                    "document for a fan-made cartridge.</i>", SMALL)]
     return s
 
 
