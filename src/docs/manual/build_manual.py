@@ -29,6 +29,11 @@ SHOT_HUD = Path(__file__).resolve().parent / "hud_8lives.png"
 SHOT_TITLE = SRC / "screenshots" / "releases" / "0.8" / "001.png"
 LOGO = SRC / "art" / "logo.png"
 POSTER = SRC / "art" / "poster.png"
+ART = Path(__file__).resolve().parent / "art"        # editor/world-viewer pictures (user art, 2026-12-09)
+ART_BARRIERS = ART / "Barreiras e Portões de Masmorra.png"
+ART_ITEMS = ART / "Grade de Ícones Pixel Art para RPG.png"
+ART_MINERS = ART / "Mineradores Esperando Resgate.png"
+ART_GIRL = ART / "Menina mineradora rosa preocupada.png"
 
 _IMG_CACHE = {}
 
@@ -305,6 +310,27 @@ class TocLine(Flowable):
             step = (stop - start) / n
             for i in range(n):
                 c.drawString(start + i * step, y, ".")
+
+
+class ArtPlate(Flowable):
+    """A picture on a black rounded plate (the art has a dark glow background)."""
+
+    def __init__(self, path, width, crop=None, radius=8):
+        super().__init__()
+        im = PILImage.open(path)
+        w, h = im.size
+        if crop:
+            l, t, r, b = crop
+            w, h = (r - l) * w, (b - t) * h
+        self.path, self.crop, self.radius = path, crop, radius
+        self.width, self.height = width, width * h / w
+
+    def draw(self):
+        c = self.canv
+        c.setFillColor(black)
+        c.roundRect(0, 0, self.width, self.height, self.radius, stroke=0, fill=1)
+        c.drawImage(picture(self.path, self.width / inch, crop=self.crop),
+                    0, 0, self.width, self.height, mask="auto")
 
 
 def head(title, kicker):
@@ -611,12 +637,12 @@ def story():
                                   ("INNERGRID", (0, 0), (-1, -1), 0.4, HexColor("#d8cfb8")),
                                   ("TOPPADDING", (0, 0), (-1, -1), 4),
                                   ("BOTTOMPADDING", (0, 0), (-1, -1), 4)])),
-          Spacer(1, 8)]
+          Spacer(1, 2)]
     s += [Paragraph("Contents", H2)]
-    toc = [("Your mission", 3), ("The controls", 4), ("Reading the screen", 5),
-           ("Your equipment", 6), ("The cave", 7), ("Creatures", 8),
-           ("Objects", 9), ("Scoring and levels", 10), ("Saving your game", 11),
-           ("Hints from the pros", 12), ("Credits", 13)]
+    toc = [("Your mission", 3), ("The controls", 4), ("Reading the screen", 6),
+           ("Your equipment", 7), ("The cave", 8), ("Creatures", 9),
+           ("Objects", 10), ("Scoring and levels", 11), ("Saving your game", 12),
+           ("Hints from the pros", 13), ("Credits", 14), ("Gallery", 15)]
     for t, p in toc:
         s.append(TocLine(t, p, W))
     s.append(PageBreak())
@@ -982,7 +1008,35 @@ def story():
           Spacer(1, 14),
           Paragraph("<i>Atari 2600 and Video Computer System are trademarks "
                     "of their respective owners. This manual is an independent "
-                    "document for a fan-made cartridge.</i>", SMALL)]
+                    "document for a fan-made cartridge.</i>", SMALL),
+          Spacer(1, 6),
+          Table([[Paragraph("<i>Every miner you save is someone's mum, dad, son or "
+                            "daughter. Fly safe.</i>", SMALL),
+                  ArtPlate(ART_GIRL, 1.15 * inch, crop=(0.22, 0.0, 0.78, 1.0))]],
+                colWidths=[W - 1.15 * inch, 1.15 * inch],
+                style=TableStyle([("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                                  ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                  ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))]
+
+    # ---- gallery (art pages at the end)
+    s.append(PageBreak())
+    s += head("Gallery", "The cave and its people")
+    s += [ArtPlate(ART_BARRIERS, W), Spacer(1, 3),
+          Paragraph("<b>Barriers.</b> From the left: the <b>phase wall</b> that "
+                    "flickers on and off, the <b>crunch wall</b> that closes in "
+                    "from both sides, the <b>locked door</b> (a key opens it) and "
+                    "the <b>thin wall</b> that a bomb can blow open.", CELLT),
+          Spacer(1, 8),
+          ArtPlate(ART_MINERS, W), Spacer(1, 3),
+          Paragraph("<b>Miners waiting for rescue.</b> Every level hides at least "
+                    "one of them. Touch a miner to save the day.", CELLT)]
+    s.append(PageBreak())
+    s += head("Gallery", "Objects and creatures")
+    s += [ArtPlate(ART_ITEMS, W), Spacer(1, 3),
+          Paragraph("<b>Top row:</b> lamp, key, raft, power cell and bomb. "
+                    "<b>Bottom row:</b> spider, bat, snake, tentacle and giant "
+                    "moth. In the game they are drawn in the Atari's own blocky "
+                    "style, as shown in the pages before.", CELLT)]
     return s
 
 
