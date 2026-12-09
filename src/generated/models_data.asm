@@ -590,22 +590,27 @@ M117Shape:
 M117Rows:
   .byte $25, $04, $02, $0c  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
 
+; Generated from models.json model 118. Do not edit by hand.
+M118Shape:
+M118Rows:
+  .byte $0f, $04, $26, $00  ; row-pool indices (band 0-3; band1 b7 = mid_band hot)
+
 ; C3 (2026-10-20): ROW DICTIONARY — one 3 B entry per DISTINCT
 ; (PF0,PF1,PF2) band row for the whole game. A shape block carries
 ; 3 one-byte indices (band 0/1/2) into these SoA columns; bank2's
 ; B3RoomBlocks expands them into PF0Buf at room load.
-LEVEL_ROW_COUNT = 38
+LEVEL_ROW_COUNT = 39
 RowPoolPF0:
-  .byte $f0, $00, $f0, $f0, $30, $00, $00, $00, $f0, $f0, $f0, $f0, $f0, $f0, $00, $f0, $f0, $f0, $f0, $f0, $f0, $30, $f0, $30, $f0, $f0, $30, $f0, $f0, $f0, $f0, $30, $f0, $00, $f0, $f0, $30, $f0
+  .byte $f0, $00, $f0, $f0, $30, $00, $00, $00, $f0, $f0, $f0, $f0, $f0, $f0, $00, $f0, $f0, $f0, $f0, $f0, $f0, $30, $f0, $30, $f0, $f0, $30, $f0, $f0, $f0, $f0, $30, $f0, $00, $f0, $f0, $30, $f0, $30
 RowPoolPF1:
-  .byte $ff, $00, $ff, $cf, $00, $3f, $3f, $0f, $03, $00, $c0, $c0, $ff, $cf, $03, $00, $ff, $c0, $c0, $fc, $cf, $00, $c3, $00, $ff, $f0, $0c, $00, $fc, $cf, $f3, $00, $03, $0f, $fc, $0f, $3f, $03
+  .byte $ff, $00, $ff, $cf, $00, $3f, $3f, $0f, $03, $00, $c0, $c0, $ff, $cf, $03, $00, $ff, $c0, $c0, $fc, $cf, $00, $c3, $00, $ff, $f0, $0c, $00, $fc, $cf, $f3, $00, $03, $0f, $fc, $0f, $3f, $03, $ff
 RowPoolPF2:
-  .byte $ff, $00, $0f, $fc, $00, $ff, $0f, $3c, $0f, $0c, $fc, $f0, $cf, $ff, $ff, $fc, $c3, $0c, $cc, $cf, $f0, $c0, $ff, $fc, $c0, $0f, $00, $00, $0f, $cf, $03, $f0, $0c, $ff, $c0, $ff, $ff, $ff
+  .byte $ff, $00, $0f, $fc, $00, $ff, $0f, $3c, $0f, $0c, $fc, $f0, $cf, $ff, $ff, $fc, $c3, $0c, $cc, $cf, $f0, $c0, $ff, $fc, $c0, $0f, $00, $00, $0f, $cf, $03, $f0, $0c, $ff, $c0, $ff, $ff, $ff, $ff
 
 
 ; C7 (2026-10-20): shape ADDRESS table — bank3's B3RoomBlocks
 ; reads it in-bank; the 6-bit room-record index is the row.
-; LEVEL_SHAPE_COUNT = 118 (6-bit index ceiling: 128)
+; LEVEL_SHAPE_COUNT = 119 (6-bit index ceiling: 128)
 LEVEL_ShapeTable:
   .word M0Shape
   .word M1Shape
@@ -725,4 +730,5 @@ LEVEL_ShapeTable:
   .word M115Shape
   .word M116Shape
   .word M117Shape
+  .word M118Shape
 

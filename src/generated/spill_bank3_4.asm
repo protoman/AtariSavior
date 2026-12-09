@@ -3,3 +3,4 @@
     include "generated/level_007_extras.asm"
     include "generated/level_008_extras.asm"
     include "generated/level_009_extras.asm"
+    include "generated/level_033_extras.asm"

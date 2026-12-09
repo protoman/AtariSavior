@@ -32,4 +32,5 @@
     include "generated/level_030_rooms_data.asm"
     include "generated/level_031_rooms_data.asm"
     include "generated/level_032_rooms_data.asm"
+    include "generated/level_033_rooms_data.asm"
 
