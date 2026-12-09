@@ -501,6 +501,9 @@ class Pilot:
         if getattr(self, "edge_rooms", None) and rn not in self.edge_rooms:
             raise OffEdge()
         if rn != self.last_room:
+            if self.last_room is not None:        # the room just left closes again: plan with it closed
+                self.lv.grids[self.last_room][1].clear()
+                self.lv.grids[self.last_room][1].update(self.lv.orig_bombs[self.last_room])
             self.last_room = rn
             self.bombs_tried = {}
             self.lv.grids[rn][1].clear()
@@ -1209,7 +1212,7 @@ class Pilot:
             total += self.strips_on(leg2)
             cur = t
         # a pack adds 2 up to the carry cap of 5: fetch early while there is room for it
-        if not self.lv.packs or need <= have or have > 2:
+        if not self.lv.packs or total <= have or have > 2:
             return False   # (a pack only shows while the player holds <= 2 bombs)
         best = None
         for pk in sorted(self.lv.packs):
@@ -1221,7 +1224,29 @@ class Pilot:
         if best is None:
             return False
         pk, leg = best
-        self.say("bomb pack at", pk, "- carrying", have, "need", need)
+        # the pack lives only if the room LOADED while we held <= 2 bombs: standing in its room with it
+        # already dead, leave and come back first (one room over, then the normal fetch runs again)
+        if pk[0] == c.r("RoomNo"):
+            ens = self.lv.rooms[pk[0]].get("enemies") or []
+            slot = next((i for i, e in enumerate(ens) if e.get("type") == 14 and float(e.get("dir", 0)) < 0), None)
+            if slot is not None and c.r("EnemyDeadMask") & (1 << slot):
+                me = self.lv.rooms[pk[0]]
+                hop = None
+                for nr, r2 in enumerate(self.lv.rooms):
+                    if abs(r2["room_x"] - me["room_x"]) + abs(r2["room_y"] - me["room_y"]) != 1:
+                        continue
+                    for nb in (1, 2):
+                        for nf in (0, 19):
+                            if not self.lv.grids[nr][0][nb][nf] if nb < len(self.lv.grids[nr][0]) else True:
+                                continue
+                            l2 = self.lv.route(here, (nr, nb, nf))
+                            if l2 is not None and self.strips_on(l2) <= have and (hop is None or len(l2) < len(hop)):
+                                hop = l2
+                if hop is not None:
+                    self.say("pack room", pk[0], "loaded it dead: hop out and back through", hop[-1])
+                    self.fly(hop)
+                    return True
+        self.say("bomb pack at", pk, "- carrying", have, "need", need, "leg strips", self.strips_on(leg), "from", here, "len", len(leg))
         self.lv.packs.discard(pk)
         b0 = c.r("PlayerBombs") & 7
         _st = self.step
