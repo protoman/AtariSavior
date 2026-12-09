@@ -583,55 +583,6 @@
             },
             {
                 "id": 12,
-                "name": "Shape N+2Gap+HotGate",
-                "width": 10,
-                "height": 4,
-                "tiles": [
-                    1,
-                    1,
-                    1,
-                    0,
-                    1,
-                    1,
-                    0,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    0,
-                    1,
-                    1,
-                    0,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1
-                ],
-                "mid_band_type": 1
-            },
-            {
-                "id": 13,
                 "name": "Shape N+2Gap+HotSplit",
                 "width": 10,
                 "height": 4,
@@ -680,7 +631,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 14,
+                "id": 13,
                 "name": "Shape N+2Gap+HotComb",
                 "width": 10,
                 "height": 4,
@@ -729,7 +680,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 15,
+                "id": 14,
                 "name": "Shape n",
                 "width": 10,
                 "height": 4,
@@ -777,7 +728,7 @@
                 ]
             },
             {
-                "id": 16,
+                "id": 15,
                 "name": "Shape n+H",
                 "width": 10,
                 "height": 4,
@@ -825,7 +776,7 @@
                 ]
             },
             {
-                "id": 17,
+                "id": 16,
                 "name": "Shape n+S+H",
                 "width": 10,
                 "height": 4,
@@ -873,7 +824,7 @@
                 ]
             },
             {
-                "id": 18,
+                "id": 17,
                 "name": "Shape n+2Gap",
                 "width": 10,
                 "height": 4,
@@ -921,7 +872,7 @@
                 ]
             },
             {
-                "id": 19,
+                "id": 18,
                 "name": "Shape n+H+2Gap",
                 "width": 10,
                 "height": 4,
@@ -969,7 +920,7 @@
                 ]
             },
             {
-                "id": 20,
+                "id": 19,
                 "name": "Shape n+S+H+2Gap",
                 "width": 10,
                 "height": 4,
@@ -1017,7 +968,7 @@
                 ]
             },
             {
-                "id": 21,
+                "id": 20,
                 "name": "Shape n+H+Channel",
                 "width": 10,
                 "height": 4,
@@ -1066,7 +1017,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 22,
+                "id": 21,
                 "name": "Shape n+H+Ladder",
                 "width": 10,
                 "height": 4,
@@ -1114,7 +1065,7 @@
                 ]
             },
             {
-                "id": 23,
+                "id": 22,
                 "name": "Shape n+H+2Gap+Pillars",
                 "width": 10,
                 "height": 4,
@@ -1162,7 +1113,7 @@
                 ]
             },
             {
-                "id": 24,
+                "id": 23,
                 "name": "Shape n+2Gap+HotGate",
                 "width": 10,
                 "height": 4,
@@ -1211,7 +1162,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 25,
+                "id": 24,
                 "name": "Shape n+HotSplit",
                 "width": 10,
                 "height": 4,
@@ -1260,7 +1211,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 26,
+                "id": 25,
                 "name": "Shape n+2Gap+HotSplit",
                 "width": 10,
                 "height": 4,
@@ -1309,7 +1260,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 27,
+                "id": 26,
                 "name": "Shape n+HotComb",
                 "width": 10,
                 "height": 4,
@@ -1358,7 +1309,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 28,
+                "id": 27,
                 "name": "Shape n+2Gap+HotComb",
                 "width": 10,
                 "height": 4,
@@ -1407,7 +1358,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 29,
+                "id": 28,
                 "name": "Shape s+H+Start+2Gap",
                 "width": 10,
                 "height": 4,
@@ -1455,7 +1406,7 @@
                 ]
             },
             {
-                "id": 30,
+                "id": 29,
                 "name": "Shape N+H+wideTop",
                 "width": 10,
                 "height": 4,
@@ -1503,7 +1454,7 @@
                 ]
             },
             {
-                "id": 31,
+                "id": 30,
                 "name": "Shape N+H+2Gap+wideTop",
                 "width": 10,
                 "height": 4,
@@ -1551,7 +1502,7 @@
                 ]
             },
             {
-                "id": 32,
+                "id": 31,
                 "name": "Shape N+2Gap+wideTop+HotGate",
                 "width": 10,
                 "height": 4,
@@ -1600,7 +1551,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 33,
+                "id": 32,
                 "name": "Shape n+H+wideTop",
                 "width": 10,
                 "height": 4,
@@ -1648,7 +1599,7 @@
                 ]
             },
             {
-                "id": 34,
+                "id": 33,
                 "name": "Shape n+S+H+wideTop",
                 "width": 10,
                 "height": 4,
@@ -1694,6 +1645,55 @@
                     0,
                     0
                 ]
+            },
+            {
+                "id": 34,
+                "name": "Shape n+wideTop+HotGate",
+                "width": 10,
+                "height": 4,
+                "tiles": [
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    0,
+                    1,
+                    1,
+                    0,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    0,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1
+                ],
+                "mid_band_type": 1
             },
             {
                 "id": 35,
@@ -2666,7 +2666,7 @@
             },
             {
                 "id": 55,
-                "name": "Shape n+H+wideCeil",
+                "name": "Shape n+wideCeil",
                 "width": 10,
                 "height": 4,
                 "tiles": [
@@ -2680,7 +2680,7 @@
                     0,
                     0,
                     0,
-                    0,
+                    1,
                     0,
                     0,
                     0,
@@ -3246,54 +3246,6 @@
             },
             {
                 "id": 67,
-                "name": "Shape n+S+H+2Gap+Offset+Pillars",
-                "width": 10,
-                "height": 4,
-                "tiles": [
-                    1,
-                    1,
-                    1,
-                    0,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    1,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    0,
-                    0
-                ]
-            },
-            {
-                "id": 68,
                 "name": "Shape n+S+H+2Gap+Offset+Steps",
                 "width": 10,
                 "height": 4,
@@ -3341,7 +3293,7 @@
                 ]
             },
             {
-                "id": 69,
+                "id": 68,
                 "name": "Shape s+H+Offset",
                 "width": 10,
                 "height": 4,
@@ -3389,7 +3341,7 @@
                 ]
             },
             {
-                "id": 70,
+                "id": 69,
                 "name": "Shape N+s+H+Offset",
                 "width": 10,
                 "height": 4,
@@ -3437,7 +3389,7 @@
                 ]
             },
             {
-                "id": 71,
+                "id": 70,
                 "name": "Shape s+H+2Gap+Offset",
                 "width": 10,
                 "height": 4,
@@ -3485,7 +3437,7 @@
                 ]
             },
             {
-                "id": 72,
+                "id": 71,
                 "name": "Shape s+H+Offset+Ladder",
                 "width": 10,
                 "height": 4,
@@ -3533,7 +3485,7 @@
                 ]
             },
             {
-                "id": 73,
+                "id": 72,
                 "name": "Shape s+H+2Gap+Offset+Ladder",
                 "width": 10,
                 "height": 4,
@@ -3581,7 +3533,7 @@
                 ]
             },
             {
-                "id": 74,
+                "id": 73,
                 "name": "Shape s+H+Offset+Pillars",
                 "width": 10,
                 "height": 4,
@@ -3629,7 +3581,7 @@
                 ]
             },
             {
-                "id": 75,
+                "id": 74,
                 "name": "Shape s+H+2Gap+Offset+Pillars",
                 "width": 10,
                 "height": 4,
@@ -3677,7 +3629,7 @@
                 ]
             },
             {
-                "id": 76,
+                "id": 75,
                 "name": "Shape s+H+Offset+Steps",
                 "width": 10,
                 "height": 4,
@@ -3725,55 +3677,7 @@
                 ]
             },
             {
-                "id": 77,
-                "name": "Shape s+H+2Gap+Offset+Steps",
-                "width": 10,
-                "height": 4,
-                "tiles": [
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    1,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    1,
-                    0,
-                    1
-                ]
-            },
-            {
-                "id": 78,
+                "id": 76,
                 "name": "Shape s+2Gap+Offset+HotComb",
                 "width": 10,
                 "height": 4,
@@ -3822,7 +3726,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 79,
+                "id": 77,
                 "name": "Shape N+s+H+Offset+wideTop",
                 "width": 10,
                 "height": 4,
@@ -3870,7 +3774,7 @@
                 ]
             },
             {
-                "id": 80,
+                "id": 78,
                 "name": "Shape n+S+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -3918,7 +3822,7 @@
                 ]
             },
             {
-                "id": 81,
+                "id": 79,
                 "name": "Shape n+S+H+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -3966,7 +3870,7 @@
                 ]
             },
             {
-                "id": 82,
+                "id": 80,
                 "name": "Shape n+S+2Gap+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4014,7 +3918,7 @@
                 ]
             },
             {
-                "id": 83,
+                "id": 81,
                 "name": "Shape n+S+H+2Gap+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4062,7 +3966,7 @@
                 ]
             },
             {
-                "id": 84,
+                "id": 82,
                 "name": "Shape N+s+H+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4110,7 +4014,7 @@
                 ]
             },
             {
-                "id": 85,
+                "id": 83,
                 "name": "Shape N+s+2Gap+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4158,7 +4062,7 @@
                 ]
             },
             {
-                "id": 86,
+                "id": 84,
                 "name": "Shape N+s+H+2Gap+Offset+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4206,7 +4110,7 @@
                 ]
             },
             {
-                "id": 87,
+                "id": 85,
                 "name": "Shape n+S+H+2Gap+Offset+wideTop+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4254,7 +4158,7 @@
                 ]
             },
             {
-                "id": 88,
+                "id": 86,
                 "name": "Shape N+s+Offset+wideTop+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4302,7 +4206,7 @@
                 ]
             },
             {
-                "id": 89,
+                "id": 87,
                 "name": "Shape N+s+H+Offset+wideTop+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4350,7 +4254,7 @@
                 ]
             },
             {
-                "id": 90,
+                "id": 88,
                 "name": "Shape N+s+H+2Gap+Offset+wideTop+wideBottom",
                 "width": 10,
                 "height": 4,
@@ -4398,7 +4302,7 @@
                 ]
             },
             {
-                "id": 91,
+                "id": 89,
                 "name": "Shape n+S+Offset+HotBarrier0",
                 "width": 10,
                 "height": 4,
@@ -4447,7 +4351,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 92,
+                "id": 90,
                 "name": "Shape n+S+2Gap+Offset+HotBarrier0",
                 "width": 10,
                 "height": 4,
@@ -4496,7 +4400,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 93,
+                "id": 91,
                 "name": "Shape n+S+Offset+wideTop+HotBarrier0",
                 "width": 10,
                 "height": 4,
@@ -4545,7 +4449,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 94,
+                "id": 92,
                 "name": "Shape N+s+2Gap+Offset+wideTop+HotBarrier0",
                 "width": 10,
                 "height": 4,
@@ -4594,7 +4498,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 95,
+                "id": 93,
                 "name": "Shape n+S+2Gap+Offset+HotBarrier1",
                 "width": 10,
                 "height": 4,
@@ -4643,7 +4547,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 96,
+                "id": 94,
                 "name": "Shape n+S+Offset+wideTop+HotBarrier1",
                 "width": 10,
                 "height": 4,
@@ -4692,7 +4596,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 97,
+                "id": 95,
                 "name": "Shape n+S+2Gap+Offset+wideTop+HotBarrier1",
                 "width": 10,
                 "height": 4,
@@ -4741,7 +4645,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 98,
+                "id": 96,
                 "name": "Shape N+s+H+Offset+Ladder+wideCeil",
                 "width": 10,
                 "height": 4,
@@ -4789,7 +4693,7 @@
                 ]
             },
             {
-                "id": 99,
+                "id": 97,
                 "name": "Shape N+s+Offset+Pillars+wideCeil",
                 "width": 10,
                 "height": 4,
@@ -4837,7 +4741,7 @@
                 ]
             },
             {
-                "id": 100,
+                "id": 98,
                 "name": "Shape n+S+Offset+HotBarrier0+wideCeil",
                 "width": 10,
                 "height": 4,
@@ -4886,7 +4790,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 101,
+                "id": 99,
                 "name": "Shape n+S+H+2Gap+Offset+Steps+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -4934,7 +4838,7 @@
                 ]
             },
             {
-                "id": 102,
+                "id": 100,
                 "name": "Shape s+2Gap+Offset+Ladder+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -4982,7 +4886,55 @@
                 ]
             },
             {
-                "id": 103,
+                "id": 101,
+                "name": "Shape s+H+2Gap+Offset+Ladder+wideFloor",
+                "width": 10,
+                "height": 4,
+                "tiles": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    1,
+                    1,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                ]
+            },
+            {
+                "id": 102,
                 "name": "Shape s+H+2Gap+Offset+Pillars+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5030,7 +4982,7 @@
                 ]
             },
             {
-                "id": 104,
+                "id": 103,
                 "name": "Shape N+s+H+2Gap+Offset+Pillars+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5078,7 +5030,7 @@
                 ]
             },
             {
-                "id": 105,
+                "id": 104,
                 "name": "Shape N+s+2Gap+Offset+Steps+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5126,7 +5078,7 @@
                 ]
             },
             {
-                "id": 106,
+                "id": 105,
                 "name": "Shape s+H+2Gap+Offset+Steps+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5174,7 +5126,7 @@
                 ]
             },
             {
-                "id": 107,
+                "id": 106,
                 "name": "Shape n+S+2Gap+Offset+HotBarrier0+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5223,7 +5175,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 108,
+                "id": 107,
                 "name": "Shape n+S+2Gap+Offset+wideTop+HotBarrier0+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5272,7 +5224,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 109,
+                "id": 108,
                 "name": "Shape n+S+2Gap+Offset+HotBarrier1+wideFloor",
                 "width": 10,
                 "height": 4,
@@ -5321,7 +5273,7 @@
                 "mid_band_type": 1
             },
             {
-                "id": 110,
+                "id": 109,
                 "name": "Shape H",
                 "width": 10,
                 "height": 4,
@@ -5369,7 +5321,7 @@
                 ]
             },
             {
-                "id": 111,
+                "id": 110,
                 "name": "Shape N+H",
                 "width": 10,
                 "height": 4,
@@ -5417,7 +5369,7 @@
                 ]
             },
             {
-                "id": 112,
+                "id": 111,
                 "name": "Shape S+H",
                 "width": 10,
                 "height": 4,
@@ -5465,7 +5417,7 @@
                 ]
             },
             {
-                "id": 113,
+                "id": 112,
                 "name": "Shape n+H",
                 "width": 10,
                 "height": 4,
@@ -5513,7 +5465,7 @@
                 ]
             },
             {
-                "id": 114,
+                "id": 113,
                 "name": "Shape n+S+H",
                 "width": 10,
                 "height": 4,
@@ -5561,7 +5513,7 @@
                 ]
             },
             {
-                "id": 115,
+                "id": 114,
                 "name": "Shape s+H",
                 "width": 10,
                 "height": 4,
@@ -5609,7 +5561,7 @@
                 ]
             },
             {
-                "id": 116,
+                "id": 115,
                 "name": "Shape N+s+H",
                 "width": 10,
                 "height": 4,
@@ -5657,7 +5609,7 @@
                 ]
             },
             {
-                "id": 117,
+                "id": 116,
                 "name": "Shape s+Start+lowTop",
                 "width": 10,
                 "height": 4,
@@ -5724,7 +5676,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 117,
+                        "model_id": 116,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -5783,7 +5735,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 117,
+                        "model_id": 116,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -5842,7 +5794,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 117,
+                        "model_id": 116,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -5932,7 +5884,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 117,
+                        "model_id": 116,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -6040,7 +5992,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 117,
+                        "model_id": 116,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -6189,7 +6141,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -6209,7 +6161,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 24,
+                        "model_id": 23,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -6221,7 +6173,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -6276,7 +6228,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [],
@@ -6343,7 +6295,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -6363,7 +6315,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 26,
+                        "model_id": 25,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -6375,7 +6327,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -6405,7 +6357,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -6424,7 +6376,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 26,
+                        "model_id": 25,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -6436,7 +6388,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -6519,7 +6471,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -6570,7 +6522,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -6600,7 +6552,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -6619,7 +6571,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [],
@@ -6639,7 +6591,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 27,
+                        "model_id": 26,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -6726,7 +6678,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -6746,7 +6698,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 107,
+                        "model_id": 106,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [
@@ -6777,7 +6729,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -6807,7 +6759,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -6826,7 +6778,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 99,
+                        "model_id": 97,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -6854,7 +6806,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 24,
+                        "model_id": 23,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -6866,7 +6818,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 18,
+                        "model_id": 17,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -6894,7 +6846,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -6971,7 +6923,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -7022,7 +6974,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -7052,7 +7004,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -7071,7 +7023,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 105,
+                        "model_id": 104,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -7179,7 +7131,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -7262,7 +7214,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -7282,7 +7234,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 92,
+                        "model_id": 90,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [
@@ -7313,7 +7265,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -7345,7 +7297,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -7440,7 +7392,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -7611,7 +7563,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -7700,7 +7652,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 104,
+                        "model_id": 103,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -7736,7 +7688,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -7788,7 +7740,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -7972,7 +7924,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -7992,7 +7944,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 101,
+                        "model_id": 99,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [
@@ -8031,7 +7983,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 98,
+                        "model_id": 96,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -8067,7 +8019,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [],
@@ -8086,7 +8038,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 101,
+                        "model_id": 99,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [
@@ -8152,7 +8104,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 95,
+                        "model_id": 93,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -8255,7 +8207,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -8285,7 +8237,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -8399,7 +8351,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -8419,7 +8371,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 28,
+                        "model_id": 27,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -8431,7 +8383,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [],
@@ -8451,7 +8403,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -8509,7 +8461,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 80,
+                        "model_id": 78,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -8573,7 +8525,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 31,
+                        "model_id": 30,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -8609,7 +8561,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 3,
                         "room_y": 2,
                         "enemies": [
@@ -8648,7 +8600,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 91,
+                        "model_id": 89,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -8862,7 +8814,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -8882,7 +8834,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 82,
+                        "model_id": 80,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -8946,7 +8898,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -8973,7 +8925,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -9054,7 +9006,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -9090,7 +9042,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -9254,7 +9206,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 72,
+                        "model_id": 71,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -9285,7 +9237,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 24,
+                        "model_id": 23,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [],
@@ -9344,7 +9296,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -9364,7 +9316,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 20,
+                        "model_id": 19,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -9391,7 +9343,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -9502,7 +9454,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 77,
+                        "model_id": 70,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -9564,7 +9516,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -9631,7 +9583,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
@@ -9676,7 +9628,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 96,
+                        "model_id": 94,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -9707,7 +9659,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 13,
+                        "model_id": 12,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [],
@@ -9719,7 +9671,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -9755,7 +9707,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 103,
+                        "model_id": 102,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -9803,7 +9755,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -9886,7 +9838,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -9906,7 +9858,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -9978,10 +9930,20 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 89,
+                        "model_id": 87,
                         "room_x": 0,
                         "room_y": 2,
-                        "enemies": [],
+                        "enemies": [
+                            {
+                                "type": 14,
+                                "x": 36.0,
+                                "y": 5.666666507720947,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 0.0,
+                                "dir": 1
+                            }
+                        ],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
@@ -9997,60 +9959,15 @@
                         ],
                         "feature_cells": [
                             [
-                                2,
-                                0,
-                                12
-                            ],
-                            [
-                                2,
                                 1,
-                                12
-                            ],
-                            [
                                 2,
-                                2,
-                                12
-                            ],
-                            [
-                                2,
-                                3,
-                                12
-                            ],
-                            [
-                                2,
-                                4,
-                                12
-                            ],
-                            [
-                                2,
-                                5,
-                                12
-                            ],
-                            [
-                                2,
-                                6,
-                                12
-                            ],
-                            [
-                                2,
-                                7,
-                                12
-                            ],
-                            [
-                                2,
-                                8,
-                                12
-                            ],
-                            [
-                                2,
-                                9,
-                                12
+                                10
                             ]
                         ]
                     },
                     {
                         "room_id": 3,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -10058,15 +9975,6 @@
                                 "type": 6,
                                 "x": 10.0,
                                 "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
-                            },
-                            {
-                                "type": 2,
-                                "x": 5.0,
-                                "y": 10.0,
                                 "range_min": 0.0,
                                 "range_max": 0.0,
                                 "speed": 1.0,
@@ -10101,22 +10009,13 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 67,
+                        "model_id": 65,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [
                             {
-                                "type": 15,
-                                "x": 12.0,
-                                "y": 8.25,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 0.0,
-                                "dir": -1
-                            },
-                            {
                                 "type": 4,
-                                "x": 8.0,
+                                "x": 10.0,
                                 "y": 4.0,
                                 "range_min": 0.0,
                                 "range_max": 13.0,
@@ -10130,6 +10029,12 @@
                         "bottom_g": 0,
                         "bottom_b": 0,
                         "asym_patches": [
+                            [
+                                1,
+                                4,
+                                1,
+                                1
+                            ],
                             [
                                 1,
                                 9,
@@ -10154,12 +10059,12 @@
                                 "dir": 1
                             },
                             {
-                                "type": 1,
-                                "x": 12.0,
+                                "type": 2,
+                                "x": 1.0,
                                 "y": 7.0,
                                 "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.5,
+                                "range_max": 0.0,
+                                "speed": 1.0,
                                 "dir": 1
                             }
                         ],
@@ -10171,19 +10076,10 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 108,
+                        "model_id": 107,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
-                            {
-                                "type": 1,
-                                "x": 2.0,
-                                "y": 7.0,
-                                "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.5,
-                                "dir": 1
-                            },
                             {
                                 "type": 0,
                                 "x": 12.0,
@@ -10192,6 +10088,15 @@
                                 "range_max": 8.0,
                                 "speed": 1.25,
                                 "dir": -1
+                            },
+                            {
+                                "type": 15,
+                                "x": 3.0,
+                                "y": 8.25,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 0.0,
+                                "dir": 1
                             }
                         ],
                         "lamps": [],
@@ -10202,7 +10107,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 74,
+                        "model_id": 73,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -10260,7 +10165,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -10296,7 +10201,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
@@ -10341,7 +10246,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 28,
+                        "model_id": 27,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [],
@@ -10353,7 +10258,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -10401,15 +10306,6 @@
                                 "range_max": 0.0,
                                 "speed": 0.0,
                                 "dir": -1
-                            },
-                            {
-                                "type": 14,
-                                "x": 30.0,
-                                "y": 2.6666667461395265,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 0.0,
-                                "dir": 1
                             }
                         ],
                         "lamps": [],
@@ -10420,7 +10316,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -10497,13 +10393,13 @@
                 "wall2_b": 50,
                 "start_room": 0,
                 "miner_room": 17,
-                "miner_x": 15.0,
+                "miner_x": 4.0,
                 "miner_y": 8.0,
-                "miner_dir": -1,
+                "miner_dir": 1,
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -10523,7 +10419,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 20,
+                        "model_id": 19,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -10550,126 +10446,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 64,
-                        "room_x": 1,
-                        "room_y": 1,
-                        "enemies": [],
-                        "lamps": [],
-                        "bottom_band": false,
-                        "bottom_r": 0,
-                        "bottom_g": 0,
-                        "bottom_b": 0,
-                        "asym_patches": [
-                            [
-                                1,
-                                9,
-                                1,
-                                0
-                            ],
-                            [
-                                1,
-                                4,
-                                9,
-                                1
-                            ]
-                        ]
-                    },
-                    {
-                        "room_id": 3,
-                        "model_id": 8,
-                        "room_x": 1,
-                        "room_y": 2,
-                        "enemies": [
-                            {
-                                "type": 7,
-                                "x": 6.0,
-                                "y": 10.916666984558106,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
-                            },
-                            {
-                                "type": 1,
-                                "x": 16.0,
-                                "y": 7.0,
-                                "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.75,
-                                "dir": 1
-                            }
-                        ],
-                        "lamps": [],
-                        "bottom_band": true,
-                        "bottom_r": 24,
-                        "bottom_g": 88,
-                        "bottom_b": 208
-                    },
-                    {
-                        "room_id": 4,
-                        "model_id": 75,
-                        "room_x": 1,
-                        "room_y": 0,
-                        "enemies": [
-                            {
-                                "type": 14,
-                                "x": 0.0,
-                                "y": 5.333333492279053,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 0.0,
-                                "dir": -1
-                            },
-                            {
-                                "type": 2,
-                                "x": 15.0,
-                                "y": 10.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
-                            }
-                        ],
-                        "lamps": [],
-                        "bottom_band": false,
-                        "bottom_r": 0,
-                        "bottom_g": 0,
-                        "bottom_b": 0
-                    },
-                    {
-                        "room_id": 5,
-                        "model_id": 3,
-                        "room_x": 2,
-                        "room_y": 0,
-                        "enemies": [
-                            {
-                                "type": 15,
-                                "x": 6.0,
-                                "y": 8.25,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 0.0,
-                                "dir": 1
-                            },
-                            {
-                                "type": 4,
-                                "x": 10.0,
-                                "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.5,
-                                "dir": 1
-                            }
-                        ],
-                        "lamps": [],
-                        "bottom_band": false,
-                        "bottom_r": 0,
-                        "bottom_g": 0,
-                        "bottom_b": 0
-                    },
-                    {
-                        "room_id": 6,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -10740,10 +10517,10 @@
                         ]
                     },
                     {
-                        "room_id": 7,
-                        "model_id": 103,
-                        "room_x": 3,
-                        "room_y": 0,
+                        "room_id": 3,
+                        "model_id": 16,
+                        "room_x": 1,
+                        "room_y": 1,
                         "enemies": [],
                         "lamps": [],
                         "bottom_band": false,
@@ -10753,18 +10530,33 @@
                         "asym_patches": [
                             [
                                 1,
+                                9,
                                 1,
+                                0
+                            ],
+                            [
+                                1,
+                                4,
                                 9,
                                 1
                             ]
                         ]
                     },
                     {
-                        "room_id": 8,
-                        "model_id": 55,
-                        "room_x": 3,
-                        "room_y": 1,
+                        "room_id": 4,
+                        "model_id": 74,
+                        "room_x": 1,
+                        "room_y": 0,
                         "enemies": [
+                            {
+                                "type": 15,
+                                "x": 20.0,
+                                "y": 8.25,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 0.0,
+                                "dir": -1
+                            },
                             {
                                 "type": 4,
                                 "x": 10.0,
@@ -10779,20 +10571,12 @@
                         "bottom_band": false,
                         "bottom_r": 0,
                         "bottom_g": 0,
-                        "bottom_b": 0,
-                        "asym_patches": [
-                            [
-                                1,
-                                0,
-                                1,
-                                1
-                            ]
-                        ]
+                        "bottom_b": 0
                     },
                     {
-                        "room_id": 9,
-                        "model_id": 115,
-                        "room_x": 2,
+                        "room_id": 5,
+                        "model_id": 110,
+                        "room_x": 1,
                         "room_y": 2,
                         "enemies": [
                             {
@@ -10804,6 +10588,36 @@
                                 "speed": 1.75,
                                 "dir": 1
                             },
+                            {
+                                "type": 6,
+                                "x": 16.0,
+                                "y": 7.0,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
+                            }
+                        ],
+                        "lamps": [],
+                        "bottom_band": false,
+                        "bottom_r": 0,
+                        "bottom_g": 0,
+                        "bottom_b": 0,
+                        "asym_patches": [
+                            [
+                                1,
+                                5,
+                                1,
+                                0
+                            ]
+                        ]
+                    },
+                    {
+                        "room_id": 6,
+                        "model_id": 114,
+                        "room_x": 2,
+                        "room_y": 2,
+                        "enemies": [
                             {
                                 "type": 14,
                                 "x": 18.0,
@@ -10835,24 +10649,27 @@
                         ]
                     },
                     {
-                        "room_id": 10,
+                        "room_id": 7,
+                        "model_id": 34,
+                        "room_x": 0,
+                        "room_y": 3,
+                        "enemies": [],
+                        "lamps": [],
+                        "bottom_band": false,
+                        "bottom_r": 0,
+                        "bottom_g": 0,
+                        "bottom_b": 0
+                    },
+                    {
+                        "room_id": 8,
                         "model_id": 113,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
                             {
-                                "type": 1,
-                                "x": 12.0,
-                                "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.75,
-                                "dir": 1
-                            },
-                            {
-                                "type": 15,
-                                "x": 18.0,
-                                "y": 8.25,
+                                "type": 14,
+                                "x": 36.0,
+                                "y": 5.666666507720947,
                                 "range_min": 0.0,
                                 "range_max": 0.0,
                                 "speed": 0.0,
@@ -10880,21 +10697,11 @@
                         ]
                     },
                     {
-                        "room_id": 11,
-                        "model_id": 113,
-                        "room_x": 4,
-                        "room_y": 1,
-                        "enemies": [
-                            {
-                                "type": 1,
-                                "x": 12.0,
-                                "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.75,
-                                "dir": 1
-                            }
-                        ],
+                        "room_id": 9,
+                        "model_id": 1,
+                        "room_x": 2,
+                        "room_y": 4,
+                        "enemies": [],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
@@ -10903,64 +10710,51 @@
                         "asym_patches": [
                             [
                                 1,
-                                4,
-                                1,
-                                1
-                            ],
-                            [
-                                1,
                                 9,
                                 1,
                                 0
                             ]
+                        ],
+                        "feature_cells": [
+                            [
+                                1,
+                                4,
+                                10
+                            ]
                         ]
                     },
                     {
-                        "room_id": 12,
-                        "model_id": 115,
-                        "room_x": 4,
+                        "room_id": 10,
+                        "model_id": 5,
+                        "room_x": 3,
+                        "room_y": 3,
+                        "enemies": [
+                            {
+                                "type": 7,
+                                "x": 2.0,
+                                "y": 10.916666984558106,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
+                            }
+                        ],
+                        "lamps": [],
+                        "bottom_band": true,
+                        "bottom_r": 24,
+                        "bottom_g": 88,
+                        "bottom_b": 208
+                    },
+                    {
+                        "room_id": 11,
+                        "model_id": 3,
+                        "room_x": 2,
                         "room_y": 0,
                         "enemies": [
                             {
                                 "type": 1,
-                                "x": 12.0,
+                                "x": 16.0,
                                 "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 13.0,
-                                "speed": 1.75,
-                                "dir": 1
-                            }
-                        ],
-                        "lamps": [],
-                        "bottom_band": false,
-                        "bottom_r": 0,
-                        "bottom_g": 0,
-                        "bottom_b": 0,
-                        "asym_patches": [
-                            [
-                                1,
-                                4,
-                                1,
-                                1
-                            ],
-                            [
-                                1,
-                                9,
-                                1,
-                                0
-                            ]
-                        ]
-                    },
-                    {
-                        "room_id": 13,
-                        "model_id": 96,
-                        "room_x": 0,
-                        "room_y": 3,
-                        "enemies": [
-                            {
-                                "type": 1,
-                                "x": 2.0,
-                                "y": 7.0,
                                 "range_min": 0.0,
                                 "range_max": 13.0,
                                 "speed": 1.75,
@@ -10968,7 +10762,38 @@
                             },
                             {
                                 "type": 0,
-                                "x": 6.0,
+                                "x": 12.0,
+                                "y": 7.0,
+                                "range_min": 0.0,
+                                "range_max": 8.0,
+                                "speed": 1.5,
+                                "dir": -1
+                            }
+                        ],
+                        "lamps": [],
+                        "bottom_band": false,
+                        "bottom_r": 0,
+                        "bottom_g": 0,
+                        "bottom_b": 0
+                    },
+                    {
+                        "room_id": 12,
+                        "model_id": 101,
+                        "room_x": 3,
+                        "room_y": 0,
+                        "enemies": [
+                            {
+                                "type": 1,
+                                "x": 16.0,
+                                "y": 4.0,
+                                "range_min": 0.0,
+                                "range_max": 13.0,
+                                "speed": 1.75,
+                                "dir": 1
+                            },
+                            {
+                                "type": 0,
+                                "x": 8.0,
                                 "y": 10.0,
                                 "range_min": 0.0,
                                 "range_max": 8.0,
@@ -10983,9 +10808,48 @@
                         "bottom_b": 0
                     },
                     {
+                        "room_id": 13,
+                        "model_id": 3,
+                        "room_x": 1,
+                        "room_y": 4,
+                        "enemies": [
+                            {
+                                "type": 15,
+                                "x": 26.0,
+                                "y": 8.25,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 0.0,
+                                "dir": 1
+                            },
+                            {
+                                "type": 4,
+                                "x": 10.0,
+                                "y": 4.0,
+                                "range_min": 0.0,
+                                "range_max": 13.0,
+                                "speed": 1.5,
+                                "dir": 1
+                            }
+                        ],
+                        "lamps": [],
+                        "bottom_band": false,
+                        "bottom_r": 0,
+                        "bottom_g": 0,
+                        "bottom_b": 0,
+                        "asym_patches": [
+                            [
+                                1,
+                                0,
+                                1,
+                                1
+                            ]
+                        ]
+                    },
+                    {
                         "room_id": 14,
-                        "model_id": 112,
-                        "room_x": 3,
+                        "model_id": 111,
+                        "room_x": 4,
                         "room_y": 3,
                         "enemies": [
                             {
@@ -11020,29 +10884,32 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 111,
+                        "model_id": 55,
                         "room_x": 3,
-                        "room_y": 4,
+                        "room_y": 1,
                         "enemies": [
                             {
                                 "type": 1,
-                                "x": 12.0,
+                                "x": 16.0,
                                 "y": 4.0,
                                 "range_min": 0.0,
                                 "range_max": 13.0,
                                 "speed": 1.75,
                                 "dir": 1
-                            },
-                            {
-                                "type": 6,
-                                "x": 16.0,
-                                "y": 7.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
                             }
                         ],
+                        "lamps": [],
+                        "bottom_band": false,
+                        "bottom_r": 0,
+                        "bottom_g": 0,
+                        "bottom_b": 0
+                    },
+                    {
+                        "room_id": 16,
+                        "model_id": 3,
+                        "room_x": 4,
+                        "room_y": 0,
+                        "enemies": [],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
@@ -11051,33 +10918,21 @@
                         "asym_patches": [
                             [
                                 1,
-                                5,
+                                9,
                                 1,
                                 0
                             ],
                             [
                                 1,
-                                0,
-                                1,
+                                4,
+                                9,
                                 1
                             ]
                         ]
                     },
                     {
-                        "room_id": 16,
-                        "model_id": 12,
-                        "room_x": 0,
-                        "room_y": 4,
-                        "enemies": [],
-                        "lamps": [],
-                        "bottom_band": false,
-                        "bottom_r": 0,
-                        "bottom_g": 0,
-                        "bottom_b": 0
-                    },
-                    {
                         "room_id": 17,
-                        "model_id": 49,
+                        "model_id": 47,
                         "room_x": 4,
                         "room_y": 4,
                         "enemies": [
@@ -11095,15 +10950,7 @@
                         "bottom_band": true,
                         "bottom_r": 24,
                         "bottom_g": 88,
-                        "bottom_b": 208,
-                        "asym_patches": [
-                            [
-                                1,
-                                9,
-                                1,
-                                0
-                            ]
-                        ]
+                        "bottom_b": 208
                     }
                 ]
             },
@@ -11124,7 +10971,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -11171,7 +11018,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 72,
+                        "model_id": 71,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -11201,7 +11048,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 70,
+                        "model_id": 69,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -11240,7 +11087,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 82,
+                        "model_id": 80,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [],
@@ -11304,7 +11151,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [
@@ -11374,7 +11221,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 76,
+                        "model_id": 75,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [],
@@ -11394,7 +11241,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [
@@ -11457,7 +11304,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 19,
+                        "model_id": 18,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [],
@@ -11508,7 +11355,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -11553,7 +11400,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
@@ -11589,7 +11436,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -11625,7 +11472,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -11661,7 +11508,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 68,
+                        "model_id": 67,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [
@@ -11700,7 +11547,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 4,
                         "room_y": 1,
                         "enemies": [
@@ -11783,7 +11630,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -11803,7 +11650,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 20,
+                        "model_id": 19,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -11830,7 +11677,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [],
@@ -11850,7 +11697,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -11900,7 +11747,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 81,
+                        "model_id": 79,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -11922,7 +11769,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 106,
+                        "model_id": 105,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -11953,7 +11800,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [
@@ -12018,7 +11865,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 114,
+                        "model_id": 113,
                         "room_x": 4,
                         "room_y": 1,
                         "enemies": [
@@ -12085,7 +11932,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 4,
                         "room_y": 3,
                         "enemies": [
@@ -12130,7 +11977,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -12233,7 +12080,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -12269,7 +12116,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -12305,7 +12152,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 93,
+                        "model_id": 91,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -12336,7 +12183,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 14,
+                        "model_id": 13,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [],
@@ -12348,7 +12195,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 31,
+                        "model_id": 30,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -12425,7 +12272,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -12445,7 +12292,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [
@@ -12501,7 +12348,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 70,
+                        "model_id": 69,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [],
@@ -12521,7 +12368,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -12618,7 +12465,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 23,
+                        "model_id": 22,
                         "room_x": 1,
                         "room_y": 3,
                         "enemies": [
@@ -12657,7 +12504,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 116,
+                        "model_id": 115,
                         "room_x": 3,
                         "room_y": 2,
                         "enemies": [
@@ -12696,7 +12543,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -12723,7 +12570,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 74,
+                        "model_id": 73,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -12754,7 +12601,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [
@@ -12790,7 +12637,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 19,
+                        "model_id": 18,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -12829,7 +12676,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 2,
                         "enemies": [
@@ -12874,7 +12721,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 114,
+                        "model_id": 113,
                         "room_x": 4,
                         "room_y": 3,
                         "enemies": [
@@ -12910,7 +12757,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 4,
                         "room_y": 4,
                         "enemies": [
@@ -12955,7 +12802,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 5,
                         "room_y": 4,
                         "enemies": [
@@ -13027,7 +12874,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 5,
                         "room_y": 6,
                         "enemies": [
@@ -13063,7 +12910,7 @@
                     },
                     {
                         "room_id": 19,
-                        "model_id": 16,
+                        "model_id": 15,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -13140,7 +12987,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -13191,7 +13038,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -13263,7 +13110,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -13285,7 +13132,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -13336,7 +13183,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 100,
+                        "model_id": 98,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -13367,7 +13214,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 81,
+                        "model_id": 79,
                         "room_x": 1,
                         "room_y": 3,
                         "enemies": [],
@@ -13387,7 +13234,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 33,
+                        "model_id": 32,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -13444,7 +13291,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 31,
+                        "model_id": 30,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -13474,7 +13321,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 116,
+                        "model_id": 115,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -13513,7 +13360,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 34,
+                        "model_id": 33,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
@@ -13574,7 +13421,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 91,
+                        "model_id": 89,
                         "room_x": 2,
                         "room_y": 5,
                         "enemies": [
@@ -13605,7 +13452,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 4,
                         "enemies": [
@@ -13641,7 +13488,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 106,
+                        "model_id": 105,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -13680,7 +13527,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 4,
                         "room_y": 5,
                         "enemies": [
@@ -13725,7 +13572,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [
@@ -13761,7 +13608,7 @@
                     },
                     {
                         "room_id": 19,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 5,
                         "room_y": 6,
                         "enemies": [
@@ -13866,7 +13713,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -13923,7 +13770,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 70,
+                        "model_id": 69,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -13950,7 +13797,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -13999,7 +13846,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [],
@@ -14071,7 +13918,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -14107,7 +13954,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -14158,7 +14005,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -14197,7 +14044,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [
@@ -14236,7 +14083,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -14266,7 +14113,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -14311,7 +14158,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 72,
+                        "model_id": 71,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -14342,7 +14189,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 74,
+                        "model_id": 73,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -14372,7 +14219,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -14408,7 +14255,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 109,
+                        "model_id": 108,
                         "room_x": 0,
                         "room_y": 5,
                         "enemies": [
@@ -14439,7 +14286,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 4,
                         "room_y": 3,
                         "enemies": [
@@ -14475,7 +14322,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 2,
                         "enemies": [
@@ -14578,7 +14425,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 15,
+                        "model_id": 14,
                         "room_x": 2,
                         "room_y": 5,
                         "enemies": [
@@ -14647,7 +14494,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -14667,7 +14514,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 24,
+                        "model_id": 23,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -14679,7 +14526,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -14691,6 +14538,15 @@
                                 "range_max": 0.0,
                                 "speed": 0.0,
                                 "dir": -1
+                            },
+                            {
+                                "type": 6,
+                                "x": 16.0,
+                                "y": 7.0,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
                             }
                         ],
                         "lamps": [],
@@ -14709,7 +14565,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -14748,7 +14604,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [],
@@ -14768,7 +14624,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 81,
+                        "model_id": 79,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -14840,7 +14696,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [],
@@ -14860,29 +14716,10 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 90,
+                        "model_id": 88,
                         "room_x": 2,
                         "room_y": 2,
-                        "enemies": [
-                            {
-                                "type": 6,
-                                "x": 14.0,
-                                "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
-                            },
-                            {
-                                "type": 2,
-                                "x": 5.0,
-                                "y": 10.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
-                            }
-                        ],
+                        "enemies": [],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
@@ -14895,11 +14732,63 @@
                                 1,
                                 0
                             ]
+                        ],
+                        "feature_cells": [
+                            [
+                                2,
+                                0,
+                                12
+                            ],
+                            [
+                                2,
+                                1,
+                                12
+                            ],
+                            [
+                                2,
+                                2,
+                                12
+                            ],
+                            [
+                                2,
+                                3,
+                                12
+                            ],
+                            [
+                                2,
+                                4,
+                                12
+                            ],
+                            [
+                                2,
+                                5,
+                                12
+                            ],
+                            [
+                                2,
+                                6,
+                                12
+                            ],
+                            [
+                                2,
+                                7,
+                                12
+                            ],
+                            [
+                                2,
+                                8,
+                                12
+                            ],
+                            [
+                                2,
+                                9,
+                                12
+                            ]
                         ]
                     },
                     {
                         "room_id": 8,
-                        "model_id": 34,
+                        "model_id": 33,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
@@ -15041,7 +14930,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -15110,7 +14999,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [
@@ -15216,7 +15105,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 4,
                         "enemies": [
@@ -15252,7 +15141,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 22,
+                        "model_id": 21,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [
@@ -15283,7 +15172,7 @@
                     },
                     {
                         "room_id": 19,
-                        "model_id": 103,
+                        "model_id": 102,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -15334,7 +15223,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 15,
+                        "model_id": 14,
                         "room_x": 4,
                         "room_y": 5,
                         "enemies": [
@@ -15403,7 +15292,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -15423,7 +15312,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -15495,7 +15384,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -15515,7 +15404,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [],
@@ -15534,7 +15423,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -15606,7 +15495,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 72,
+                        "model_id": 71,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -15637,7 +15526,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 109,
+                        "model_id": 108,
                         "room_x": 1,
                         "room_y": 3,
                         "enemies": [
@@ -15668,7 +15557,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 76,
+                        "model_id": 75,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -15704,7 +15593,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 98,
+                        "model_id": 96,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -15770,7 +15659,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 2,
                         "room_y": 5,
                         "enemies": [
@@ -15839,7 +15728,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -15869,7 +15758,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 3,
                         "room_y": 5,
                         "enemies": [
@@ -15914,7 +15803,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -16020,7 +15909,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 5,
                         "room_y": 4,
                         "enemies": [
@@ -16117,7 +16006,7 @@
                     },
                     {
                         "room_id": 20,
-                        "model_id": 25,
+                        "model_id": 24,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [],
@@ -16129,7 +16018,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [],
@@ -16203,7 +16092,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -16223,10 +16112,20 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 20,
+                        "model_id": 19,
                         "room_x": 0,
                         "room_y": 1,
-                        "enemies": [],
+                        "enemies": [
+                            {
+                                "type": 6,
+                                "x": 10.0,
+                                "y": 4.0,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
+                            }
+                        ],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
@@ -16239,18 +16138,11 @@
                                 1,
                                 1
                             ]
-                        ],
-                        "feature_cells": [
-                            [
-                                1,
-                                4,
-                                10
-                            ]
                         ]
                     },
                     {
                         "room_id": 2,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -16282,7 +16174,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -16327,7 +16219,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -16383,7 +16275,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 3,
                         "room_y": 2,
                         "enemies": [
@@ -16395,15 +16287,6 @@
                                 "range_max": 0.0,
                                 "speed": 0.0,
                                 "dir": -1
-                            },
-                            {
-                                "type": 6,
-                                "x": 10.0,
-                                "y": 4.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
                             }
                         ],
                         "lamps": [],
@@ -16422,7 +16305,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 116,
+                        "model_id": 115,
                         "room_x": 4,
                         "room_y": 2,
                         "enemies": [
@@ -16461,7 +16344,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 81,
+                        "model_id": 79,
                         "room_x": 4,
                         "room_y": 3,
                         "enemies": [
@@ -16500,7 +16383,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 17,
+                        "model_id": 16,
                         "room_x": 4,
                         "room_y": 1,
                         "enemies": [],
@@ -16527,7 +16410,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 33,
+                        "model_id": 32,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [],
@@ -16553,7 +16436,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 75,
+                        "model_id": 74,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [
@@ -16584,7 +16467,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 94,
+                        "model_id": 92,
                         "room_x": 4,
                         "room_y": 4,
                         "enemies": [
@@ -16654,7 +16537,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 104,
+                        "model_id": 103,
                         "room_x": 5,
                         "room_y": 2,
                         "enemies": [
@@ -16690,7 +16573,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 4,
                         "room_y": 5,
                         "enemies": [
@@ -16787,7 +16670,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 14,
+                        "model_id": 13,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -16799,7 +16682,7 @@
                     },
                     {
                         "room_id": 19,
-                        "model_id": 73,
+                        "model_id": 72,
                         "room_x": 5,
                         "room_y": 0,
                         "enemies": [
@@ -16938,7 +16821,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -16985,7 +16868,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -16997,6 +16880,15 @@
                                 "range_max": 0.0,
                                 "speed": 0.0,
                                 "dir": -1
+                            },
+                            {
+                                "type": 6,
+                                "x": 12.0,
+                                "y": 7.0,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
                             }
                         ],
                         "lamps": [],
@@ -17007,7 +16899,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -17026,7 +16918,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -17046,7 +16938,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 84,
+                        "model_id": 82,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -17118,7 +17010,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 87,
+                        "model_id": 85,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [],
@@ -17190,7 +17082,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 23,
+                        "model_id": 22,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -17221,7 +17113,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 101,
+                        "model_id": 99,
                         "room_x": 1,
                         "room_y": 3,
                         "enemies": [
@@ -17252,7 +17144,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
@@ -17288,7 +17180,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -17333,7 +17225,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -17378,7 +17270,7 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 72,
+                        "model_id": 71,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [
@@ -17414,7 +17306,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 3,
                         "room_y": 5,
                         "enemies": [
@@ -17425,15 +17317,6 @@
                                 "range_min": 0.0,
                                 "range_max": 13.0,
                                 "speed": 2.0,
-                                "dir": 1
-                            },
-                            {
-                                "type": 6,
-                                "x": 16.0,
-                                "y": 7.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
                                 "dir": 1
                             }
                         ],
@@ -17459,7 +17342,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 101,
+                        "model_id": 99,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [
@@ -17495,7 +17378,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 4,
                         "room_y": 5,
                         "enemies": [
@@ -17553,7 +17436,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 4,
                         "room_y": 6,
                         "enemies": [
@@ -17598,7 +17481,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -17681,7 +17564,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [],
@@ -17755,7 +17638,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -17806,7 +17689,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -17836,7 +17719,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -17875,7 +17758,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 3,
                         "room_y": 0,
                         "enemies": [],
@@ -17895,7 +17778,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 73,
+                        "model_id": 72,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [
@@ -17926,7 +17809,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 75,
+                        "model_id": 74,
                         "room_x": 5,
                         "room_y": 0,
                         "enemies": [
@@ -17948,7 +17831,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 16,
+                        "model_id": 15,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -17978,7 +17861,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 6,
                         "room_y": 0,
                         "enemies": [
@@ -17989,15 +17872,6 @@
                                 "range_min": 0.0,
                                 "range_max": 13.0,
                                 "speed": 1.25,
-                                "dir": 1
-                            },
-                            {
-                                "type": 6,
-                                "x": 16.0,
-                                "y": 7.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
                                 "dir": 1
                             }
                         ],
@@ -18043,71 +17917,29 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 85,
+                        "model_id": 83,
                         "room_x": 0,
                         "room_y": 2,
-                        "enemies": [],
+                        "enemies": [
+                            {
+                                "type": 6,
+                                "x": 14.0,
+                                "y": 4.0,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
+                            }
+                        ],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
                         "bottom_g": 0,
-                        "bottom_b": 0,
-                        "feature_cells": [
-                            [
-                                2,
-                                0,
-                                12
-                            ],
-                            [
-                                2,
-                                1,
-                                12
-                            ],
-                            [
-                                2,
-                                2,
-                                12
-                            ],
-                            [
-                                2,
-                                3,
-                                12
-                            ],
-                            [
-                                2,
-                                4,
-                                12
-                            ],
-                            [
-                                2,
-                                5,
-                                12
-                            ],
-                            [
-                                2,
-                                6,
-                                12
-                            ],
-                            [
-                                2,
-                                7,
-                                12
-                            ],
-                            [
-                                2,
-                                8,
-                                12
-                            ],
-                            [
-                                2,
-                                9,
-                                12
-                            ]
-                        ]
+                        "bottom_b": 0
                     },
                     {
                         "room_id": 11,
-                        "model_id": 114,
+                        "model_id": 113,
                         "room_x": 6,
                         "room_y": 1,
                         "enemies": [
@@ -18174,7 +18006,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 6,
                         "room_y": 3,
                         "enemies": [
@@ -18290,7 +18122,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 21,
+                        "model_id": 20,
                         "room_x": 5,
                         "room_y": 1,
                         "enemies": [
@@ -18321,7 +18153,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 5,
                         "room_y": 3,
                         "enemies": [
@@ -18388,7 +18220,7 @@
                     },
                     {
                         "room_id": 20,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [
@@ -18498,7 +18330,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -18518,7 +18350,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [],
@@ -18590,7 +18422,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 88,
+                        "model_id": 86,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -18654,7 +18486,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -18685,7 +18517,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 19,
+                        "model_id": 18,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -18705,7 +18537,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 114,
+                        "model_id": 113,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -18735,7 +18567,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 84,
+                        "model_id": 82,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [
@@ -18777,7 +18609,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 2,
                         "enemies": [
@@ -18822,7 +18654,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 2,
                         "enemies": [
@@ -18867,7 +18699,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 17,
+                        "model_id": 16,
                         "room_x": 4,
                         "room_y": 3,
                         "enemies": [
@@ -18897,7 +18729,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 5,
                         "room_y": 3,
                         "enemies": [
@@ -19003,7 +18835,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 97,
+                        "model_id": 95,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -19034,7 +18866,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 70,
+                        "model_id": 69,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [],
@@ -19061,7 +18893,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 116,
+                        "model_id": 115,
                         "room_x": 5,
                         "room_y": 4,
                         "enemies": [
@@ -19097,7 +18929,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 28,
+                        "model_id": 27,
                         "room_x": 0,
                         "room_y": 5,
                         "enemies": [],
@@ -19109,7 +18941,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [
@@ -19145,7 +18977,7 @@
                     },
                     {
                         "room_id": 19,
-                        "model_id": 27,
+                        "model_id": 26,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [],
@@ -19157,7 +18989,7 @@
                     },
                     {
                         "room_id": 20,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -19275,7 +19107,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -19295,7 +19127,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 20,
+                        "model_id": 19,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [
@@ -19332,7 +19164,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [],
@@ -19351,7 +19183,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 71,
+                        "model_id": 70,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [],
@@ -19378,7 +19210,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 81,
+                        "model_id": 79,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -19442,7 +19274,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [],
@@ -19514,7 +19346,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 93,
+                        "model_id": 91,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [
@@ -19575,7 +19407,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 4,
                         "enemies": [
@@ -19614,7 +19446,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 2,
                         "room_y": 4,
                         "enemies": [
@@ -19653,7 +19485,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 31,
+                        "model_id": 30,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -19675,7 +19507,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -19782,7 +19614,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 5,
                         "room_y": 4,
                         "enemies": [
@@ -19827,7 +19659,7 @@
                     },
                     {
                         "room_id": 16,
-                        "model_id": 113,
+                        "model_id": 112,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [
@@ -19863,7 +19695,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 80,
+                        "model_id": 78,
                         "room_x": 3,
                         "room_y": 5,
                         "enemies": [],
@@ -19927,7 +19759,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 32,
+                        "model_id": 31,
                         "room_x": 3,
                         "room_y": 6,
                         "enemies": [],
@@ -19995,7 +19827,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 102,
+                        "model_id": 100,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [
@@ -20073,7 +19905,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -20093,7 +19925,7 @@
                     },
                     {
                         "room_id": 1,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 0,
                         "room_y": 1,
                         "enemies": [
@@ -20132,7 +19964,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 69,
+                        "model_id": 68,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -20161,7 +19993,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 0,
                         "room_y": 2,
                         "enemies": [
@@ -20200,7 +20032,7 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 82,
+                        "model_id": 80,
                         "room_x": 0,
                         "room_y": 3,
                         "enemies": [],
@@ -20264,7 +20096,7 @@
                     },
                     {
                         "room_id": 5,
-                        "model_id": 83,
+                        "model_id": 81,
                         "room_x": 1,
                         "room_y": 1,
                         "enemies": [],
@@ -20284,7 +20116,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 79,
+                        "model_id": 77,
                         "room_x": 0,
                         "room_y": 4,
                         "enemies": [
@@ -20320,7 +20152,7 @@
                     },
                     {
                         "room_id": 7,
-                        "model_id": 30,
+                        "model_id": 29,
                         "room_x": 1,
                         "room_y": 2,
                         "enemies": [
@@ -20351,7 +20183,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 95,
+                        "model_id": 93,
                         "room_x": 0,
                         "room_y": 5,
                         "enemies": [
@@ -20409,7 +20241,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 68,
+                        "model_id": 67,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [
@@ -20440,7 +20272,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 6,
                         "enemies": [
@@ -20505,7 +20337,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 2,
                         "room_y": 6,
                         "enemies": [
@@ -20535,7 +20367,7 @@
                     },
                     {
                         "room_id": 14,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 3,
                         "room_y": 6,
                         "enemies": [
@@ -20580,7 +20412,7 @@
                     },
                     {
                         "room_id": 15,
-                        "model_id": 70,
+                        "model_id": 69,
                         "room_x": 2,
                         "room_y": 2,
                         "enemies": [],
@@ -20628,7 +20460,7 @@
                     },
                     {
                         "room_id": 17,
-                        "model_id": 26,
+                        "model_id": 25,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [],
@@ -20679,7 +20511,7 @@
                     },
                     {
                         "room_id": 19,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 5,
                         "room_y": 6,
                         "enemies": [
@@ -20715,7 +20547,7 @@
                     },
                     {
                         "room_id": 20,
-                        "model_id": 72,
+                        "model_id": 71,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -20754,7 +20586,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [
@@ -20837,7 +20669,7 @@
                 "rooms": [
                     {
                         "room_id": 0,
-                        "model_id": 29,
+                        "model_id": 28,
                         "room_x": 0,
                         "room_y": 0,
                         "enemies": [],
@@ -20888,7 +20720,7 @@
                     },
                     {
                         "room_id": 2,
-                        "model_id": 110,
+                        "model_id": 109,
                         "room_x": 1,
                         "room_y": 0,
                         "enemies": [
@@ -20933,7 +20765,7 @@
                     },
                     {
                         "room_id": 3,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 2,
                         "room_y": 0,
                         "enemies": [
@@ -20978,10 +20810,20 @@
                     },
                     {
                         "room_id": 4,
-                        "model_id": 86,
+                        "model_id": 84,
                         "room_x": 0,
                         "room_y": 2,
-                        "enemies": [],
+                        "enemies": [
+                            {
+                                "type": 6,
+                                "x": 14.0,
+                                "y": 4.0,
+                                "range_min": 0.0,
+                                "range_max": 0.0,
+                                "speed": 1.0,
+                                "dir": 1
+                            }
+                        ],
                         "lamps": [],
                         "bottom_band": false,
                         "bottom_r": 0,
@@ -20994,63 +20836,11 @@
                                 1,
                                 1
                             ]
-                        ],
-                        "feature_cells": [
-                            [
-                                2,
-                                0,
-                                12
-                            ],
-                            [
-                                2,
-                                1,
-                                12
-                            ],
-                            [
-                                2,
-                                2,
-                                12
-                            ],
-                            [
-                                2,
-                                3,
-                                12
-                            ],
-                            [
-                                2,
-                                4,
-                                12
-                            ],
-                            [
-                                2,
-                                5,
-                                12
-                            ],
-                            [
-                                2,
-                                6,
-                                12
-                            ],
-                            [
-                                2,
-                                7,
-                                12
-                            ],
-                            [
-                                2,
-                                8,
-                                12
-                            ],
-                            [
-                                2,
-                                9,
-                                12
-                            ]
                         ]
                     },
                     {
                         "room_id": 5,
-                        "model_id": 16,
+                        "model_id": 15,
                         "room_x": 2,
                         "room_y": 1,
                         "enemies": [],
@@ -21077,7 +20867,7 @@
                     },
                     {
                         "room_id": 6,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 3,
                         "room_y": 1,
                         "enemies": [
@@ -21138,7 +20928,7 @@
                     },
                     {
                         "room_id": 8,
-                        "model_id": 17,
+                        "model_id": 16,
                         "room_x": 3,
                         "room_y": 3,
                         "enemies": [],
@@ -21164,7 +20954,7 @@
                     },
                     {
                         "room_id": 9,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 3,
                         "room_y": 4,
                         "enemies": [
@@ -21209,7 +20999,7 @@
                     },
                     {
                         "room_id": 10,
-                        "model_id": 115,
+                        "model_id": 114,
                         "room_x": 4,
                         "room_y": 4,
                         "enemies": [
@@ -21254,7 +21044,7 @@
                     },
                     {
                         "room_id": 11,
-                        "model_id": 16,
+                        "model_id": 15,
                         "room_x": 4,
                         "room_y": 1,
                         "enemies": [],
@@ -21281,19 +21071,10 @@
                     },
                     {
                         "room_id": 12,
-                        "model_id": 17,
+                        "model_id": 16,
                         "room_x": 4,
                         "room_y": 5,
                         "enemies": [
-                            {
-                                "type": 6,
-                                "x": 16.0,
-                                "y": 7.0,
-                                "range_min": 0.0,
-                                "range_max": 0.0,
-                                "speed": 1.0,
-                                "dir": 1
-                            },
                             {
                                 "type": 4,
                                 "x": 10.0,
@@ -21320,7 +21101,7 @@
                     },
                     {
                         "room_id": 13,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 5,
                         "room_y": 5,
                         "enemies": [
@@ -21443,7 +21224,7 @@
                     },
                     {
                         "room_id": 18,
-                        "model_id": 111,
+                        "model_id": 110,
                         "room_x": 4,
                         "room_y": 6,
                         "enemies": [
@@ -21499,7 +21280,7 @@
                     },
                     {
                         "room_id": 20,
-                        "model_id": 78,
+                        "model_id": 76,
                         "room_x": 4,
                         "room_y": 0,
                         "enemies": [
@@ -21521,7 +21302,7 @@
                     },
                     {
                         "room_id": 21,
-                        "model_id": 112,
+                        "model_id": 111,
                         "room_x": 2,
                         "room_y": 3,
                         "enemies": [
