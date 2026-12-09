@@ -1944,8 +1944,12 @@ SetupScorePointers:
     lda #<DigitGfx+96          ; glyph 12 = V
     sta scorePtr2
     lda #0                     ; hundreds '0'
-    sta scorePtr3
     ldx Level                  ; 0-based; tables hold the 1-based number's digits * 8
+    cpx #32                    ; the attract demo room has no number: "LV" alone (user 2026-12-09: "Lv0")
+    bne .LvHun
+    lda #80                    ; glyph 10 = blank
+.LvHun:
+    sta scorePtr3
     lda LvOnes8,X              ; (a div-10 loop cost +12c per tens digit: level 20's
     sta scorePtr5              ;  banner ran a whole scanline long, 273-line frames)
     lda LvTens8,X

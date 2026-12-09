@@ -1096,8 +1096,9 @@ LoadLevelB2:
     ror RoomExits               ;   are re-derived by SetRoomExits at the top of EnterRoomB2
     nop
     ELSE
-    lsr RoomExits               ; b7 = 0: A
-    asl RoomExits
+    lsr RoomExits               ; b7 = 0: A (b0/b1 are re-derived by SetRoomExits). The old `lsr` + `asl` pair
+    nop                         ;   put b7 straight back: after a B level (or the demo room) the next A level's
+    nop                         ;   EnterRoom stub ran in B and loaded a garbage room (user 2026-12-09)
     ENDIF
     jmp LF_TailSwap             ; bank0: EnterRoom + placement + jmp DropArm
     RSTUB EnterRoom, EnterRoomB2
