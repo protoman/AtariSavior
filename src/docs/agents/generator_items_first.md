@@ -149,8 +149,8 @@ objects, door rooms (no cell / key inside), no ground in the strip's own band.
 - Packs far from the strip where the player runs dry make the detour cost a whole timer (level 27: ~60 s of
   walking, and every strip crossed on the way re-closes). `PlanBombPacks` now sorts the hosts by room-grid
   distance to the strip where the carry runs out (`crossed[carry-3+2*packs]`) instead of "nearest the start".
-- Open: `stage_reach.bomb_demand` still models a pack as +2 at any time; it should apply the <= 2 rule and charge
-  the detour's strip crossings.
+- Done: `stage_reach.bomb_demand(..., with_supply=True)` walks the cheapest play cell by cell, takes the cells where
+  the player holds <= 2 bombs, and values each pack at 2 minus the strips of its round trip from the nearest such cell.
 
 ## State 2026-12-09 (night run end)
 

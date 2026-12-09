@@ -483,7 +483,7 @@ def pack_nodes(level, models):
     return out
 
 
-def bomb_demand(level, models):
+def bomb_demand(level, models, with_supply=False):
     """The bombs a whole play needs: start -> key -> extra miners (cheapest order) -> the miner, counting
     every strip crossing (a blown strip closes again when the player re-enters the room). None = a leg has
     no route. The supply is BOMB_CARRY + PACK_BOMBS per bomb pack."""
@@ -499,8 +499,9 @@ def bomb_demand(level, models):
                 key = (i, min(3, int(round(e["y"] * 12)) // 36), min(19, (int(round(e["x"])) * 4 + 3) // 8))
     goal = (level["miner_room"], min(3, int(level["miner_y"] * 12) // 36), min(19, int(level["miner_x"])))
 
-    def costs(src, tgts):
+    def costs(src, tgts, full=False):
         best = {src: 0}
+        par = {}
         pq = [(0, src)]
         while pq:
             c, n = heapq.heappop(pq)
@@ -527,14 +528,29 @@ def bomb_demand(level, models):
                 cc = c + (1 if (nb, nf) in gb else 0)
                 if best.get((nr, nb, nf), 99) > cc:
                     best[(nr, nb, nf)] = cc
+                    par[(nr, nb, nf)] = n
                     heapq.heappush(pq, (cc, (nr, nb, nf)))
+        if full:
+            return best, par
         return {t: best.get(t) for t in tgts}
+
+    def route_cells(a, b):
+        """The cells of a cheapest a -> b path (strips counted), a first."""
+        best, par = costs(a, (), True)
+        if b not in best:
+            return None
+        out = [b]
+        while out[-1] != a:
+            out.append(par[out[-1]])
+        return out[::-1]
 
     s = level["start_room"]
     start = (s, 0, next((f for f in (4, 3, 5, 2, 6, 7, 8, 9) if grids[s][0][0][f]), 4))
-    nodes = [start] + list(extras) + [goal] + ([key] if key else [])
+    packs = pack_nodes(level, models)
+    nodes = [start] + list(extras) + [goal] + ([key] if key else []) + list(packs)
     cm = {a: costs(a, nodes) for a in nodes}
     bestt = None
+    bestseq = None
     for perm in itertools.permutations(extras):
         seq = [start] + ([key] if key else []) + list(perm) + [goal]
         tot = 0
@@ -545,8 +561,32 @@ def bomb_demand(level, models):
                 break
             tot += v
         if tot is not None and (bestt is None or tot < bestt):
-            bestt = tot
-    return bestt
+            bestt, bestseq = tot, seq
+    if not with_supply:
+        return bestt
+    # A pack shows only while the player holds <= 2 bombs when the room loads (bank6 EBLCellCheck), so it is
+    # fetched from the point where the carry has run down, and every strip on the way there and back costs a bomb.
+    supply = BOMB_CARRY
+    if bestseq is not None:
+        # walk the cheapest play cell by cell: the cells where the player holds <= 2 bombs are where a pack
+        # can be taken; a strip on the pack's way there and back costs a bomb again
+        spent, dry_cells = 0, []
+        for a, b in zip(bestseq, bestseq[1:]):
+            cells = route_cells(a, b) or []
+            for u, v in zip(cells, cells[1:]):
+                if v in grids[v[0]][2]:
+                    continue
+                if (v[1], v[2]) in grids[v[0]][1]:
+                    spent += 1
+            for v in cells:
+                if spent >= BOMB_CARRY - 2:
+                    dry_cells.append(v)
+        for p in packs:
+            dist, _par = costs(p, (), True)
+            ds = [dist[v] for v in dry_cells if v in dist]
+            if ds:
+                supply += max(0, PACK_BOMBS - 2 * min(ds))
+    return bestt, supply
 
 
 def problems(stage):
@@ -594,11 +634,10 @@ def problems(stage):
                 out.append(f"level {n}: the route needs {bombs} bombs (carry {BOMB_CARRY}) but only {have} of "
                            f"the {need} bomb pack(s) it needs are reachable with {BOMB_CARRY} bombs")
                 continue
-            demand = bomb_demand(lv, models)
-            supply = BOMB_CARRY + PACK_BOMBS * len(packs)
+            demand, supply = bomb_demand(lv, models, True)
             if demand is not None and demand > supply:
                 out.append(f"level {n}: a whole play (key, extra miners, miner; a blown strip closes again) needs "
-                           f"{demand} bombs but the player has {supply} (carry {BOMB_CARRY} + {len(packs)} pack(s))")
+                           f"{demand} bombs but the player has {supply} (carry {BOMB_CARRY} + {len(packs)} pack(s), each +{PACK_BOMBS} less the strips of its detour from where the carry runs down)")
                 continue
             seg = route_segments(lv, models)
             if seg is None:
