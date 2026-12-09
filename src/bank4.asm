@@ -82,8 +82,10 @@ SkBuf       = $C3               ; 12 bytes = PF0Buf..PF2Buf (rebuilt by the room
 ;   32 checksum = $A5 eor bytes 0-31
 ; BoardBuf and NameBuf are scratch that is dead on the screens that use them (game over, the title's
 ; scoreboard after the demo): the room is reloaded afterwards. Score = ScoreTh/Hu/Te.
+; Op 12 (what LoseLife calls) chains them: load, rank, name entry, insert, save, then op 3's restart.
 ; Ops 9 and 10 run the bank3 SCREENS (board.inc): 9 = the scoreboard (BoardBuf loaded by op 5 first),
-; 10 = the GAME OVER name entry (NameBuf out). They do no I2C and return C=0.
+; 10 = the GAME OVER name entry (NameBuf out). They do no I2C and return C=0. The title's attract demo
+; ends with BMode = 1 (trans.inc DHend): load, show the scoreboard, put the title back (DHabortR).
 SK_BADDR_H  = $7F               ; board block $7F80 (the run record is at $7FE0)
 SK_BADDR_L  = $80
 BOARD_LEN   = 33
@@ -329,30 +331,8 @@ SkService:
     jmp SkTitle                 ; 4 = the title's score window
 .SkGO:
     jmp SkWriter                ; 3 = game over
-.SkBoard:                       ; X = op - 4 (>= 1): the SCOREBOARD ops 5-8 (below SkTitle)
-    dex
-    bne .SkB6
-    jmp SkBoardLoad             ; 5
-.SkB6:
-    dex
-    bne .SkB7
-    jmp SkBoardSave             ; 6
-.SkB7:
-    dex
-    bne .SkB8
-    jmp SkBoardRank             ; 7
-.SkB8:
-    dex
-    bne .SkB9
-    jmp SkBoardInsert           ; 8
-.SkB9:
-    dex
-    bne .SkB10
-    ldx #0                      ; 9 = the scoreboard
-    jmp BoardStub
-.SkB10:
-    ldx #1                      ; 10 = the name entry
-    jmp BoardStub
+.SkBoard:
+    jmp SkBoardDispatch         ; the scoreboard ops 5-12 live with their code (below SkTitle)
 
 
 SkBoot:
@@ -526,6 +506,43 @@ SkTitle:
 ;   8 BOARD_INSERT put NameBuf + the score into that rank, the lower entries move down (the 5th falls
 ;                  off). C=1 when the score does not qualify. No I2C: BOARD_SAVE writes it
 ; ------------------------------------------------------------------------------
+SkBoardDispatch:                       ; X = op - 4 (>= 1): the SCOREBOARD ops 5-11 (below SkTitle)
+    dex
+    bne .SkB6
+    lda #0
+    sta BMode
+    jmp SkBoardLoad             ; 5
+.SkB6:
+    dex
+    bne .SkB7
+    jmp SkBoardSave             ; 6
+.SkB7:
+    dex
+    bne .SkB8
+    jmp SkBoardRank             ; 7
+.SkB8:
+    dex
+    bne .SkB9
+    jmp SkBoardInsert           ; 8
+.SkB9:
+    dex
+    bne .SkB10
+    lda #0
+    sta BMode
+    ldx #0                      ; 9 = the scoreboard
+    jmp BoardStub
+.SkB10:
+    dex
+    bne .SkB11
+    lda #0
+    sta BMode
+    ldx #1                      ; 10 = the name entry
+    jmp BoardStub
+.SkB11:
+    lda #2
+    sta BMode                   ; 11/12 = GAME OVER with the scoreboard: load, rank, name entry, insert, save, op 3
+    jmp SkBoardLoad
+
 SkBoardChk:                     ; A = $A5 eor BoardBuf[0..31]
     lda #$A5
     ldy #BOARD_CHK-1
@@ -589,10 +606,27 @@ SkBoardLoad:
     tax
     bcs .SbNm
 .SbOk:
+    lda BMode
+    beq .SbPlain
+    lda #0                      ; chain modes: release the bus (SkRelease would return to the caller)
+    sta SWACNT
+    lda BMode
+    cmp #2
+    beq .SbRank
+    ldx #0                      ; 1 = the title: show the scoreboard
+    jmp BoardStub
+.SbRank:
+    jsr SkRank                  ; 2 = game over: does the score make the top 5?
+    bcc .SbName
+    jmp SkChainEnd
+.SbName:
+    ldx #1                      ; yes: the name entry screen
+    jmp BoardStub
+.SbPlain:
     jmp SkOk
 .SbAbsent:
     jsr SkStop
-    jmp SkNothing
+    jmp SkNothingB
 
 SkBoardSave:
     lda #$42
@@ -631,8 +665,13 @@ SkBoardSave:
     bne .SbPoll
 .SbWfail:
     jsr SkStop
-    jmp SkNothing
+    jmp SkNothingB
 .SbWdone:
+    lda BMode
+    cmp #2
+    bne .SbWplain
+    jmp SkChainEnd              ; game over chain: the board is saved, now the run restarts
+.SbWplain:
     jmp SkOk
 
 SkBoardRank:
@@ -678,7 +717,7 @@ SkRank:
 SkBoardInsert:
     jsr SkRank
     bcc .SiGo
-    jmp SkNothing
+    jmp SkNothingB
 .SiGo:
     txa
     clc
@@ -703,7 +742,13 @@ SkBoardInsert:
     sta BoardBuf+6,x
     lda ScoreTe
     sta BoardBuf+7,x
+    lda BMode
+    cmp #2
+    bne .SiOut
+    jmp SkBoardSave             ; game over chain: write the board next
+.SiOut:
     jmp SkOk
+
 
 ; ---- the SHAPE STEP of the room load (moved from bank3 2026-11-10, from bank7 to bank4 (the models share bank4) 2026-11-14) ------------------
 ; bank3 B3RoomBlocks (at $F453) does `sta BK_MODELS`; the next fetch (+3) is the jmp below.
@@ -1048,18 +1093,41 @@ M1OffTab:                       ; MetaA b0 -> M1 x-offset.
     .byte $ff, $4f              ; B3StageBand has the twin.
 
 ; ---- scoreboard screens (bank3 board.inc): the bank4 halves of the two bank-switch stubs ----
-;   enter: `sta BK_GAMEPLAY` at $FF00 (bank3 serves `jmp BoardMain` at $FF03, X = the screen)
-;   back:  bank3 runs `sta BK_SAVE` at $FF08, the fetch at $FF0B is this bank's `jmp BoardBack`
-    .ds $FF00 - *, 0
+;   enter: `sta BK_GAMEPLAY` at $FF40 (bank3 serves `jmp BoardMain` at $FF43, X = the screen)
+;   back:  bank3 runs `sta BK_SAVE` at $FF48, the fetch at $FF4B is this bank's `jmp BoardBack`
+    .ds $FF40 - *, 0
 BoardEnter:
     sta BK_GAMEPLAY
-    .ds $FF0B - *, 0
+    .ds $FF4B - *, 0
     jmp BoardBack
 BoardStub:
     jmp BoardEnter
 BoardBack:
+    lda BMode
+    beq .BbOut
+    cmp #1
+    bne .BbChain
+    jmp DHabortR                ; the title: the demo's end state (the screens trashed the RAM except Level)
+.BbChain:
+    jmp SkBoardInsert           ; game over: the name is in NameBuf: insert, save, restart
+.BbOut:
     clc
     jmp ReturnPad
+
+; Routes out of the board ops by BMode: 0 = a plain op (C=1 to the caller), 1 = the title (no board: just
+; put the title back), 2 = game over chain (the run restarts anyway, as op 3 does).
+SkNothingB:
+    lda BMode
+    beq .SnPlain
+    cmp #1
+    bne SkChainEnd
+    jmp DHabortR
+.SnPlain:
+    jmp SkNothing
+SkChainEnd:
+    lda #3
+    sta SkN                     ; (the screens trashed it) op 3: erase the save, keep the high score, restart
+    jmp SkWriter
 
     .ds $FFEC - *, 0
     sta BK_EXTRAS                   ; twin of bank0's HotOverlapFlag (the extras bank serves the jmp at $FFEF)

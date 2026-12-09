@@ -55,6 +55,7 @@ for need in ("StartFrame", "LoseLife"):
 if "SkService" not in L4:
     sys.exit("frozen bank4 has no SkService")
 PC_STARTFRAME = L0["StartFrame"]
+PC_BOARD = parse_labels(FROZEN / "bank3.lst", {"BoardFrameLoop"})["BoardFrameLoop"]   # the scoreboard screens' frame loop
 
 
 GAMES = []
@@ -77,6 +78,8 @@ class Game:
             self.chip.mem[BASE:BASE + 12] = chip_mem
         self.mpu = MPU(memory=self)
         self.frame = -1
+        self.board_frames = 0         # frames of the scoreboard screens (they run their own loop)
+        self.board_fire = False       # press FIRE in them (the name entry needs three presses)
         self.min_sp_sk = 0xFF         # lowest SP while bank4 runs
         self.sk_calls = 0
 
@@ -126,6 +129,10 @@ class Game:
     # ---- driving -----------------------------------------------------------
     def step(self):
         prev_bank = self.bank
+        if self.bank == 3 and self.mpu.pc == PC_BOARD:
+            self.board_frames += 1
+            if self.board_fire:           # the name entry: FIRE for 2 frames of every 6 (3 letters accepted: AAA)
+                self.inpt4 = 0x00 if self.board_frames % 6 in (3, 4) else 0x80
         self.mpu.step()
         if self.bank == 4:
             self.min_sp_sk = min(self.min_sp_sk, self.mpu.sp)
@@ -284,11 +291,17 @@ def main() -> int:
     g.until(lambda: g.ram[DROPT] == 0, 240, "the next stage's drop-in")
     # game over: LoseLife with no lives left (entered like a death)
     g.ram[LIVES] = 0
+    g.board_fire = True
     g.next_frame()
     g.mpu.pc = L0["LoseLife"]
     g.mpu.sp = 0xFD
     g.ram[0x7F], g.ram[0x7E] = 0x01, 0x00        # a harmless return address
     g.until(lambda: g.title_shown() and g.bank == 0, 120, "the restart at the title")
+    g.inpt4 = 0x80
+    assert g.board_frames >= 12, f"game over with a top-5 score must show the name entry ({g.board_frames} frames)"
+    blk = bytes(g.chip.mem[0x7F80:0x7F80 + 33])
+    assert blk[:2] == b"\x42\x01" and blk[2:8] == bytes([0, 0, 0, 0x00, 0x19, 0x00]), (
+        f"the scoreboard must hold AAA 001900 first: {blk.hex()}")
     assert g.record() == make_record(0, 1, 3, 0, 1900), (
         f"game over must erase the save and keep the high score: {g.record().hex()}")
     # (game over keeps the level just played, user 2026-11-11; the title shows the stage number
@@ -313,6 +326,45 @@ def main() -> int:
     assert won[8:11] == bcd3(90000 + 50 * ticks), (
         f"the winner's score must become the high score: {won.hex()}")
     assert g.ram[LEVEL] == 0 and g.ram[LIVES] == 3 and g.score() == 1
+
+    # ---- G. the demo's end shows the scoreboard, then the title comes back --------------
+    L4s = parse_labels(FROZEN / "bank4.lst", {"DemoScript"})
+    scr = L4s["DemoScript"] - 0xF000
+    end = 0
+    while BANKS[4][scr + end] != 0:
+        end += 2                                   # the script is (duration, presses) pairs, 0 = the end
+
+    def demo_ends(chip_present):
+        h = Game(chip_present=chip_present, chip_mem=make_record(0, 3, 3, 0, 0))
+        if chip_present:
+            blk = bytearray(33)
+            blk[:2] = b"\x42\x01"
+            for i, (nm, sc) in enumerate((("ABC", 500), ("DEF", 400), ("GHI", 300), ("JKL", 200), ("MNO", 100))):
+                blk[2 + 6 * i:5 + 6 * i] = bytes(ord(c) - 65 for c in nm)
+                blk[5 + 6 * i:8 + 6 * i] = bcd3(sc)
+            c = 0xA5
+            for b in blk[:32]:
+                c ^= b
+            blk[32] = c
+            h.chip.mem[0x7F80:0x7F80 + 33] = blk
+        boot(h)
+        assert h.ram[LEVEL] == (3 if chip_present else 0)
+        title_level = h.ram[LEVEL]
+        h.ram[0x5D] = 0x40 | title_level           # DemoOn: the demo plays, remembering the title's stage
+        h.ram[LEVEL] = 32                          # DEMO_LEVEL
+        h.ram[DROPT] = 0
+        h.ram[0x5E], h.ram[0x5F] = end, 1          # DemoPos at the end marker, the step is over next frame
+        h.until(lambda: h.title_shown() and h.bank == 0 and h.ram[0x5D] == 0, 1500, "the title after the demo")
+        return h, title_level
+
+    h, lvl = demo_ends(True)
+    assert h.board_frames >= 360, f"the demo's end must show the scoreboard ({h.board_frames} frames)"
+    assert h.ram[LEVEL] == lvl and h.ram[0x5D] == 0, "the title's stage must come back after the scoreboard"
+    for _ in range(3):
+        h.next_frame()
+    assert h.title_shown(), "still on the title"
+    h, lvl = demo_ends(False)
+    assert h.board_frames == 0 and h.ram[LEVEL] == lvl, "no key: no scoreboard, the title at once"
 
     # ---- the stack stays inside the mirror while bank4 runs --------------------
     low = min(game.min_sp_sk for game in GAMES)

@@ -1054,31 +1054,32 @@
      24  f34e		       00 99	   BFirePrev  =	$99	; previous INPT4 D7
      25  f34e		       00 9a	   BColor     =	$9A	; colour of the row being drawn
      26  f34e
-     27  f34e		       00 07	   BOARD_ROWS =	7	; rows per screen (skipped rows are blank gaps)
-     28  f34e		       01 68	   BOARD_FRAMES =	360	; the scoreboard stays 6 s unless FIRE is pressed
-     29  f34e
-     30  f34e				  -	      IFNCONST	VSYNC
-     31  f34e				  -VSYNC      =	$00
-     32  f34e					      ENDIF
-     33  f34e				  -	      IFNCONST	HMCLR
-     34  f34e				  -HMCLR      =	$2B
-     35  f34e					      ENDIF
-     36  f34e				  -	      IFNCONST	INTIM
-     37  f34e				  -INTIM      =	$0284
-     38  f34e					      ENDIF
-     39  f34e				  -	      IFNCONST	TIM64T
-     40  f34e				  -TIM64T     =	$0296
-     41  f34e					      ENDIF
-     42  f34e				  -	      IFNCONST	AUDV0
-     43  f34e				  -AUDV0      =	$19
-     44  f34e				  -AUDV1      =	$1A
-     45  f34e					      ENDIF
-     46  f34e				  -	      IFNCONST	SWCHA
-     47  f34e				  -SWCHA      =	$0280
-     48  f34e					      ENDIF
-     49  f34e				  -	      IFNCONST	INPT4
-     50  f34e				  -INPT4      =	$0C
-     51  f34e					      ENDIF
+     27  f34e		       00 a4	   BMode      =	$A4	; 0 = plain op (9/10), 1 = op 11: scoreboard on the title, then put the title back
+     28  f34e		       00 07	   BOARD_ROWS =	7	; rows per screen (skipped rows are blank gaps)
+     29  f34e		       01 68	   BOARD_FRAMES =	360	; the scoreboard stays 6 s unless FIRE is pressed
+     30  f34e
+     31  f34e				  -	      IFNCONST	VSYNC
+     32  f34e				  -VSYNC      =	$00
+     33  f34e					      ENDIF
+     34  f34e				  -	      IFNCONST	HMCLR
+     35  f34e				  -HMCLR      =	$2B
+     36  f34e					      ENDIF
+     37  f34e				  -	      IFNCONST	INTIM
+     38  f34e				  -INTIM      =	$0284
+     39  f34e					      ENDIF
+     40  f34e				  -	      IFNCONST	TIM64T
+     41  f34e				  -TIM64T     =	$0296
+     42  f34e					      ENDIF
+     43  f34e				  -	      IFNCONST	AUDV0
+     44  f34e				  -AUDV0      =	$19
+     45  f34e				  -AUDV1      =	$1A
+     46  f34e					      ENDIF
+     47  f34e				  -	      IFNCONST	SWCHA
+     48  f34e				  -SWCHA      =	$0280
+     49  f34e					      ENDIF
+     50  f34e				  -	      IFNCONST	INPT4
+     51  f34e				  -INPT4      =	$0C
+     52  f34e					      ENDIF
 ------- FILE board.inc
      16  f34e
      17  f34e							; ---- static text rows (12 glyph indexes each) ---------------------------------------
@@ -1276,7 +1277,7 @@
     152  f6e7		       85 26		      sta	VDELP1
     153  f6e9		       85 04		      sta	NUSIZ0
     154  f6eb		       85 05		      sta	NUSIZ1
-    155  f6ed		       4c 08 ff 	      jmp	BoardLeave	; the `sta BK_SAVE` stub at $F9C8 (board_stubs.inc)
+    155  f6ed		       4c 48 ff 	      jmp	BoardLeave	; the `sta BK_SAVE` stub at $F9C8 (board_stubs.inc)
     156  f6f0
     157  f6f0
     158  f6f0							; ---- code -------------------------------------------------------------------------------
@@ -2323,15 +2324,15 @@
       0  fedb					      include	"board_tail.inc"
       1  fedb							; Scoreboard screens: the two bank-switch stubs of the bank3 half (bank4 has the other halves at the
       2  fedb							; same addresses; bank4 is the SaveKey bank that runs the board ops). Entering: bank4 `sta BK_GAMEPLAY`
-      3  fedb							; at $FF00, this bank's `jmp BoardMain` is fetched at $FF03. Leaving: `sta BK_SAVE` at $FF08,
-      4  fedb							; bank4's `jmp BoardBack` is fetched at $FF0B.
-      5  fedb		       00 00 00 00*	      .ds	$FF03 - *, 0
-      6  ff03		       4c 8a f3 	      jmp	BoardMain
-      7  ff06		       00 00		      .ds	$FF08 - *, 0
-      8  ff08				   BoardLeave
-      9  ff08		       8d f8 1f 	      sta	BK_SAVE
+      3  fedb							; at $FF40, this bank's `jmp BoardMain` is fetched at $FF43. Leaving: `sta BK_SAVE` at $FF48,
+      4  fedb							; bank4's `jmp BoardBack` is fetched at $FF4B.
+      5  fedb		       00 00 00 00*	      .ds	$FF43 - *, 0
+      6  ff43		       4c 8a f3 	      jmp	BoardMain
+      7  ff46		       00 00		      .ds	$FF48 - *, 0
+      8  ff48				   BoardLeave
+      9  ff48		       8d f8 1f 	      sta	BK_SAVE
 ------- FILE bank3.asm
-    930  ff0b		       00 00 00 00*	      .ds	$FFFA - *, 0
+    930  ff4b		       00 00 00 00*	      .ds	$FFFA - *, 0
     931  fffa		       00 f0		      .word.w	$F000
     932  fffc		       00 f0		      .word.w	$F000
     933  fffe		       00 f0		      .word.w	$F000

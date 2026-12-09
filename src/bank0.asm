@@ -3712,8 +3712,10 @@ LoseLife:
                                 ;   is abandoned - the run restarts, so no
                                 ;   frame can be deep enough to overflow the
                                 ;   SaveKey call
-    lda #3
-    jsr CallPad_SaveKey         ; erase the save, keep the high score, RESTART at
+    lda #12
+    jsr CallPad_SaveKey         ; SaveKey op 12 = GAME OVER with the SCOREBOARD (user 2026-12-09): when the
+                                ;   score is in the top 5 the GAME OVER screen takes a 3-letter name, then
+                                ;   it is op 3: erase the save, keep the high score, RESTART at
                                 ;   the title (0 points, 3 lives); never returns
 .LLStay:
     jmp DropArm                 ; same drop-in code: X/Y stay, fall from top

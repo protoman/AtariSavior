@@ -151,7 +151,7 @@ check(R("Level") == DEMO_LEVEL, f"demo plays in its own room (level {DEMO_LEVEL}
 check(R("DropTarget") != 0xFF, "title sentinel still set while the demo runs")
 
 # --- 2. the script ------------------------------------------------------------------
-seen = dict(bomb=False, laser=False, fly=False, walk=False, left=False, wall=False, kill=False, loop=0)
+seen = dict(bomb=False, laser=False, fly=False, walk=False, left=False, wall=False, kill=False, end=0)
 minx, maxx = 255, 0
 was_zero = False
 prev_dt = R("DropTarget")
@@ -160,9 +160,9 @@ last = None
 for _ in range(1600):
     nextframe()
     dt = R("DropTarget")
-    if prev_dt == 0 and dt != 0 and dt != 0xFF:
-        seen["loop"] += 1
-        check(last == (39, 0, 0), f"loop restart from X/Y/dir {last}, want (39, 0, 0)")
+    if dt == 0xFF and R("DemoOn") == 0 and prev_dt == 0:
+        seen["end"] += 1             # the script is over: back on the title (the scoreboard comes first with a key)
+        break
     prev_dt = dt
     if dt != 0:
         continue
@@ -189,7 +189,15 @@ for _ in range(1600):
 for k in ("bomb", "laser", "fly", "walk", "left", "wall", "kill"):
     check(seen[k], f"demo never showed: {k}")
 check(maxx - minx >= 15, f"demo moved only {maxx - minx} px")
-check(seen["loop"] >= 1, "demo script did not loop (no second drop-in)")
+check(seen["end"] == 1, "the demo must play once and return to the title (user 2026-12-09: then the scoreboard)")
+check(R("Level") == 5, f"the title's stage must come back after the demo (Level={R('Level')})")
+t = 0
+while t < 400 and not R("DemoOn"):
+    nextframe()                      # idle again: the next round starts after ~5 s
+    t += 1
+check(280 <= t <= 340, f"the demo must start again after the idle time ({t} frames)")
+for _ in range(20):
+    nextframe()
 
 # seamless loop: the frame before each restart the player is where the drop-in starts
 
@@ -252,4 +260,4 @@ if fails:
     print(f"test_attract: {len(fails)} FAIL")
     sys.exit(1)
 print(f"test_attract: OK (started after {started_at} idle frames; "
-      f"loops {seen['loop']}, x {minx}-{maxx})")
+      f"plays once then the title, x {minx}-{maxx})")

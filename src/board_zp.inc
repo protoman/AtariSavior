@@ -24,6 +24,7 @@ BTimerHi    = $98
 BFirePrev   = $99               ; previous INPT4 D7
 BColor      = $9A               ; colour of the row being drawn
 
+BMode       = $A4               ; 0 = plain op (9/10), 1 = op 11: scoreboard on the title, then put the title back
 BOARD_ROWS  = 7                 ; rows per screen (skipped rows are blank gaps)
 BOARD_FRAMES = 360              ; the scoreboard stays 6 s unless FIRE is pressed
 

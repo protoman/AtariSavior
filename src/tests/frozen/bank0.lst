@@ -4010,1003 +4010,1005 @@
    3712  fc8b							;   is abandoned - the run restarts, so no
    3713  fc8b							;   frame can be deep enough to overflow the
    3714  fc8b							;   SaveKey call
-   3715  fc8b		       a9 03		      lda	#3
-   3716  fc8d		       20 08 fc 	      jsr	CallPad_SaveKey	; erase the save, keep the high score, RESTART at
-   3717  fc90							;   the title (0 points, 3 lives); never returns
-   3718  fc90				   .LLStay
-   3719  fc90		       4c af fc 	      jmp	DropArm	; same drop-in code: X/Y stay, fall from top
-   3720  fc93							; (DropArm zeroes physics + laser, C=0 out)
-   3721  fc93
-   3722  fc93							; ------------------------------------------------------------------------------
-   3723  fc93							; CEH_Key — type-6 key pickup (docs/feature_tiles_plan.md Phase 5): latch
-   3724  fc93							; KeyHeld ($A7 b7) and mark the key slot dead so it vanishes, with NO life
-   3725  fc93							; loss. X = EnemyIndex (set by CheckEnemyHit). Post-pad leaf (bank0 pre-pad
-   3726  fc93							; is at its 1B limit); reached from CheckEnemyHit's type-6 dispatch by jmp
-   3727  fc93							; (out of `beq` range). KEY is one per level, so KeyHeld is a single bit.
-   3728  fc93							; LevelStartRoom b7 resets when LoadLevel rewrites $A7 (:1875) before its own
-   3729  fc93							; read at :1922, so no reader mask is needed; KeyHeld survives room changes
-   3730  fc93							; and normal deaths, resets on game-over reload.
-   3731  fc93							; ------------------------------------------------------------------------------
-   3732  fc93							; IsRoomDark / SetRoomDark + BitMaskTable moved to bank1 (leaf_move_plan B).
-   3733  fc93
-   3734  fc93							; ------------------------------------------------------------------------------
-   3735  fc93							; CheckBandTouch — overscan: if band on and sprite touches the water strip →
-   3736  fc93							; life. Strip = bottom ~12 lines of the cave (bottom_band_plan rule 2);
-   3737  fc93							; sprite origin RoomY >= 115 enters it (115 + 21 = 136 = the same feet
-   3738  fc93							; depth the 12-row sprite had at 125).
-   3739  fc93							; Same path as hot/enemy: lose life, then respawn 12 scanlines up (min 0).
-   3740  fc93							; Band color = VBLANK-staged RoomBandColor ($D2, PF1Buf[3] dead-row alias;
-   3741  fc93							; staged by the VBLANK fold from LevelEnemy+RoomNo*4+3 — a kernel-time fold
-   3742  fc93							; overruns the .WaterRow line). Read inlined here and in .WaterRow (0 = off).
-   3743  fc93							; ------------------------------------------------------------------------------
-   3744  fc93				   CheckBandTouch
-   3745  fc93		       a5 bc		      lda	RoomBandColor
-   3746  fc95		       f0 09		      beq	.CBTdone	; band off
-   3747  fc97		       a5 81		      lda	RoomY
-   3748  fc99		       c9 73		      cmp	#115	; feet (RoomY+21) reach 136 in the strip
-   3749  fc9b		       90 03		      bcc	.CBTdone	; above strip
-   3750  fc9d		       20 a1 fc 	      jsr	LoseLifeBand
-   3751  fca0				   .CBTdone
-   3752  fca0		       60		      rts
-   3753  fca1
-   3754  fca1							; ------------------------------------------------------------------------------
-   3755  fca1							; LoseLifeBand — life path + respawn just above the water strip.
-   3756  fca1							; The shift MUST happen BEFORE LoseLife: its stay path tail-jumps DropArm,
-   3757  fca1							; which freezes RoomY as the drop destiny. Shifting after the call was dead
-   3758  fca1							; code — a water death respawned at the death Y (inside the strip, >= 125) and
-   3759  fca1							; the player died again on landing, unable to fly out (user report 2026-10-21).
-   3760  fca1							; The shift is one tile (spec: -= 12, not the whole band): the band check
-   3761  fca1							; tests the sprite ORIGIN (RoomY >= 115), so 115 -> 103 clears the strip.
-   3762  fca1							; Tail-jmps LoseLife (never returns here): its exhausted path rts straight to
-   3763  fca1							; CheckBandTouch.
-   3764  fca1							; ------------------------------------------------------------------------------
-   3765  fca1				   LoseLifeBand
-   3766  fca1		       a5 81		      lda	RoomY
-   3767  fca3		       38		      sec
-   3768  fca4		       e9 0c		      sbc	#12	; one tile up
-   3769  fca6		       b0 02		      bcs	.LLBstore
-   3770  fca8		       a9 00		      lda	#0	; near the top: clamp at 0
-   3771  fcaa				   .LLBstore
-   3772  fcaa		       85 81		      sta	RoomY
-   3773  fcac		       4c 80 fc 	      jmp	LoseLife	; freezes this Y as DropTarget and drops in
-   3774  fcaf
-   3775  fcaf
-   3776  fcaf							; ------------------------------------------------------------------------------
-   3777  fcaf							; DropArm / DropStep — the ONE spawn drop-in (user rule: same code for every
-   3778  fcaf							; restart, only the destiny X/Y changes — X is already in RoomX, placed by the
-   3779  fcaf							; caller; Y is animated from the screen top down to it).
-   3780  fcaf							; Triggers: stage start / game over / level advance (LoadLevel tail),
-   3781  fcaf							; enemy/blast/timer/hot death (.LLStay, same position), water (LoseLifeBand,
-   3782  fcaf							; Y-12). All tail-call it -> zero added stack depth (sim_bomb_fuse guard).
-   3783  fcaf							;
-   3784  fcaf							; DropArm (A implied = current RoomY, C=0 out): freezes RoomY as DropTarget,
-   3785  fcaf							; starts the sprite at the top (RoomY=0), zeroes physics + laser state so
-   3786  fcaf							; descent is clean (LaserInput is skipped by the gate; beam gate forced 0).
-   3787  fcaf							;
-   3788  fcaf							; DropStep (runs instead of input/physics/collision while DropTarget != 0):
-   3789  fcaf							; 8.8 accumulator PlayerYSub += DropSpeedTable[DropTarget>>4]; carry ->
-   3790  fcaf							; inc RoomY; arrival (RoomY >= DropTarget) -> DropTarget = 0, normal control
-   3791  fcaf							; resumes next frame. Speed table = Y*256/(60+Y/2) sampled per 16px tier ->
-   3792  fcaf							; fall lasts ~60+Y/2 frames = 1.0-2.2 s (shallow start = quicker arrival).
-   3793  fcaf							; Tail-jumps to OverscanAudio: bomb/laser/input/physics/horizontal/hot/band/
-   3794  fcaf							; miner/enemy-hit/BombTick are all bypassed (enemies + bombs frozen 1-2 s,
-   3795  fcaf							; timer keeps running; bank1 UpdateJetSound hears DropTarget as throttle).
-   3796  fcaf							; ------------------------------------------------------------------------------
-   3797  fcaf				   DropArm
-   3798  fcaf		       a5 8a		      lda	DropTarget
-   3799  fcb1		       c9 fd		      cmp	#$FD
-   3800  fcb3		       b0 1e		      bcs	.DATitle	; sentinels $FF title / $FE tally → static
-   3801  fcb5							;   pose (real fall Y ≤ $BF → C=0 below; $FE
-   3802  fcb5							;   tally cleared to 0 by TallyWork before its
-   3803  fcb5							;   LoadLevel — same-size swap 2026-10-06)
-   3804  fcb5		       a5 81		      lda	RoomY
-   3805  fcb7		       85 8a		      sta	DropTarget
-   3806  fcb9		       a9 04		      lda	#4	; 1..7 = jet "burning": VBL flutter runs
-   3807  fcbb		       85 96		      sta	JetPower	;   (JP/8=0 keeps bank1 pitch at idle base)
-   3808  fcbd		       a9 00		      lda	#0
-   3809  fcbf		       85 81		      sta	RoomY
-   3810  fcc1		       85 95		      sta	PlayerYSub
-   3811  fcc3		       85 93		      sta	vyLo
-   3812  fcc5		       85 94		      sta	vyHi
-   3813  fcc7		       a5 c0		      lda	LaserState
-   3814  fcc9		       29 3c		      and	#LASER_DARK	; reset laser, keep rooms 4-7 dark (parity:
-   3815  fccb		       85 c0		      sta	LaserState	; EnemyRamD bits survive DropArm too)
-   3816  fccd		       a9 00		      lda	#0	; A out = 0 (DropArm contract, was sta LaserState)
-   3817  fccf		       85 83		      sta	LaserX
-   3818  fcd1		       18		      clc
-   3819  fcd2		       60		      rts
-   3820  fcd3				   .DATitle
-   3821  fcd3							; Title: player already placed at level start by LoadLevel. Hide all
-   3822  fcd3							; GRP1 objects (EnemyCount=0 → SelectActiveObject's no-object path
-   3823  fcd3							; blanks ObjBase/ObjTop) and drop the miner slot so SELECT/RESET reloads
-   3824  fcd3							; refresh them via EnterRoom. HUD score = level+1 ("000001" = level 0).
-   3825  fcd3		       a9 00		      lda	#0
-   3826  fcd5		       85 b3		      sta	EnemyCount
-   3827  fcd7		       a9 ff		      lda	#$FF
-   3828  fcd9		       85 a4		      sta	LevelMinerRoom	; ROOM_NONE: no miner slot, no pickup
-   3829  fcdb							; Preview seat (user 2026-10-24): the title draws the REAL cave in band 0
-   3830  fcdb							; and seats the player 6 px down from the very top, so his head is not
-   3831  fcdb							; clipped by the top of the screen (RoomY = 0 cut it). (RoomY = 36 put him
-   3832  fcdb							; inside band 1's wall: the playfield has priority over sprites, so he
-   3833  fcdb							; showed as a sliver.)
-   3834  fcdb		       a9 06		      lda	#6
-   3835  fcdd		       85 81		      sta	RoomY
-   3836  fcdf							; No beam on the title: band 0 is the CAVE .Line now, which re-enables
-   3837  fcdf							; ENAM0 from PlayerColTable bit1 & LaserState. Clear held+gate (b7/b1) only —
-   3838  fcdf							; LASER_KEEP keeps b0 and the rooms 4-7 dark mask, so a dark-room
-   3839  fcdf							; preview still renders dark.
-   3840  fcdf		       a5 c0		      lda	LaserState
-   3841  fce1		       29 3d		      and	#LASER_KEEP
-   3842  fce3		       85 c0		      sta	LaserState
-   3843  fce5		       a5 a3		      lda	Level
-   3844  fce7		       18		      clc
-   3845  fce8		       69 01		      adc	#1	; 1-based level number (the title SELECT)
-   3846  fcea		       20 31 fa 	      jsr	TitleBcd	; A → packed BCD in ScoreTe (bank0 fill)
-   3847  fced		       a9 00		      lda	#0
-   3848  fcef		       85 f3		      sta	ScoreTh
-   3849  fcf1		       85 f4		      sta	ScoreHu
-   3850  fcf3		       18		      clc
-   3851  fcf4		       60		      rts
-   3852  fcf5
-   3853  fcf5				   DropStep
-   3854  fcf5		       a5 8a		      lda	DropTarget
-   3855  fcf7		       f0 28		      beq	.DSdone	; idle (target 0 = nothing to fall)
-   3856  fcf9		       c9 ff		      cmp	#$FF
-   3857  fcfb		       f0 27		      beq	TitleWork	; merged title = stage preview + level select
-   3858  fcfd		       c9 fe		      cmp	#$FE
-   3859  fcff		       d0 03		      bne	.DSfall
-   3860  fd01		       4c 9c fe 	      jmp	TallyWork	; level-bonus tally sentinel (bank2 step)
-   3861  fd04				   .DSfall
-   3862  fd04		       4a		      lsr
-   3863  fd05		       4a		      lsr
-   3864  fd06		       4a		      lsr
-   3865  fd07		       4a		      lsr
-   3866  fd08		       a8		      tay
-   3867  fd09		       b9 ec f9 	      lda	DropSpeedTable,y
-   3868  fd0c		       18		      clc
-   3869  fd0d		       65 95		      adc	PlayerYSub
-   3870  fd0f		       85 95		      sta	PlayerYSub
-   3871  fd11		       90 0e		      bcc	.DSdone	; subpixel: no whole pixel yet this frame
-   3872  fd13		       e6 81		      inc	RoomY
-   3873  fd15		       a5 81		      lda	RoomY
-   3874  fd17		       c5 8a		      cmp	DropTarget
-   3875  fd19		       90 06		      bcc	.DSdone
-   3876  fd1b		       a9 00		      lda	#0
-   3877  fd1d		       85 8a		      sta	DropTarget	; arrived — input/physics resume next frame
-   3878  fd1f		       85 96		      sta	JetPower	; clean resume (no phantom thrust hop)
-   3879  fd21				   .DSdone
-   3880  fd21		       4c 2b f3 	      jmp	OverscanAudio	; rejoin past physics/collision (no rts)
-   3881  fd24
-   3882  fd24							; DropSpeedTable moved to the pre-pad free region ($F9FB) — post-pad before
-   3883  fd24							; the $FDE1 pin was full (bugs.md #1 Hover needs the room). Read is abs,Y, so
-   3884  fd24							; its address is irrelevant to DropStep.
-   3885  fd24
-   3886  fd24							; ------------------------------------------------------------------------------
-   3887  fd24							; TitleWork — merged title/level-select screen (DropTarget = $FD sentinel,
-   3888  fd24							; dispatched from DropStep every frame). The TitleKernel shows the logo, the
-   3889  fd24							; selected level number (digits band) and the credits; the theme plays here.
-   3890  fd24							; No gravity/enemies/sound beyond the music (frame is title-owned; timer
-   3891  fd24							; frozen). SELECT cycles Level, RESET starts the game at the selected level.
-   3892  fd24							; Joystick (2026-11): UP = SELECT, DOWN = level-1, FIRE = RESET (bank1 TitleSelect).
-   3893  fd24							;   SELECT (SWCHB b1, active-low EDGE) → jsr TitleSelect (fill): level+1,
-   3894  fd24							;	    wrap → 000001, reload room 0 (swallow removed 2026-10-07, 8b —
-   3895  fd24							;	    the intro exit ate the first press and made #2 read as dead)
-   3896  fd24							;   RESET  (SWCHB b0, active-low EDGE) → score 000000, LoadLevel tail arms
-   3897  fd24							;	    the real drop-in → gameplay starts
-   3898  fd24							; ($FD reaches here directly — merged title, 2026-10-19.)
-   3899  fd24							; StepsLeft = previous SWCHB sample (physics is skipped on title, so it is
-   3900  fd24							; title-owned; the first play frame rewrites it as the step budget).
-   3901  fd24							; Console switches are read again after any jsr (LoadLevel clobbers X/Y/A).
-   3902  fd24							; ------------------------------------------------------------------------------
-   3903  fd24				   TitleWork
-   3904  fd24		       a9 04		      lda	#4
-   3905  fd26		       20 08 fc 	      jsr	CallPad_SaveKey	; stage number <-> high score in the HUD score window
-   3906  fd29							;   (here DropTarget is still $FF: a RESET below
-   3907  fd29							;   zeroes the score; the op does no I2C)
-   3908  fd29							; --- SELECT/UP/DOWN edge + RESET/FIRE edge (TitleSelect, bank1) ---
-   3909  fd29							;     It samples console + joystick, stores the sample in StepsLeft for
-   3910  fd29							;     next frame's edges, and returns A != 0 for a RESET/FIRE start edge,
-   3911  fd29							;     else A = 0 with C = level changed (Z/C survive the pad).
-   3912  fd29		       20 4f fc 	      jsr	CallPad_TitleSelect
-   3913  fd2c		       d0 08		      bne	.TWstart
-   3914  fd2e		       90 18		      bcc	.TWrstDone	; C=0: no edge
-   3915  fd30		       20 20 fc 	      jsr	LoadLevel	; preview + HUD score follow the selected level
-   3916  fd33		       4c 48 fd 	      jmp	.TWrstDone
-   3917  fd36				   .TWstart
-   3918  fd36		       a9 00		      lda	#0
-   3919  fd38		       85 8a		      sta	DropTarget	; leave title → LoadLevel tail arms real fall
-   3920  fd3a		       85 f3		      sta	ScoreTh	; gameplay score starts at 000000
-   3921  fd3c		       85 f4		      sta	ScoreHu
-   3922  fd3e		       85 f5		      sta	ScoreTe
-   3923  fd40		       a9 01		      lda	#1
-   3924  fd42		       20 08 fc 	      jsr	CallPad_SaveKey	; SaveKey RESUME: on the saved stage, lives +
-   3925  fd45							;   score := the saved ones (before LoadLevel,
-   3926  fd45							;   which rebuilds the buffers the op borrows)
-   3927  fd45		       20 20 fc 	      jsr	LoadLevel
-   3928  fd48				   .TWrstDone
-   3929  fd48							; --- Frame audio: ch0 silenced by UpdateBombSound (BombSnd=0); jet
-   3930  fd48							;     channel force-muted here — UpdateJetSound is skipped because
-   3931  fd48							;     $FF would read as "falling" and buzz; laser skipped (LaserState
-   3932  fd48							;     = 0, AUDV0 covered above). ---
-   3933  fd48				   TitleTailAudio		; tail: TitleWork falls in (no rts)
-   3934  fd48		       a5 8a		      lda	DropTarget	; merged title ($FF): music owns AUD0/AUD1,
-   3935  fd4a		       c9 ff		      cmp	#$FF	;   no bomb fuse/tick on title frames
-   3936  fd4c		       f0 0e		      beq	.TWmusic
-   3937  fd4e		       d0 03		      bne	.TWnoTick	;   BombTick's blast side effects on titles
-   3938  fd50		       20 85 f5 	      jsr	BombTick
-   3939  fd53				   .TWnoTick
-   3940  fd53		       20 fc fb 	      jsr	CallPad_UpdateBombSound
-   3941  fd56		       a9 00		      lda	#0
-   3942  fd58		       85 1a		      sta	AUDV1
-   3943  fd5a		       f0 03		      beq	.TWwait	; A=0 -> always taken
-   3944  fd5c				   .TWmusic		; title: music wins the audio regs
-   3945  fd5c		       20 55 fc 	      jsr	CallPad_MusicTick	;   wins the audio registers every frame
-   3946  fd5f				   .TWwait
-   3947  fd5f		       4c 58 fc 	      jmp	CallPad_Transition	; bank5 DemoHook: attract-mode idle count, then it
-   3948  fd62							;   waits out the title's INTIM and `jmp StartFrame`
-   3949  fd62
-   3950  fd62							; ------------------------------------------------------------------------------
-   3951  fd62							; RefreshEnemyY — write live Y → EnemyRamY (every slot, live or dead).
-   3952  fd62							; Runs at overscan entry: inside the safe window (after the HUD score-ptr
-   3953  fd62							; stomp of $E2-$E4, before LaserInput / CheckEnemyHit / moth / next frame's
-   3954  fd62							; SelectActiveObject read it) — see the EnemyRamY contract at the ZP map.
-   3955  fd62							; E1: moving types (bat) get ROM spawn + TickCounter-derived offset via
-   3956  fd62							; DeriveEnemyY — no persistent movement state exists in RAM.
-   3957  fd62							; Clobbers A/X/Y. Moved post-pad 2026-10-02 (SELECT → title needs this
-   3958  fd62							; block after the pads; pre-pad headroom is 1B).
-   3959  fd62							; ------------------------------------------------------------------------------
-   3960  fd62				   RefreshEnemyY
-   3961  fd62
-   3962  fd62		       e6 c2		      inc	EnemyRamP	; free-running frame clock (wraps 0-255).
-   3963  fd64							; TickCounter is the 60-frame GAME timer
-   3964  fd64							; (decrements 60->1, reloads) — gates derived
-   3965  fd64							; from it wrapped every second (spider
-   3966  fd64							; "teleported": (TC>>3)&63 only ever saw
-   3967  fd64							; 0..7 and counted DOWN 0->7 = jump).
-   3968  fd64		       a6 b3		      ldx	EnemyCount	; countdown loop (-2 B vs forward; derive
-   3969  fd66		       f0 09		      beq	.REYDone	; order n-1..0 — derivations independent,
-   3970  fd68				   .REYLoop		; every reader runs after refresh completes)
-   3971  fd68		       ca		      dex
-   3972  fd69		       20 8d f4 	      jsr	DeriveEnemyY	; A = live Y (ROM copy, or derived for bat)
-   3973  fd6c		       95 e2		      sta	EnemyRamY,X
-   3974  fd6e		       8a		      txa		; N/Z must come from X: flags after jsr are
-   3975  fd6f		       d0 f7		      bne	.REYLoop	; the sign of the DERIVED Y byte (bpl ran
-   3976  fd71				   .REYDone		; away at X=$FF, writing $1C2/$1C1/... =
-   3977  fd71							; mirrored EnemyRamP/EnemyRamD/TIA = blink,
-   3978  fd71							; black rooms, broken PF, invisible sprites)
-   3979  fd71							; --- SELECT or RESET held → back to the old title / level-select screen
-   3980  fd71							;     ($FF = first room + HUD count). Gate: DropTarget == 0 EXACTLY
-   3981  fd71							;     (idle/landed). Sentinels ($FD/$FF/$FE) skip via ≠0; a DROP-IN
-   3982  fd71							;     fall (Y≠0) also skips — so the press that STARTED the game (held
-   3983  fd71							;     through TitleWork RESET, level-triggered here) cannot bounce back
-   3984  fd71							;     to the title while falling (bounce-fixed 2026-10-06). Residual:
-   3985  fd71							;     RESET held past LANDING still re-fires — press must be released
-   3986  fd71							;     before the drop-in finishes. ---
-   3987  fd71		       a5 8a		      lda	DropTarget
-   3988  fd73		       d0 27		      bne	.REYRts	; not idle: not ours
-   3989  fd75		       ad 82 02 	      lda	SWCHB
-   3990  fd78		       29 03		      and	#%00000011	; SELECT b1 + RESET b0 (level-triggered,
-   3991  fd7a		       c9 03		      cmp	#%00000011	;   same style as the old SELECT-only check)
-   3992  fd7c		       f0 1e		      beq	.REYRts	; neither pressed
-   3993  fd7e		       a9 e8		      lda	#%11101000	; latch: SELECT/RESET/UP/DOWN/FIRE count as "held" (no
-   3994  fd80		       85 97		      sta	StepsLeft	;   re-fire, no instant start if fire is down)
-   3995  fd82		       a9 ff		      lda	#$FF
-   3996  fd84		       85 8a		      sta	DropTarget	; merged title sentinel ($FF, 2026-10-19)
-   3997  fd86		       a9 00		      lda	#0	; restart the title theme: bank1's melody state
-   3998  fd88		       85 f6		      sta	BombX	;   lives in BombX/BombTimer while the title
-   3999  fd8a		       85 f7		      sta	BombTimer	;   runs (both dead there), so returning from a
-   4000  fd8c							;   game must clear them for a clean melody
-   4001  fd8c		       a9 78		      lda	#120	; the power bar and its clock start over too
-   4002  fd8e		       85 ae		      sta	BarLevel	;   (user 2026-11-11: SELECT during a game kept
-   4003  fd90		       a9 3c		      lda	#TICKS_PER_SEC	;   the half-empty bar)
-   4004  fd92		       85 ad		      sta	TickCounter
-   4005  fd94		       20 20 fc 	      jsr	LoadLevel	; reload the level-start room for the preview
-   4006  fd97		       68		      pla		; drop OUR return address (LoadLevel already
-   4007  fd98		       68		      pla		;   popped its own) — tail into TitleWork
-   4008  fd99		       4c 24 fd 	      jmp	TitleWork
-   4009  fd9c				   .REYRts
-   4010  fd9c		       60		      rts
-   4011  fd9d
-   4012  fd9d							; ------------------------------------------------------------------------------
-   4013  fd9d							; BuildColupF — 12-byte final COLUPF image at ColupfBuf ($E7-$F2).
-   4014  fd9d							;   Stripe: rows 0,2 = LevelWallColor; row 1 = LevelWallColor2.
-   4015  fd9d							;   Hot rows overwrite with the TickCounter-bit5 pulse (amber/red).
-   4016  fd9d							;   $F0-$F2 (bombs) NO LONGER overlap-saved: body writes rows 0-2 only,
-   4017  fd9d							;   save/restore round trip deleted (S3.0b — window audit: zero writers).
-   4018  fd9d							;   Bank1 clobbers $E0-$EF during HUD; VBLANK rebuilds every frame.
-   4019  fd9d							; ------------------------------------------------------------------------------
-   4020  fd9d							; ------------------------------------------------------------------------------
-   4021  fd9d							; BuildColupF — MOVED to bank2 (S5.1) — CallPad_BuildColupF.
-   4022  fd9d							;   Hot-rect data (RoomRects) lives in bank2, so the body reads it with
-   4023  fd9d							;   direct (FetchPtr),Y — the shared $FEF6 fold block's sta $1FF4 always
-   4024  fd9d							;   returns to bank0, so a fold inside a bank1 body could not work.
-   4025  fd9d							;   The dark check is inlined there too: CallPad_IsRoomDark cannot nest
-   4026  fd9d							;   from a pad body (ReturnPad switches to bank0 mid-call).
-   4027  fd9d							;   Body: bank2.asm, pinned at $FC4F. Entry save block ($F0-$F2 → collision
-   4028  fd9d							;   temps) was dead (rows 0-2 only) — deleted with the .AfterRows restore
-   4029  fd9d							;   in S3.0b.
-   4030  fd9d							; ------------------------------------------------------------------------------
-   4031  fd9d
-   4032  fd9d							; UpdateBombSound moved to bank1 (leaf_move_plan batch A) — CallPad_UpdateBombSound.
+   3715  fc8b		       a9 0c		      lda	#12
+   3716  fc8d		       20 08 fc 	      jsr	CallPad_SaveKey	; SaveKey op 12 = GAME OVER with the SCOREBOARD (user 2026-12-09): when the
+   3717  fc90							;   score is in the top 5 the GAME OVER screen takes a 3-letter name, then
+   3718  fc90							;   it is op 3: erase the save, keep the high score, RESTART at
+   3719  fc90							;   the title (0 points, 3 lives); never returns
+   3720  fc90				   .LLStay
+   3721  fc90		       4c af fc 	      jmp	DropArm	; same drop-in code: X/Y stay, fall from top
+   3722  fc93							; (DropArm zeroes physics + laser, C=0 out)
+   3723  fc93
+   3724  fc93							; ------------------------------------------------------------------------------
+   3725  fc93							; CEH_Key — type-6 key pickup (docs/feature_tiles_plan.md Phase 5): latch
+   3726  fc93							; KeyHeld ($A7 b7) and mark the key slot dead so it vanishes, with NO life
+   3727  fc93							; loss. X = EnemyIndex (set by CheckEnemyHit). Post-pad leaf (bank0 pre-pad
+   3728  fc93							; is at its 1B limit); reached from CheckEnemyHit's type-6 dispatch by jmp
+   3729  fc93							; (out of `beq` range). KEY is one per level, so KeyHeld is a single bit.
+   3730  fc93							; LevelStartRoom b7 resets when LoadLevel rewrites $A7 (:1875) before its own
+   3731  fc93							; read at :1922, so no reader mask is needed; KeyHeld survives room changes
+   3732  fc93							; and normal deaths, resets on game-over reload.
+   3733  fc93							; ------------------------------------------------------------------------------
+   3734  fc93							; IsRoomDark / SetRoomDark + BitMaskTable moved to bank1 (leaf_move_plan B).
+   3735  fc93
+   3736  fc93							; ------------------------------------------------------------------------------
+   3737  fc93							; CheckBandTouch — overscan: if band on and sprite touches the water strip →
+   3738  fc93							; life. Strip = bottom ~12 lines of the cave (bottom_band_plan rule 2);
+   3739  fc93							; sprite origin RoomY >= 115 enters it (115 + 21 = 136 = the same feet
+   3740  fc93							; depth the 12-row sprite had at 125).
+   3741  fc93							; Same path as hot/enemy: lose life, then respawn 12 scanlines up (min 0).
+   3742  fc93							; Band color = VBLANK-staged RoomBandColor ($D2, PF1Buf[3] dead-row alias;
+   3743  fc93							; staged by the VBLANK fold from LevelEnemy+RoomNo*4+3 — a kernel-time fold
+   3744  fc93							; overruns the .WaterRow line). Read inlined here and in .WaterRow (0 = off).
+   3745  fc93							; ------------------------------------------------------------------------------
+   3746  fc93				   CheckBandTouch
+   3747  fc93		       a5 bc		      lda	RoomBandColor
+   3748  fc95		       f0 09		      beq	.CBTdone	; band off
+   3749  fc97		       a5 81		      lda	RoomY
+   3750  fc99		       c9 73		      cmp	#115	; feet (RoomY+21) reach 136 in the strip
+   3751  fc9b		       90 03		      bcc	.CBTdone	; above strip
+   3752  fc9d		       20 a1 fc 	      jsr	LoseLifeBand
+   3753  fca0				   .CBTdone
+   3754  fca0		       60		      rts
+   3755  fca1
+   3756  fca1							; ------------------------------------------------------------------------------
+   3757  fca1							; LoseLifeBand — life path + respawn just above the water strip.
+   3758  fca1							; The shift MUST happen BEFORE LoseLife: its stay path tail-jumps DropArm,
+   3759  fca1							; which freezes RoomY as the drop destiny. Shifting after the call was dead
+   3760  fca1							; code — a water death respawned at the death Y (inside the strip, >= 125) and
+   3761  fca1							; the player died again on landing, unable to fly out (user report 2026-10-21).
+   3762  fca1							; The shift is one tile (spec: -= 12, not the whole band): the band check
+   3763  fca1							; tests the sprite ORIGIN (RoomY >= 115), so 115 -> 103 clears the strip.
+   3764  fca1							; Tail-jmps LoseLife (never returns here): its exhausted path rts straight to
+   3765  fca1							; CheckBandTouch.
+   3766  fca1							; ------------------------------------------------------------------------------
+   3767  fca1				   LoseLifeBand
+   3768  fca1		       a5 81		      lda	RoomY
+   3769  fca3		       38		      sec
+   3770  fca4		       e9 0c		      sbc	#12	; one tile up
+   3771  fca6		       b0 02		      bcs	.LLBstore
+   3772  fca8		       a9 00		      lda	#0	; near the top: clamp at 0
+   3773  fcaa				   .LLBstore
+   3774  fcaa		       85 81		      sta	RoomY
+   3775  fcac		       4c 80 fc 	      jmp	LoseLife	; freezes this Y as DropTarget and drops in
+   3776  fcaf
+   3777  fcaf
+   3778  fcaf							; ------------------------------------------------------------------------------
+   3779  fcaf							; DropArm / DropStep — the ONE spawn drop-in (user rule: same code for every
+   3780  fcaf							; restart, only the destiny X/Y changes — X is already in RoomX, placed by the
+   3781  fcaf							; caller; Y is animated from the screen top down to it).
+   3782  fcaf							; Triggers: stage start / game over / level advance (LoadLevel tail),
+   3783  fcaf							; enemy/blast/timer/hot death (.LLStay, same position), water (LoseLifeBand,
+   3784  fcaf							; Y-12). All tail-call it -> zero added stack depth (sim_bomb_fuse guard).
+   3785  fcaf							;
+   3786  fcaf							; DropArm (A implied = current RoomY, C=0 out): freezes RoomY as DropTarget,
+   3787  fcaf							; starts the sprite at the top (RoomY=0), zeroes physics + laser state so
+   3788  fcaf							; descent is clean (LaserInput is skipped by the gate; beam gate forced 0).
+   3789  fcaf							;
+   3790  fcaf							; DropStep (runs instead of input/physics/collision while DropTarget != 0):
+   3791  fcaf							; 8.8 accumulator PlayerYSub += DropSpeedTable[DropTarget>>4]; carry ->
+   3792  fcaf							; inc RoomY; arrival (RoomY >= DropTarget) -> DropTarget = 0, normal control
+   3793  fcaf							; resumes next frame. Speed table = Y*256/(60+Y/2) sampled per 16px tier ->
+   3794  fcaf							; fall lasts ~60+Y/2 frames = 1.0-2.2 s (shallow start = quicker arrival).
+   3795  fcaf							; Tail-jumps to OverscanAudio: bomb/laser/input/physics/horizontal/hot/band/
+   3796  fcaf							; miner/enemy-hit/BombTick are all bypassed (enemies + bombs frozen 1-2 s,
+   3797  fcaf							; timer keeps running; bank1 UpdateJetSound hears DropTarget as throttle).
+   3798  fcaf							; ------------------------------------------------------------------------------
+   3799  fcaf				   DropArm
+   3800  fcaf		       a5 8a		      lda	DropTarget
+   3801  fcb1		       c9 fd		      cmp	#$FD
+   3802  fcb3		       b0 1e		      bcs	.DATitle	; sentinels $FF title / $FE tally → static
+   3803  fcb5							;   pose (real fall Y ≤ $BF → C=0 below; $FE
+   3804  fcb5							;   tally cleared to 0 by TallyWork before its
+   3805  fcb5							;   LoadLevel — same-size swap 2026-10-06)
+   3806  fcb5		       a5 81		      lda	RoomY
+   3807  fcb7		       85 8a		      sta	DropTarget
+   3808  fcb9		       a9 04		      lda	#4	; 1..7 = jet "burning": VBL flutter runs
+   3809  fcbb		       85 96		      sta	JetPower	;   (JP/8=0 keeps bank1 pitch at idle base)
+   3810  fcbd		       a9 00		      lda	#0
+   3811  fcbf		       85 81		      sta	RoomY
+   3812  fcc1		       85 95		      sta	PlayerYSub
+   3813  fcc3		       85 93		      sta	vyLo
+   3814  fcc5		       85 94		      sta	vyHi
+   3815  fcc7		       a5 c0		      lda	LaserState
+   3816  fcc9		       29 3c		      and	#LASER_DARK	; reset laser, keep rooms 4-7 dark (parity:
+   3817  fccb		       85 c0		      sta	LaserState	; EnemyRamD bits survive DropArm too)
+   3818  fccd		       a9 00		      lda	#0	; A out = 0 (DropArm contract, was sta LaserState)
+   3819  fccf		       85 83		      sta	LaserX
+   3820  fcd1		       18		      clc
+   3821  fcd2		       60		      rts
+   3822  fcd3				   .DATitle
+   3823  fcd3							; Title: player already placed at level start by LoadLevel. Hide all
+   3824  fcd3							; GRP1 objects (EnemyCount=0 → SelectActiveObject's no-object path
+   3825  fcd3							; blanks ObjBase/ObjTop) and drop the miner slot so SELECT/RESET reloads
+   3826  fcd3							; refresh them via EnterRoom. HUD score = level+1 ("000001" = level 0).
+   3827  fcd3		       a9 00		      lda	#0
+   3828  fcd5		       85 b3		      sta	EnemyCount
+   3829  fcd7		       a9 ff		      lda	#$FF
+   3830  fcd9		       85 a4		      sta	LevelMinerRoom	; ROOM_NONE: no miner slot, no pickup
+   3831  fcdb							; Preview seat (user 2026-10-24): the title draws the REAL cave in band 0
+   3832  fcdb							; and seats the player 6 px down from the very top, so his head is not
+   3833  fcdb							; clipped by the top of the screen (RoomY = 0 cut it). (RoomY = 36 put him
+   3834  fcdb							; inside band 1's wall: the playfield has priority over sprites, so he
+   3835  fcdb							; showed as a sliver.)
+   3836  fcdb		       a9 06		      lda	#6
+   3837  fcdd		       85 81		      sta	RoomY
+   3838  fcdf							; No beam on the title: band 0 is the CAVE .Line now, which re-enables
+   3839  fcdf							; ENAM0 from PlayerColTable bit1 & LaserState. Clear held+gate (b7/b1) only —
+   3840  fcdf							; LASER_KEEP keeps b0 and the rooms 4-7 dark mask, so a dark-room
+   3841  fcdf							; preview still renders dark.
+   3842  fcdf		       a5 c0		      lda	LaserState
+   3843  fce1		       29 3d		      and	#LASER_KEEP
+   3844  fce3		       85 c0		      sta	LaserState
+   3845  fce5		       a5 a3		      lda	Level
+   3846  fce7		       18		      clc
+   3847  fce8		       69 01		      adc	#1	; 1-based level number (the title SELECT)
+   3848  fcea		       20 31 fa 	      jsr	TitleBcd	; A → packed BCD in ScoreTe (bank0 fill)
+   3849  fced		       a9 00		      lda	#0
+   3850  fcef		       85 f3		      sta	ScoreTh
+   3851  fcf1		       85 f4		      sta	ScoreHu
+   3852  fcf3		       18		      clc
+   3853  fcf4		       60		      rts
+   3854  fcf5
+   3855  fcf5				   DropStep
+   3856  fcf5		       a5 8a		      lda	DropTarget
+   3857  fcf7		       f0 28		      beq	.DSdone	; idle (target 0 = nothing to fall)
+   3858  fcf9		       c9 ff		      cmp	#$FF
+   3859  fcfb		       f0 27		      beq	TitleWork	; merged title = stage preview + level select
+   3860  fcfd		       c9 fe		      cmp	#$FE
+   3861  fcff		       d0 03		      bne	.DSfall
+   3862  fd01		       4c 9c fe 	      jmp	TallyWork	; level-bonus tally sentinel (bank2 step)
+   3863  fd04				   .DSfall
+   3864  fd04		       4a		      lsr
+   3865  fd05		       4a		      lsr
+   3866  fd06		       4a		      lsr
+   3867  fd07		       4a		      lsr
+   3868  fd08		       a8		      tay
+   3869  fd09		       b9 ec f9 	      lda	DropSpeedTable,y
+   3870  fd0c		       18		      clc
+   3871  fd0d		       65 95		      adc	PlayerYSub
+   3872  fd0f		       85 95		      sta	PlayerYSub
+   3873  fd11		       90 0e		      bcc	.DSdone	; subpixel: no whole pixel yet this frame
+   3874  fd13		       e6 81		      inc	RoomY
+   3875  fd15		       a5 81		      lda	RoomY
+   3876  fd17		       c5 8a		      cmp	DropTarget
+   3877  fd19		       90 06		      bcc	.DSdone
+   3878  fd1b		       a9 00		      lda	#0
+   3879  fd1d		       85 8a		      sta	DropTarget	; arrived — input/physics resume next frame
+   3880  fd1f		       85 96		      sta	JetPower	; clean resume (no phantom thrust hop)
+   3881  fd21				   .DSdone
+   3882  fd21		       4c 2b f3 	      jmp	OverscanAudio	; rejoin past physics/collision (no rts)
+   3883  fd24
+   3884  fd24							; DropSpeedTable moved to the pre-pad free region ($F9FB) — post-pad before
+   3885  fd24							; the $FDE1 pin was full (bugs.md #1 Hover needs the room). Read is abs,Y, so
+   3886  fd24							; its address is irrelevant to DropStep.
+   3887  fd24
+   3888  fd24							; ------------------------------------------------------------------------------
+   3889  fd24							; TitleWork — merged title/level-select screen (DropTarget = $FD sentinel,
+   3890  fd24							; dispatched from DropStep every frame). The TitleKernel shows the logo, the
+   3891  fd24							; selected level number (digits band) and the credits; the theme plays here.
+   3892  fd24							; No gravity/enemies/sound beyond the music (frame is title-owned; timer
+   3893  fd24							; frozen). SELECT cycles Level, RESET starts the game at the selected level.
+   3894  fd24							; Joystick (2026-11): UP = SELECT, DOWN = level-1, FIRE = RESET (bank1 TitleSelect).
+   3895  fd24							;   SELECT (SWCHB b1, active-low EDGE) → jsr TitleSelect (fill): level+1,
+   3896  fd24							;	    wrap → 000001, reload room 0 (swallow removed 2026-10-07, 8b —
+   3897  fd24							;	    the intro exit ate the first press and made #2 read as dead)
+   3898  fd24							;   RESET  (SWCHB b0, active-low EDGE) → score 000000, LoadLevel tail arms
+   3899  fd24							;	    the real drop-in → gameplay starts
+   3900  fd24							; ($FD reaches here directly — merged title, 2026-10-19.)
+   3901  fd24							; StepsLeft = previous SWCHB sample (physics is skipped on title, so it is
+   3902  fd24							; title-owned; the first play frame rewrites it as the step budget).
+   3903  fd24							; Console switches are read again after any jsr (LoadLevel clobbers X/Y/A).
+   3904  fd24							; ------------------------------------------------------------------------------
+   3905  fd24				   TitleWork
+   3906  fd24		       a9 04		      lda	#4
+   3907  fd26		       20 08 fc 	      jsr	CallPad_SaveKey	; stage number <-> high score in the HUD score window
+   3908  fd29							;   (here DropTarget is still $FF: a RESET below
+   3909  fd29							;   zeroes the score; the op does no I2C)
+   3910  fd29							; --- SELECT/UP/DOWN edge + RESET/FIRE edge (TitleSelect, bank1) ---
+   3911  fd29							;     It samples console + joystick, stores the sample in StepsLeft for
+   3912  fd29							;     next frame's edges, and returns A != 0 for a RESET/FIRE start edge,
+   3913  fd29							;     else A = 0 with C = level changed (Z/C survive the pad).
+   3914  fd29		       20 4f fc 	      jsr	CallPad_TitleSelect
+   3915  fd2c		       d0 08		      bne	.TWstart
+   3916  fd2e		       90 18		      bcc	.TWrstDone	; C=0: no edge
+   3917  fd30		       20 20 fc 	      jsr	LoadLevel	; preview + HUD score follow the selected level
+   3918  fd33		       4c 48 fd 	      jmp	.TWrstDone
+   3919  fd36				   .TWstart
+   3920  fd36		       a9 00		      lda	#0
+   3921  fd38		       85 8a		      sta	DropTarget	; leave title → LoadLevel tail arms real fall
+   3922  fd3a		       85 f3		      sta	ScoreTh	; gameplay score starts at 000000
+   3923  fd3c		       85 f4		      sta	ScoreHu
+   3924  fd3e		       85 f5		      sta	ScoreTe
+   3925  fd40		       a9 01		      lda	#1
+   3926  fd42		       20 08 fc 	      jsr	CallPad_SaveKey	; SaveKey RESUME: on the saved stage, lives +
+   3927  fd45							;   score := the saved ones (before LoadLevel,
+   3928  fd45							;   which rebuilds the buffers the op borrows)
+   3929  fd45		       20 20 fc 	      jsr	LoadLevel
+   3930  fd48				   .TWrstDone
+   3931  fd48							; --- Frame audio: ch0 silenced by UpdateBombSound (BombSnd=0); jet
+   3932  fd48							;     channel force-muted here — UpdateJetSound is skipped because
+   3933  fd48							;     $FF would read as "falling" and buzz; laser skipped (LaserState
+   3934  fd48							;     = 0, AUDV0 covered above). ---
+   3935  fd48				   TitleTailAudio		; tail: TitleWork falls in (no rts)
+   3936  fd48		       a5 8a		      lda	DropTarget	; merged title ($FF): music owns AUD0/AUD1,
+   3937  fd4a		       c9 ff		      cmp	#$FF	;   no bomb fuse/tick on title frames
+   3938  fd4c		       f0 0e		      beq	.TWmusic
+   3939  fd4e		       d0 03		      bne	.TWnoTick	;   BombTick's blast side effects on titles
+   3940  fd50		       20 85 f5 	      jsr	BombTick
+   3941  fd53				   .TWnoTick
+   3942  fd53		       20 fc fb 	      jsr	CallPad_UpdateBombSound
+   3943  fd56		       a9 00		      lda	#0
+   3944  fd58		       85 1a		      sta	AUDV1
+   3945  fd5a		       f0 03		      beq	.TWwait	; A=0 -> always taken
+   3946  fd5c				   .TWmusic		; title: music wins the audio regs
+   3947  fd5c		       20 55 fc 	      jsr	CallPad_MusicTick	;   wins the audio registers every frame
+   3948  fd5f				   .TWwait
+   3949  fd5f		       4c 58 fc 	      jmp	CallPad_Transition	; bank5 DemoHook: attract-mode idle count, then it
+   3950  fd62							;   waits out the title's INTIM and `jmp StartFrame`
+   3951  fd62
+   3952  fd62							; ------------------------------------------------------------------------------
+   3953  fd62							; RefreshEnemyY — write live Y → EnemyRamY (every slot, live or dead).
+   3954  fd62							; Runs at overscan entry: inside the safe window (after the HUD score-ptr
+   3955  fd62							; stomp of $E2-$E4, before LaserInput / CheckEnemyHit / moth / next frame's
+   3956  fd62							; SelectActiveObject read it) — see the EnemyRamY contract at the ZP map.
+   3957  fd62							; E1: moving types (bat) get ROM spawn + TickCounter-derived offset via
+   3958  fd62							; DeriveEnemyY — no persistent movement state exists in RAM.
+   3959  fd62							; Clobbers A/X/Y. Moved post-pad 2026-10-02 (SELECT → title needs this
+   3960  fd62							; block after the pads; pre-pad headroom is 1B).
+   3961  fd62							; ------------------------------------------------------------------------------
+   3962  fd62				   RefreshEnemyY
+   3963  fd62
+   3964  fd62		       e6 c2		      inc	EnemyRamP	; free-running frame clock (wraps 0-255).
+   3965  fd64							; TickCounter is the 60-frame GAME timer
+   3966  fd64							; (decrements 60->1, reloads) — gates derived
+   3967  fd64							; from it wrapped every second (spider
+   3968  fd64							; "teleported": (TC>>3)&63 only ever saw
+   3969  fd64							; 0..7 and counted DOWN 0->7 = jump).
+   3970  fd64		       a6 b3		      ldx	EnemyCount	; countdown loop (-2 B vs forward; derive
+   3971  fd66		       f0 09		      beq	.REYDone	; order n-1..0 — derivations independent,
+   3972  fd68				   .REYLoop		; every reader runs after refresh completes)
+   3973  fd68		       ca		      dex
+   3974  fd69		       20 8d f4 	      jsr	DeriveEnemyY	; A = live Y (ROM copy, or derived for bat)
+   3975  fd6c		       95 e2		      sta	EnemyRamY,X
+   3976  fd6e		       8a		      txa		; N/Z must come from X: flags after jsr are
+   3977  fd6f		       d0 f7		      bne	.REYLoop	; the sign of the DERIVED Y byte (bpl ran
+   3978  fd71				   .REYDone		; away at X=$FF, writing $1C2/$1C1/... =
+   3979  fd71							; mirrored EnemyRamP/EnemyRamD/TIA = blink,
+   3980  fd71							; black rooms, broken PF, invisible sprites)
+   3981  fd71							; --- SELECT or RESET held → back to the old title / level-select screen
+   3982  fd71							;     ($FF = first room + HUD count). Gate: DropTarget == 0 EXACTLY
+   3983  fd71							;     (idle/landed). Sentinels ($FD/$FF/$FE) skip via ≠0; a DROP-IN
+   3984  fd71							;     fall (Y≠0) also skips — so the press that STARTED the game (held
+   3985  fd71							;     through TitleWork RESET, level-triggered here) cannot bounce back
+   3986  fd71							;     to the title while falling (bounce-fixed 2026-10-06). Residual:
+   3987  fd71							;     RESET held past LANDING still re-fires — press must be released
+   3988  fd71							;     before the drop-in finishes. ---
+   3989  fd71		       a5 8a		      lda	DropTarget
+   3990  fd73		       d0 27		      bne	.REYRts	; not idle: not ours
+   3991  fd75		       ad 82 02 	      lda	SWCHB
+   3992  fd78		       29 03		      and	#%00000011	; SELECT b1 + RESET b0 (level-triggered,
+   3993  fd7a		       c9 03		      cmp	#%00000011	;   same style as the old SELECT-only check)
+   3994  fd7c		       f0 1e		      beq	.REYRts	; neither pressed
+   3995  fd7e		       a9 e8		      lda	#%11101000	; latch: SELECT/RESET/UP/DOWN/FIRE count as "held" (no
+   3996  fd80		       85 97		      sta	StepsLeft	;   re-fire, no instant start if fire is down)
+   3997  fd82		       a9 ff		      lda	#$FF
+   3998  fd84		       85 8a		      sta	DropTarget	; merged title sentinel ($FF, 2026-10-19)
+   3999  fd86		       a9 00		      lda	#0	; restart the title theme: bank1's melody state
+   4000  fd88		       85 f6		      sta	BombX	;   lives in BombX/BombTimer while the title
+   4001  fd8a		       85 f7		      sta	BombTimer	;   runs (both dead there), so returning from a
+   4002  fd8c							;   game must clear them for a clean melody
+   4003  fd8c		       a9 78		      lda	#120	; the power bar and its clock start over too
+   4004  fd8e		       85 ae		      sta	BarLevel	;   (user 2026-11-11: SELECT during a game kept
+   4005  fd90		       a9 3c		      lda	#TICKS_PER_SEC	;   the half-empty bar)
+   4006  fd92		       85 ad		      sta	TickCounter
+   4007  fd94		       20 20 fc 	      jsr	LoadLevel	; reload the level-start room for the preview
+   4008  fd97		       68		      pla		; drop OUR return address (LoadLevel already
+   4009  fd98		       68		      pla		;   popped its own) — tail into TitleWork
+   4010  fd99		       4c 24 fd 	      jmp	TitleWork
+   4011  fd9c				   .REYRts
+   4012  fd9c		       60		      rts
+   4013  fd9d
+   4014  fd9d							; ------------------------------------------------------------------------------
+   4015  fd9d							; BuildColupF — 12-byte final COLUPF image at ColupfBuf ($E7-$F2).
+   4016  fd9d							;   Stripe: rows 0,2 = LevelWallColor; row 1 = LevelWallColor2.
+   4017  fd9d							;   Hot rows overwrite with the TickCounter-bit5 pulse (amber/red).
+   4018  fd9d							;   $F0-$F2 (bombs) NO LONGER overlap-saved: body writes rows 0-2 only,
+   4019  fd9d							;   save/restore round trip deleted (S3.0b — window audit: zero writers).
+   4020  fd9d							;   Bank1 clobbers $E0-$EF during HUD; VBLANK rebuilds every frame.
+   4021  fd9d							; ------------------------------------------------------------------------------
+   4022  fd9d							; ------------------------------------------------------------------------------
+   4023  fd9d							; BuildColupF — MOVED to bank2 (S5.1) — CallPad_BuildColupF.
+   4024  fd9d							;   Hot-rect data (RoomRects) lives in bank2, so the body reads it with
+   4025  fd9d							;   direct (FetchPtr),Y — the shared $FEF6 fold block's sta $1FF4 always
+   4026  fd9d							;   returns to bank0, so a fold inside a bank1 body could not work.
+   4027  fd9d							;   The dark check is inlined there too: CallPad_IsRoomDark cannot nest
+   4028  fd9d							;   from a pad body (ReturnPad switches to bank0 mid-call).
+   4029  fd9d							;   Body: bank2.asm, pinned at $FC4F. Entry save block ($F0-$F2 → collision
+   4030  fd9d							;   temps) was dead (rows 0-2 only) — deleted with the .AfterRows restore
+   4031  fd9d							;   in S3.0b.
+   4032  fd9d							; ------------------------------------------------------------------------------
    4033  fd9d
-   4034  fd9d							; ------------------------------------------------------------------------------
-   4035  fd9d							; ColOff/ColMask — cell-walk lookup tables (cell_collision_plan).
-   4036  fd9d							;   Indexed by LEFT-HALF source col 0-19 (PHM prologue mirrors right-half
-   4037  fd9d							;   ranges before the walk; bank2 display-space walkers mirror first too).
-   4038  fd9d							;   ColOff: byte offset from PF0Buf+row ($C3+row) to the register holding
-   4039  fd9d							;   that col (0/4/8 = PF0/PF1/PF2 row byte, N=4 stride 4). ColMask: the col's
-   4040  fd9d							;   bit in that byte — PF0 bit4+col (cols 0-3), PF1 MSB-first (4-11), PF2
-   4041  fd9d							;   LSB-first (12-19); matches convert_room.pf_values (plan 0.2 spec, proven
-   4042  fd9d							;   by tools/test_cell_map.py).
-   4043  fd9d							;   (The standalone CellSolid leaf that lived here moved INTO
-   4044  fd9d							;   PlayerHitsMap's walk as inline code — a jsr in the walk cost 2B of
-   4045  fd9d							;   stack depth and would break sim_bomb_fuse's gameplay min-SP >= $F8
-   4046  fd9d							;   guard; the post-pad slot keeps these tables abs,X-reachable.)
-   4047  fd9d							; ------------------------------------------------------------------------------
-   4048  fd9d		       00 00 00 00*ColOff     .byte.b	0,0,0,0, 4,4,4,4,4,4,4,4, 8,8,8,8,8,8,8,8
-   4049  fdb1		       10 20 40 80*ColMask    .byte.b	$10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01
-   4050  fdbd		       01 02 04 08*	      .byte.b	$01,$02,$04,$08,$10,$20,$40,$80
-   4051  fdc5
-   4052  fdc5							; ------------------------------------------------------------------------------
-   4053  fdc5							; BombEnemyBlast — bank2 entry tramp ($FDD8, lamp-safe S9 2026-10-07): the
-   4054  fdc5							; BombTick `jsr` lands here (bank0), `sta $1FF6` switches to bank2, the `jmp`
-   4055  fdc5							; is fetched from bank2's byte-identical mirror at this same address and
-   4056  fdc5							; lands on the body at $FD87 (the lamp type-check reads enemy records that
-   4057  fdc5							; live in bank2). Body tail-jmps ReturnPad ($FBF8); A = 1 kill (BombTick
-   4058  fdc5							; awards +50 — pads cannot nest), 0 none. Old inline body ($F87F, 66B)
-   4059  fdc5							; deleted: the region re-packs into the gap before the $FBD6 fold pin
-   4060  fdc5							; (pre-pad headroom stays 1B — pins absorb upstream shrink, not the org).
-   4061  fdc5							; TWIN: bank2.asm mirrors these exact 6 bytes at $FDD8 (the pad after
-   4062  fdc5							; .HOVdone). The PickPlayerFrame pin that used to absorb the size is gone
-   4063  fdc5							; (retired 2026-10-20); the $FC49 / $FBF8 pins bound this block today.
-   4064  fdc5							; ------------------------------------------------------------------------------
-   4065  fdc5							; TailHook: the end of every gameplay frame. Only a pending room change (LevelConnSpare
-   4066  fdc5							; b7) or the attract-mode demo (DemoOn b7) needs bank5; every other frame goes straight
-   4067  fdc5							; to StartFrame without the two bank switches (-7c vs the old always-bank5 tail).
-   4068  fdc5				   TailHook
-   4069  fdc5		       a5 dd		      lda	DemoOn
-   4070  fdc7		       0a		      asl		; b6 (demo playing) -> N; the fire bit goes to C
-   4071  fdc8		       05 a2		      ora	LevelConnSpare
-   4072  fdca		       10 03		      bpl	.THplain
-   4073  fdcc		       4c 58 fc 	      jmp	CallPad_Transition
-   4074  fdcf				   .THplain
-   4075  fdcf		       4c 5c f0 	      jmp	StartFrame
-   4076  fdd2		       00 00 00 00*	      .ds	$FDD8 - *, 0	; pin: bank2's blast-tramp mirror is at $FDD8
-   4077  fdd8				   BombEnemyBlast
-   4078  fdd8		       8d fa 1f 	      sta	BK_ROOMS
-   4079  fddb		       4c 87 fd 	      jmp	$FD87	; BombEnemyBlastBody (bank2.lst — after
-   4080  fdde							;   .HOVfeature; NOT in the TitleJetColors
-   4081  fdde							;   span)
-   4082  fdde							;   (2026-10-13: was $FD79 — crush-kill b6
-   4083  fdde							;   latch + feature gate pushed +14; same day
-   4084  fdde							;   was $FD6C — .HOVfeature pushed +13; 2026-
-   4085  fdde							;   10-10: was $FD6B — 1-byte stale operand =
-   4086  fdde							;   entry mid-instruction at `lda EnemyCount+1`;
-   4087  fdde							;   garbage path's `inc $4A,X` set wall bits
-   4088  fdde							;   via $CA)
-   4089  fdde
-   4090  fdde							; ------------------------------------------------------------------------------
-   4091  fdde							; PickPlayerFrame tramp RETIRED (2026-10-20, repack chunk 1): the body now
-   4092  fdde							; lives in bank0 ($F9F5 region), so the VBL `jsr PickPlayerFrame` resolves
-   4093  fdde							; in-bank and the 6-byte `sta $1FF6 / jmp $F3C4` pad plus its bank2 mirror
-   4094  fdde							; are gone. PlayerWalkA/B flow up to $FDDE (nothing pins them any more).
-   4095  fdde							; ------------------------------------------------------------------------------
-   4096  fdde
+   4034  fd9d							; UpdateBombSound moved to bank1 (leaf_move_plan batch A) — CallPad_UpdateBombSound.
+   4035  fd9d
+   4036  fd9d							; ------------------------------------------------------------------------------
+   4037  fd9d							; ColOff/ColMask — cell-walk lookup tables (cell_collision_plan).
+   4038  fd9d							;   Indexed by LEFT-HALF source col 0-19 (PHM prologue mirrors right-half
+   4039  fd9d							;   ranges before the walk; bank2 display-space walkers mirror first too).
+   4040  fd9d							;   ColOff: byte offset from PF0Buf+row ($C3+row) to the register holding
+   4041  fd9d							;   that col (0/4/8 = PF0/PF1/PF2 row byte, N=4 stride 4). ColMask: the col's
+   4042  fd9d							;   bit in that byte — PF0 bit4+col (cols 0-3), PF1 MSB-first (4-11), PF2
+   4043  fd9d							;   LSB-first (12-19); matches convert_room.pf_values (plan 0.2 spec, proven
+   4044  fd9d							;   by tools/test_cell_map.py).
+   4045  fd9d							;   (The standalone CellSolid leaf that lived here moved INTO
+   4046  fd9d							;   PlayerHitsMap's walk as inline code — a jsr in the walk cost 2B of
+   4047  fd9d							;   stack depth and would break sim_bomb_fuse's gameplay min-SP >= $F8
+   4048  fd9d							;   guard; the post-pad slot keeps these tables abs,X-reachable.)
+   4049  fd9d							; ------------------------------------------------------------------------------
+   4050  fd9d		       00 00 00 00*ColOff     .byte.b	0,0,0,0, 4,4,4,4,4,4,4,4, 8,8,8,8,8,8,8,8
+   4051  fdb1		       10 20 40 80*ColMask    .byte.b	$10,$20,$40,$80,$80,$40,$20,$10,$08,$04,$02,$01
+   4052  fdbd		       01 02 04 08*	      .byte.b	$01,$02,$04,$08,$10,$20,$40,$80
+   4053  fdc5
+   4054  fdc5							; ------------------------------------------------------------------------------
+   4055  fdc5							; BombEnemyBlast — bank2 entry tramp ($FDD8, lamp-safe S9 2026-10-07): the
+   4056  fdc5							; BombTick `jsr` lands here (bank0), `sta $1FF6` switches to bank2, the `jmp`
+   4057  fdc5							; is fetched from bank2's byte-identical mirror at this same address and
+   4058  fdc5							; lands on the body at $FD87 (the lamp type-check reads enemy records that
+   4059  fdc5							; live in bank2). Body tail-jmps ReturnPad ($FBF8); A = 1 kill (BombTick
+   4060  fdc5							; awards +50 — pads cannot nest), 0 none. Old inline body ($F87F, 66B)
+   4061  fdc5							; deleted: the region re-packs into the gap before the $FBD6 fold pin
+   4062  fdc5							; (pre-pad headroom stays 1B — pins absorb upstream shrink, not the org).
+   4063  fdc5							; TWIN: bank2.asm mirrors these exact 6 bytes at $FDD8 (the pad after
+   4064  fdc5							; .HOVdone). The PickPlayerFrame pin that used to absorb the size is gone
+   4065  fdc5							; (retired 2026-10-20); the $FC49 / $FBF8 pins bound this block today.
+   4066  fdc5							; ------------------------------------------------------------------------------
+   4067  fdc5							; TailHook: the end of every gameplay frame. Only a pending room change (LevelConnSpare
+   4068  fdc5							; b7) or the attract-mode demo (DemoOn b7) needs bank5; every other frame goes straight
+   4069  fdc5							; to StartFrame without the two bank switches (-7c vs the old always-bank5 tail).
+   4070  fdc5				   TailHook
+   4071  fdc5		       a5 dd		      lda	DemoOn
+   4072  fdc7		       0a		      asl		; b6 (demo playing) -> N; the fire bit goes to C
+   4073  fdc8		       05 a2		      ora	LevelConnSpare
+   4074  fdca		       10 03		      bpl	.THplain
+   4075  fdcc		       4c 58 fc 	      jmp	CallPad_Transition
+   4076  fdcf				   .THplain
+   4077  fdcf		       4c 5c f0 	      jmp	StartFrame
+   4078  fdd2		       00 00 00 00*	      .ds	$FDD8 - *, 0	; pin: bank2's blast-tramp mirror is at $FDD8
+   4079  fdd8				   BombEnemyBlast
+   4080  fdd8		       8d fa 1f 	      sta	BK_ROOMS
+   4081  fddb		       4c 87 fd 	      jmp	$FD87	; BombEnemyBlastBody (bank2.lst — after
+   4082  fdde							;   .HOVfeature; NOT in the TitleJetColors
+   4083  fdde							;   span)
+   4084  fdde							;   (2026-10-13: was $FD79 — crush-kill b6
+   4085  fdde							;   latch + feature gate pushed +14; same day
+   4086  fdde							;   was $FD6C — .HOVfeature pushed +13; 2026-
+   4087  fdde							;   10-10: was $FD6B — 1-byte stale operand =
+   4088  fdde							;   entry mid-instruction at `lda EnemyCount+1`;
+   4089  fdde							;   garbage path's `inc $4A,X` set wall bits
+   4090  fdde							;   via $CA)
+   4091  fdde
+   4092  fdde							; ------------------------------------------------------------------------------
+   4093  fdde							; PickPlayerFrame tramp RETIRED (2026-10-20, repack chunk 1): the body now
+   4094  fdde							; lives in bank0 ($F9F5 region), so the VBL `jsr PickPlayerFrame` resolves
+   4095  fdde							; in-bank and the 6-byte `sta $1FF6 / jmp $F3C4` pad plus its bank2 mirror
+   4096  fdde							; are gone. PlayerWalkA/B flow up to $FDDE (nothing pins them any more).
    4097  fdde							; ------------------------------------------------------------------------------
-   4098  fdde							; PlayerWalkA/B — dedicated ground-walk frames (sprites.png 2026-10-03,
-   4099  fdde							; extracted pixel-exact; torso rows 0-6 identical to the jet pair).
-   4100  fdde							;   A = boots apart (stride, rows 10-11 spread to cols 2+6 / 1+6)
-   4101  fdde							;   B = boots together (passing pose, rows 10-11 = cols 3+4)
-   4102  fdde							; Legs rows 7-9 identical in both — only the boots move. Standing forces
-   4103  fdde							; PlayerSpriteA; walk cycle alternates A<->B every 8 frames (EnemyRamP&$08,
-   4104  fdde							; 16-frame full cycle) while grounded + L/R held.
-   4105  fdde							; ------------------------------------------------------------------------------
-   4106  fdde
-   4107  fdde
+   4098  fdde
+   4099  fdde							; ------------------------------------------------------------------------------
+   4100  fdde							; PlayerWalkA/B — dedicated ground-walk frames (sprites.png 2026-10-03,
+   4101  fdde							; extracted pixel-exact; torso rows 0-6 identical to the jet pair).
+   4102  fdde							;   A = boots apart (stride, rows 10-11 spread to cols 2+6 / 1+6)
+   4103  fdde							;   B = boots together (passing pose, rows 10-11 = cols 3+4)
+   4104  fdde							; Legs rows 7-9 identical in both — only the boots move. Standing forces
+   4105  fdde							; PlayerSpriteA; walk cycle alternates A<->B every 8 frames (EnemyRamP&$08,
+   4106  fdde							; 16-frame full cycle) while grounded + L/R held.
+   4107  fdde							; ------------------------------------------------------------------------------
    4108  fdde
    4109  fdde
    4110  fdde
-   4111  fdde							; CEHMiner - an extra miner (record type 15) was touched: it vanishes for the
-   4112  fdde							; visit, its remaining bit (b5/b6 by RoomNo parity) clears, then MinerRescued.
-   4113  fdde				   CEHMiner
-   4114  fdde		       a5 ba		      lda	EnemyDeadMask
-   4115  fde0		       1d c1 f3 	      ora	EnemyBitTable,X
-   4116  fde3		       85 ba		      sta	EnemyDeadMask
-   4117  fde5		       a5 98		      lda	RoomNo
-   4118  fde7		       29 01		      and	#1
-   4119  fde9		       a8		      tay
-   4120  fdea		       b9 f6 fd 	      lda	ExtraBitTab,Y
-   4121  fded		       49 ff		      eor	#$FF
-   4122  fdef		       25 a7		      and	LevelStartRoom
-   4123  fdf1		       85 a7		      sta	LevelStartRoom
-   4124  fdf3		       4c 77 f9 	      jmp	MinerRescued
-   4125  fdf6				   ExtraBitTab
-   4126  fdf6		       20 40		      .byte.b	$20,$40
-   4127  fdf8				   CellBitTab
-   4128  fdf8		       01 02 04 08	      .byte.b	1,2,4,8
-   4129  fdfc
-   4130  fdfc		       00 00 00 00	      .ds	$FE00 - *, 0	; ObjColorTab $FE00-$FE47, ObjSprites $FE48-$FE8F:
-   4131  fe00							; BandStart — first scanline of bands 0..3 (moved here 2026-10-22: the
-   4132  fe00							; $F744 fill was 4 B over after the type-mask fix; this fill is free and
-   4133  fe00							; `cmp BandStart,X` is abs,X, so the address is irrelevant — low byte
-   4134  fe00							; $00 + 3 stays in one page).
-   4135  fe00				   BandStart
-   4136  fe00		       00 24 48 6c*	      .byte.b	0,36,72,108,144	; N=4: first scanline of bands 0..3 + the end
-   4137  fe05							;   (the Slot1Hook gate reads [X] and [X+1], so
-   4138  fe05							;   a stale 48/96/144 ladder made it swap on the
-   4139  fe05							;   WRONG band: 2 extra lines in a band whose
-   4140  fe05							;   body count was not reduced = +1 line/frame)
-   4141  fe05
-   4142  fe05							; --- EnemyColorTable + ObjSpriteOffTable (moved here 2026-10-22: the
-   4143  fe05							; $F744 fill needed 11 B for the Slot1Hook HMOVE fix; both are read
-   4144  fe05							; abs,X so their address is irrelevant) ---
-   4145  fe05				   EnemyColorTable
-   4146  fe05		       14		      .byte.b	NC_14	; spider — hue 1 luma 2 = dark yellow
-   4147  fe06		       f2		      .byte.b	NC_F2	; bat — hue 15 luma 7 = brown
-   4148  fe07		       c4		      .byte.b	NC_C4	; snake — hue 12 luma 2 = green
-   4149  fe08		       0e		      .byte.b	NC_0E	; tentacle — hue 0 luma 7 = white
-   4150  fe09		       22		      .byte.b	NC_22	; moth — hue 2 luma 1 = dark orange
-   4151  fe0a		       0e		      .byte.b	NC_0E	; lamp (type 5) — white; dark rooms override to grey
-   4152  fe0b		       1c		      .byte.b	NC_1C	; key (type 6) — yellow
-   4153  fe0c		       c4		      .byte.b	NC_C4	; raft (type 7) — green, matching the SNAKE art
-   4154  fe0d							; slot it borrows ($c4 = ObjColorTab slot 6). User
-   4155  fe0d							; 2026-10-18: keep the SOLID block and read it as
-   4156  fe0d							; a trunk/log — the solid art also looks bigger
-   4157  fe0d							; than the notched LAMP one, so the player lands
-   4158  fe0d							; on it more confidently.
-   4159  fe0d
-   4160  fe0d
-   4161  fe0d							; ==============================================================================
-   4162  fe0d							; Phase 5 — second GRP1 object (no flicker). TIA has one GRP1 sprite, so two
-   4163  fe0d							; objects in a room used to alternate frames (30 Hz flicker each). When they
-   4164  fe0d							; live in DIFFERENT cave bands each can be drawn on ALL of its scanlines: the
-   4165  fe0d							; band's setup swaps the live trio (ObjBase/ObjTop/ActiveObjectX) for slot 1
-   4166  fe0d							; and repositions P1 there. The per-line object path is untouched — it already
-   4167  fe0d							; draws from the live trio and takes COLUP1 from ObjColorTab[ObjBase+row].
-   4168  fe0d							;
-   4169  fe0d							; Invariant (do not relax): slot 1's band is STRICTLY HIGHER than slot 0's.
-   4170  fe0d							; Bands are set up 0->1->2, so no later band has to restore slot 0's trio.
-   4171  fe0d							; Rooms whose two objects share a band keep the old behaviour (slot 0 only,
-   4172  fe0d							; rotation in SelectActiveObject unchanged).
-   4173  fe0d							; Cost: the band-compare early-out sits in the setup line's free tail (0
-   4174  fe0d							; lines); a band that DOES host slot 1 pays 2 lines (SetObjectXPos must start
-   4175  fe0d							; on a line boundary and the HMOVE needs the next line's HBLANK).
-   4176  fe0d							;
-   4177  fe0d							; StageSlot1 (VBLANK, after SelectActiveObject): stages ObjBase1/ObjTop1/ObjX1,
-   4178  fe0d							; $FF = none. Slot 1 = the miner or the first live enemy whose Y is in a band
-   4179  fe0d							; above slot 0's. The KEY skip mirrors the slot-0 path (KeyHeld = LevelStartRoom
-   4180  fe0d							; b7). Tally frames ($FE) are gated out: EnemyRamY holds score-pointer bytes
-   4181  fe0d							; then (AGENTS: tally frame draws the MINER only).
-   4182  fe0d							; ==============================================================================
-   4183  fe0d
-   4184  fe0d				   PlayerSpriteA
-   4185  fe0d		       3c		      .byte.b	%00111100	; row	0
-   4186  fe0e		       7e		      .byte.b	%01111110	; row	1
-   4187  fe0f		       7e		      .byte.b	%01111110	; row	2
-   4188  fe10		       7e		      .byte.b	%01111110	; row	3
-   4189  fe11		       78		      .byte.b	%01111000	; row	4 — visor / beam row
-   4190  fe12		       7e		      .byte.b	%01111110	; row	5
-   4191  fe13		       3c		      .byte.b	%00111100	; row	6
-   4192  fe14		       7c		      .byte.b	%01111100	; row	7
-   4193  fe15		       fe		      .byte.b	%11111110	; row	8
-   4194  fe16		       fe		      .byte.b	%11111110	; row	9
-   4195  fe17		       be		      .byte.b	%10111110	; row 10
-   4196  fe18		       be		      .byte.b	%10111110	; row 11
-   4197  fe19		       ce		      .byte.b	%11001110	; row 12
-   4198  fe1a		       be		      .byte.b	%10111110	; row 13
-   4199  fe1b		       fc		      .byte.b	%11111100	; row 14
-   4200  fe1c		       bc		      .byte.b	%10111100	; row 15
-   4201  fe1d		       b8		      .byte.b	%10111000	; row 16
-   4202  fe1e		       28		      .byte.b	%00101000	; row 17
-   4203  fe1f		       28		      .byte.b	%00101000	; row 18
-   4204  fe20		       28		      .byte.b	%00101000	; row 19
-   4205  fe21		       28		      .byte.b	%00101000	; row 20
-   4206  fe22		       28		      .byte.b	%00101000	; row 21
-   4207  fe23
-   4208  fe23				   PlayerSpriteB
-   4209  fe23		       3c		      .byte.b	%00111100	; row	0
-   4210  fe24		       7e		      .byte.b	%01111110	; row	1
-   4211  fe25		       7e		      .byte.b	%01111110	; row	2
-   4212  fe26		       7e		      .byte.b	%01111110	; row	3
-   4213  fe27		       78		      .byte.b	%01111000	; row	4 — visor / beam row
-   4214  fe28		       7e		      .byte.b	%01111110	; row	5
-   4215  fe29		       3c		      .byte.b	%00111100	; row	6
-   4216  fe2a		       7c		      .byte.b	%01111100	; row	7
-   4217  fe2b		       fe		      .byte.b	%11111110	; row	8
-   4218  fe2c		       fe		      .byte.b	%11111110	; row	9
-   4219  fe2d		       be		      .byte.b	%10111110	; row 10
-   4220  fe2e		       be		      .byte.b	%10111110	; row 11
-   4221  fe2f		       ce		      .byte.b	%11001110	; row 12
-   4222  fe30		       be		      .byte.b	%10111110	; row 13
-   4223  fe31		       fc		      .byte.b	%11111100	; row 14
-   4224  fe32		       3c		      .byte.b	%00111100	; row 15
-   4225  fe33		       38		      .byte.b	%00111000	; row 16
-   4226  fe34		       28		      .byte.b	%00101000	; row 17
-   4227  fe35		       28		      .byte.b	%00101000	; row 18
-   4228  fe36		       28		      .byte.b	%00101000	; row 19
-   4229  fe37		       28		      .byte.b	%00101000	; row 20
-   4230  fe38		       28		      .byte.b	%00101000	; row 21
-   4231  fe39
-   4232  fe39
-   4233  fe39							; PlayerWalkA/B moved INTO the $F8DD art block (2026-10-22): the 22-row
-   4234  fe39							; art needs 110 B and this window only has 34. Label references keep it
-   4235  fe39							; relocatable (PickPlayerFrame uses `lda #<label / #>label`).
-   4236  fe39
-   4237  fe39				   PlayerWalkA
-   4238  fe39		       3c		      .byte.b	%00111100	; row	0
-   4239  fe3a		       7e		      .byte.b	%01111110	; row	1
-   4240  fe3b		       7e		      .byte.b	%01111110	; row	2
-   4241  fe3c		       7e		      .byte.b	%01111110	; row	3
-   4242  fe3d		       78		      .byte.b	%01111000	; row	4 — visor / beam row
-   4243  fe3e		       7e		      .byte.b	%01111110	; row	5
-   4244  fe3f		       3c		      .byte.b	%00111100	; row	6
-   4245  fe40		       7c		      .byte.b	%01111100	; row	7
-   4246  fe41		       fe		      .byte.b	%11111110	; row	8
-   4247  fe42		       fe		      .byte.b	%11111110	; row	9
-   4248  fe43		       be		      .byte.b	%10111110	; row 10
-   4249  fe44		       be		      .byte.b	%10111110	; row 11
-   4250  fe45		       ce		      .byte.b	%11001110	; row 12
-   4251  fe46		       be		      .byte.b	%10111110	; row 13
-   4252  fe47		       fc		      .byte.b	%11111100	; row 14
-   4253  fe48		       3c		      .byte.b	%00111100	; row 15
-   4254  fe49		       38		      .byte.b	%00111000	; row 16
-   4255  fe4a		       48		      .byte.b	%01001000	; row 17
-   4256  fe4b		       48		      .byte.b	%01001000	; row 18
-   4257  fe4c		       84		      .byte.b	%10000100	; row 19
-   4258  fe4d		       84		      .byte.b	%10000100	; row 20
-   4259  fe4e		       84		      .byte.b	%10000100	; row 21
-   4260  fe4f
-   4261  fe4f				   PlayerWalkB
-   4262  fe4f		       3c		      .byte.b	%00111100	; row	0
-   4263  fe50		       7e		      .byte.b	%01111110	; row	1
-   4264  fe51		       7e		      .byte.b	%01111110	; row	2
-   4265  fe52		       7e		      .byte.b	%01111110	; row	3
-   4266  fe53		       78		      .byte.b	%01111000	; row	4 — visor / beam row
-   4267  fe54		       7e		      .byte.b	%01111110	; row	5
-   4268  fe55		       3c		      .byte.b	%00111100	; row	6
-   4269  fe56		       7c		      .byte.b	%01111100	; row	7
-   4270  fe57		       fe		      .byte.b	%11111110	; row	8
-   4271  fe58		       fe		      .byte.b	%11111110	; row	9
-   4272  fe59		       be		      .byte.b	%10111110	; row 10
-   4273  fe5a		       be		      .byte.b	%10111110	; row 11
-   4274  fe5b		       ce		      .byte.b	%11001110	; row 12
-   4275  fe5c		       be		      .byte.b	%10111110	; row 13
-   4276  fe5d		       fc		      .byte.b	%11111100	; row 14
-   4277  fe5e		       3c		      .byte.b	%00111100	; row 15
-   4278  fe5f		       38		      .byte.b	%00111000	; row 16
-   4279  fe60		       30		      .byte.b	%00110000	; row 17
-   4280  fe61		       30		      .byte.b	%00110000	; row 18
-   4281  fe62		       30		      .byte.b	%00110000	; row 19
-   4282  fe63		       30		      .byte.b	%00110000	; row 20
-   4283  fe64		       30		      .byte.b	%00110000	; row 21
-   4284  fe65
-   4285  fe65				   PlayerColTable
-   4286  fe65							; 22 rows for EVERY frame (one shared table): $1E (bit 1) is the
-   4287  fe65							; ONLY beam row (4); every other byte is even with bit 1 clear so
-   4288  fe65							; ENAM0 cannot fire on it. Names: Branco, Amarelo=beam, Cinza,
-   4289  fe65							; Vermelho, Laranja, Azul, Cinza Escuro.
-   4290  fe65		       0c 0c 0c 0c	      .byte.b	NC_0C, NC_0C, NC_0C, NC_0C	; rows 0:Branco, 1:Branco, 2:Branco, 3:Branco
-   4291  fe69		       1e 0c 0c 08	      .byte.b	NC_1E, NC_0C, NC_0C, NC_08	; rows 4:Amarelo, 5:Branco, 6:Branco, 7:Cinza
-   4292  fe6d		       48 48 48 48	      .byte.b	NC_48, NC_48, NC_48, NC_48	; rows 8:Vermelho, 9:Vermelho, 10:Vermelho, 11:Vermelho
-   4293  fe71		       48 48 08 2c	      .byte.b	NC_48, NC_48, NC_08, NC_2C	; rows 12:Vermelho, 13:Vermelho, 14:Cinza, 15:Laranja
-   4294  fe75		       2c 88 88 88	      .byte.b	NC_2C, NC_88, NC_88, NC_88	; rows 16:Laranja, 17:Azul, 18:Azul, 19:Azul
-   4295  fe79		       04 04		      .byte.b	NC_04, NC_04	; rows 20:Cinza Escuro, 21:Cinza Escuro
-   4296  fe7b
-   4297  fe7b							; UEPrologue - enemy SPEED MULTIPLIER (user request 2026-10-26: x1.5 / x2 / x2.5 / x3
-   4298  fe7b							; every 5 levels). EnemySpd half-units per frame (2 = x1); EnemyFrac carries the odd
-   4299  fe7b							; half, so x1.5 runs 1, 2, 1, 2 ... passes. Each pass = `inc EnemyClk` + the whole
-   4300  fe7b							; enemy update (UEBody ... UE_Exit -> UEEpilogue). Entered by `jmp` from the entry.
-   4301  fe7b				   UEPrologue
-   4302  fe7b		       a5 d9		      lda	EnemyFrac
-   4303  fe7d		       18		      clc
-   4304  fe7e		       65 d8		      adc	EnemySpd
-   4305  fe80		       aa		      tax
-   4306  fe81		       29 01		      and	#1
-   4307  fe83		       85 d9		      sta	EnemyFrac
-   4308  fe85		       8a		      txa
-   4309  fe86		       4a		      lsr		; A = whole passes this frame (>= 1)
-   4310  fe87		       85 da		      sta	EnemyPass
-   4311  fe89				   UEPass
-   4312  fe89		       e6 d7		      inc	EnemyClk
-   4313  fe8b		       4c c8 f3 	      jmp	UEBody
-   4314  fe8e		       00 00		      .ds	$FE90 - *, 0	; ObjColorTab/ObjSprites moved to the
-   4315  fe90							; $F744 fill (Phase 6: tall art). The $FE8F
-   4316  fe90							; end is kept so FoldIndirect stays at $FE90.
-   4317  fe90							; BOTH same-page 4c fetches (verify guards);
-   4318  fe90							; end $FE8F -> HOF tramp $FE90 (shifted +$10,
-   4319  fe90							; mirrors+HOF_ENTRY/LHT_ENTRY synced)
-   4320  fe90							; ------------------------------------------------------------------------------
-   4321  fe90							; ObjColorTab — per-scanline GRP1 object colors, stride 8 = ObjSprites
-   4322  fe90							; stride; indexed by the same X = ObjBase + r in .Grp1 at $FE00 (4c, same
-   4323  fe90							; page for all 72 B — the passing +7 probe's exact cycle sum). Row colors
-   4324  fe90							; per OBJ_* slot: type color x8 (matches EnemyColorTable /
-   4325  fe90							; SelectActiveObject frame colors — no visual change for enemies/lamp/bomb);
-   4326  fe90							; MINER slot = miner.png purple/pink/grey -> nearest NTSC $54/$4A/$08.
-   4327  fe90							; NOTE: dark rooms no longer force grey objects — the frame-level $0A write
-   4328  fe90							; is overridden per row (no budget for a dark skip flag; see .Line probe).
-   4329  fe90							; ------------------------------------------------------------------------------
-   4330  fe90
+   4111  fdde
+   4112  fdde
+   4113  fdde							; CEHMiner - an extra miner (record type 15) was touched: it vanishes for the
+   4114  fdde							; visit, its remaining bit (b5/b6 by RoomNo parity) clears, then MinerRescued.
+   4115  fdde				   CEHMiner
+   4116  fdde		       a5 ba		      lda	EnemyDeadMask
+   4117  fde0		       1d c1 f3 	      ora	EnemyBitTable,X
+   4118  fde3		       85 ba		      sta	EnemyDeadMask
+   4119  fde5		       a5 98		      lda	RoomNo
+   4120  fde7		       29 01		      and	#1
+   4121  fde9		       a8		      tay
+   4122  fdea		       b9 f6 fd 	      lda	ExtraBitTab,Y
+   4123  fded		       49 ff		      eor	#$FF
+   4124  fdef		       25 a7		      and	LevelStartRoom
+   4125  fdf1		       85 a7		      sta	LevelStartRoom
+   4126  fdf3		       4c 77 f9 	      jmp	MinerRescued
+   4127  fdf6				   ExtraBitTab
+   4128  fdf6		       20 40		      .byte.b	$20,$40
+   4129  fdf8				   CellBitTab
+   4130  fdf8		       01 02 04 08	      .byte.b	1,2,4,8
+   4131  fdfc
+   4132  fdfc		       00 00 00 00	      .ds	$FE00 - *, 0	; ObjColorTab $FE00-$FE47, ObjSprites $FE48-$FE8F:
+   4133  fe00							; BandStart — first scanline of bands 0..3 (moved here 2026-10-22: the
+   4134  fe00							; $F744 fill was 4 B over after the type-mask fix; this fill is free and
+   4135  fe00							; `cmp BandStart,X` is abs,X, so the address is irrelevant — low byte
+   4136  fe00							; $00 + 3 stays in one page).
+   4137  fe00				   BandStart
+   4138  fe00		       00 24 48 6c*	      .byte.b	0,36,72,108,144	; N=4: first scanline of bands 0..3 + the end
+   4139  fe05							;   (the Slot1Hook gate reads [X] and [X+1], so
+   4140  fe05							;   a stale 48/96/144 ladder made it swap on the
+   4141  fe05							;   WRONG band: 2 extra lines in a band whose
+   4142  fe05							;   body count was not reduced = +1 line/frame)
+   4143  fe05
+   4144  fe05							; --- EnemyColorTable + ObjSpriteOffTable (moved here 2026-10-22: the
+   4145  fe05							; $F744 fill needed 11 B for the Slot1Hook HMOVE fix; both are read
+   4146  fe05							; abs,X so their address is irrelevant) ---
+   4147  fe05				   EnemyColorTable
+   4148  fe05		       14		      .byte.b	NC_14	; spider — hue 1 luma 2 = dark yellow
+   4149  fe06		       f2		      .byte.b	NC_F2	; bat — hue 15 luma 7 = brown
+   4150  fe07		       c4		      .byte.b	NC_C4	; snake — hue 12 luma 2 = green
+   4151  fe08		       0e		      .byte.b	NC_0E	; tentacle — hue 0 luma 7 = white
+   4152  fe09		       22		      .byte.b	NC_22	; moth — hue 2 luma 1 = dark orange
+   4153  fe0a		       0e		      .byte.b	NC_0E	; lamp (type 5) — white; dark rooms override to grey
+   4154  fe0b		       1c		      .byte.b	NC_1C	; key (type 6) — yellow
+   4155  fe0c		       c4		      .byte.b	NC_C4	; raft (type 7) — green, matching the SNAKE art
+   4156  fe0d							; slot it borrows ($c4 = ObjColorTab slot 6). User
+   4157  fe0d							; 2026-10-18: keep the SOLID block and read it as
+   4158  fe0d							; a trunk/log — the solid art also looks bigger
+   4159  fe0d							; than the notched LAMP one, so the player lands
+   4160  fe0d							; on it more confidently.
+   4161  fe0d
+   4162  fe0d
+   4163  fe0d							; ==============================================================================
+   4164  fe0d							; Phase 5 — second GRP1 object (no flicker). TIA has one GRP1 sprite, so two
+   4165  fe0d							; objects in a room used to alternate frames (30 Hz flicker each). When they
+   4166  fe0d							; live in DIFFERENT cave bands each can be drawn on ALL of its scanlines: the
+   4167  fe0d							; band's setup swaps the live trio (ObjBase/ObjTop/ActiveObjectX) for slot 1
+   4168  fe0d							; and repositions P1 there. The per-line object path is untouched — it already
+   4169  fe0d							; draws from the live trio and takes COLUP1 from ObjColorTab[ObjBase+row].
+   4170  fe0d							;
+   4171  fe0d							; Invariant (do not relax): slot 1's band is STRICTLY HIGHER than slot 0's.
+   4172  fe0d							; Bands are set up 0->1->2, so no later band has to restore slot 0's trio.
+   4173  fe0d							; Rooms whose two objects share a band keep the old behaviour (slot 0 only,
+   4174  fe0d							; rotation in SelectActiveObject unchanged).
+   4175  fe0d							; Cost: the band-compare early-out sits in the setup line's free tail (0
+   4176  fe0d							; lines); a band that DOES host slot 1 pays 2 lines (SetObjectXPos must start
+   4177  fe0d							; on a line boundary and the HMOVE needs the next line's HBLANK).
+   4178  fe0d							;
+   4179  fe0d							; StageSlot1 (VBLANK, after SelectActiveObject): stages ObjBase1/ObjTop1/ObjX1,
+   4180  fe0d							; $FF = none. Slot 1 = the miner or the first live enemy whose Y is in a band
+   4181  fe0d							; above slot 0's. The KEY skip mirrors the slot-0 path (KeyHeld = LevelStartRoom
+   4182  fe0d							; b7). Tally frames ($FE) are gated out: EnemyRamY holds score-pointer bytes
+   4183  fe0d							; then (AGENTS: tally frame draws the MINER only).
+   4184  fe0d							; ==============================================================================
+   4185  fe0d
+   4186  fe0d				   PlayerSpriteA
+   4187  fe0d		       3c		      .byte.b	%00111100	; row	0
+   4188  fe0e		       7e		      .byte.b	%01111110	; row	1
+   4189  fe0f		       7e		      .byte.b	%01111110	; row	2
+   4190  fe10		       7e		      .byte.b	%01111110	; row	3
+   4191  fe11		       78		      .byte.b	%01111000	; row	4 — visor / beam row
+   4192  fe12		       7e		      .byte.b	%01111110	; row	5
+   4193  fe13		       3c		      .byte.b	%00111100	; row	6
+   4194  fe14		       7c		      .byte.b	%01111100	; row	7
+   4195  fe15		       fe		      .byte.b	%11111110	; row	8
+   4196  fe16		       fe		      .byte.b	%11111110	; row	9
+   4197  fe17		       be		      .byte.b	%10111110	; row 10
+   4198  fe18		       be		      .byte.b	%10111110	; row 11
+   4199  fe19		       ce		      .byte.b	%11001110	; row 12
+   4200  fe1a		       be		      .byte.b	%10111110	; row 13
+   4201  fe1b		       fc		      .byte.b	%11111100	; row 14
+   4202  fe1c		       bc		      .byte.b	%10111100	; row 15
+   4203  fe1d		       b8		      .byte.b	%10111000	; row 16
+   4204  fe1e		       28		      .byte.b	%00101000	; row 17
+   4205  fe1f		       28		      .byte.b	%00101000	; row 18
+   4206  fe20		       28		      .byte.b	%00101000	; row 19
+   4207  fe21		       28		      .byte.b	%00101000	; row 20
+   4208  fe22		       28		      .byte.b	%00101000	; row 21
+   4209  fe23
+   4210  fe23				   PlayerSpriteB
+   4211  fe23		       3c		      .byte.b	%00111100	; row	0
+   4212  fe24		       7e		      .byte.b	%01111110	; row	1
+   4213  fe25		       7e		      .byte.b	%01111110	; row	2
+   4214  fe26		       7e		      .byte.b	%01111110	; row	3
+   4215  fe27		       78		      .byte.b	%01111000	; row	4 — visor / beam row
+   4216  fe28		       7e		      .byte.b	%01111110	; row	5
+   4217  fe29		       3c		      .byte.b	%00111100	; row	6
+   4218  fe2a		       7c		      .byte.b	%01111100	; row	7
+   4219  fe2b		       fe		      .byte.b	%11111110	; row	8
+   4220  fe2c		       fe		      .byte.b	%11111110	; row	9
+   4221  fe2d		       be		      .byte.b	%10111110	; row 10
+   4222  fe2e		       be		      .byte.b	%10111110	; row 11
+   4223  fe2f		       ce		      .byte.b	%11001110	; row 12
+   4224  fe30		       be		      .byte.b	%10111110	; row 13
+   4225  fe31		       fc		      .byte.b	%11111100	; row 14
+   4226  fe32		       3c		      .byte.b	%00111100	; row 15
+   4227  fe33		       38		      .byte.b	%00111000	; row 16
+   4228  fe34		       28		      .byte.b	%00101000	; row 17
+   4229  fe35		       28		      .byte.b	%00101000	; row 18
+   4230  fe36		       28		      .byte.b	%00101000	; row 19
+   4231  fe37		       28		      .byte.b	%00101000	; row 20
+   4232  fe38		       28		      .byte.b	%00101000	; row 21
+   4233  fe39
+   4234  fe39
+   4235  fe39							; PlayerWalkA/B moved INTO the $F8DD art block (2026-10-22): the 22-row
+   4236  fe39							; art needs 110 B and this window only has 34. Label references keep it
+   4237  fe39							; relocatable (PickPlayerFrame uses `lda #<label / #>label`).
+   4238  fe39
+   4239  fe39				   PlayerWalkA
+   4240  fe39		       3c		      .byte.b	%00111100	; row	0
+   4241  fe3a		       7e		      .byte.b	%01111110	; row	1
+   4242  fe3b		       7e		      .byte.b	%01111110	; row	2
+   4243  fe3c		       7e		      .byte.b	%01111110	; row	3
+   4244  fe3d		       78		      .byte.b	%01111000	; row	4 — visor / beam row
+   4245  fe3e		       7e		      .byte.b	%01111110	; row	5
+   4246  fe3f		       3c		      .byte.b	%00111100	; row	6
+   4247  fe40		       7c		      .byte.b	%01111100	; row	7
+   4248  fe41		       fe		      .byte.b	%11111110	; row	8
+   4249  fe42		       fe		      .byte.b	%11111110	; row	9
+   4250  fe43		       be		      .byte.b	%10111110	; row 10
+   4251  fe44		       be		      .byte.b	%10111110	; row 11
+   4252  fe45		       ce		      .byte.b	%11001110	; row 12
+   4253  fe46		       be		      .byte.b	%10111110	; row 13
+   4254  fe47		       fc		      .byte.b	%11111100	; row 14
+   4255  fe48		       3c		      .byte.b	%00111100	; row 15
+   4256  fe49		       38		      .byte.b	%00111000	; row 16
+   4257  fe4a		       48		      .byte.b	%01001000	; row 17
+   4258  fe4b		       48		      .byte.b	%01001000	; row 18
+   4259  fe4c		       84		      .byte.b	%10000100	; row 19
+   4260  fe4d		       84		      .byte.b	%10000100	; row 20
+   4261  fe4e		       84		      .byte.b	%10000100	; row 21
+   4262  fe4f
+   4263  fe4f				   PlayerWalkB
+   4264  fe4f		       3c		      .byte.b	%00111100	; row	0
+   4265  fe50		       7e		      .byte.b	%01111110	; row	1
+   4266  fe51		       7e		      .byte.b	%01111110	; row	2
+   4267  fe52		       7e		      .byte.b	%01111110	; row	3
+   4268  fe53		       78		      .byte.b	%01111000	; row	4 — visor / beam row
+   4269  fe54		       7e		      .byte.b	%01111110	; row	5
+   4270  fe55		       3c		      .byte.b	%00111100	; row	6
+   4271  fe56		       7c		      .byte.b	%01111100	; row	7
+   4272  fe57		       fe		      .byte.b	%11111110	; row	8
+   4273  fe58		       fe		      .byte.b	%11111110	; row	9
+   4274  fe59		       be		      .byte.b	%10111110	; row 10
+   4275  fe5a		       be		      .byte.b	%10111110	; row 11
+   4276  fe5b		       ce		      .byte.b	%11001110	; row 12
+   4277  fe5c		       be		      .byte.b	%10111110	; row 13
+   4278  fe5d		       fc		      .byte.b	%11111100	; row 14
+   4279  fe5e		       3c		      .byte.b	%00111100	; row 15
+   4280  fe5f		       38		      .byte.b	%00111000	; row 16
+   4281  fe60		       30		      .byte.b	%00110000	; row 17
+   4282  fe61		       30		      .byte.b	%00110000	; row 18
+   4283  fe62		       30		      .byte.b	%00110000	; row 19
+   4284  fe63		       30		      .byte.b	%00110000	; row 20
+   4285  fe64		       30		      .byte.b	%00110000	; row 21
+   4286  fe65
+   4287  fe65				   PlayerColTable
+   4288  fe65							; 22 rows for EVERY frame (one shared table): $1E (bit 1) is the
+   4289  fe65							; ONLY beam row (4); every other byte is even with bit 1 clear so
+   4290  fe65							; ENAM0 cannot fire on it. Names: Branco, Amarelo=beam, Cinza,
+   4291  fe65							; Vermelho, Laranja, Azul, Cinza Escuro.
+   4292  fe65		       0c 0c 0c 0c	      .byte.b	NC_0C, NC_0C, NC_0C, NC_0C	; rows 0:Branco, 1:Branco, 2:Branco, 3:Branco
+   4293  fe69		       1e 0c 0c 08	      .byte.b	NC_1E, NC_0C, NC_0C, NC_08	; rows 4:Amarelo, 5:Branco, 6:Branco, 7:Cinza
+   4294  fe6d		       48 48 48 48	      .byte.b	NC_48, NC_48, NC_48, NC_48	; rows 8:Vermelho, 9:Vermelho, 10:Vermelho, 11:Vermelho
+   4295  fe71		       48 48 08 2c	      .byte.b	NC_48, NC_48, NC_08, NC_2C	; rows 12:Vermelho, 13:Vermelho, 14:Cinza, 15:Laranja
+   4296  fe75		       2c 88 88 88	      .byte.b	NC_2C, NC_88, NC_88, NC_88	; rows 16:Laranja, 17:Azul, 18:Azul, 19:Azul
+   4297  fe79		       04 04		      .byte.b	NC_04, NC_04	; rows 20:Cinza Escuro, 21:Cinza Escuro
+   4298  fe7b
+   4299  fe7b							; UEPrologue - enemy SPEED MULTIPLIER (user request 2026-10-26: x1.5 / x2 / x2.5 / x3
+   4300  fe7b							; every 5 levels). EnemySpd half-units per frame (2 = x1); EnemyFrac carries the odd
+   4301  fe7b							; half, so x1.5 runs 1, 2, 1, 2 ... passes. Each pass = `inc EnemyClk` + the whole
+   4302  fe7b							; enemy update (UEBody ... UE_Exit -> UEEpilogue). Entered by `jmp` from the entry.
+   4303  fe7b				   UEPrologue
+   4304  fe7b		       a5 d9		      lda	EnemyFrac
+   4305  fe7d		       18		      clc
+   4306  fe7e		       65 d8		      adc	EnemySpd
+   4307  fe80		       aa		      tax
+   4308  fe81		       29 01		      and	#1
+   4309  fe83		       85 d9		      sta	EnemyFrac
+   4310  fe85		       8a		      txa
+   4311  fe86		       4a		      lsr		; A = whole passes this frame (>= 1)
+   4312  fe87		       85 da		      sta	EnemyPass
+   4313  fe89				   UEPass
+   4314  fe89		       e6 d7		      inc	EnemyClk
+   4315  fe8b		       4c c8 f3 	      jmp	UEBody
+   4316  fe8e		       00 00		      .ds	$FE90 - *, 0	; ObjColorTab/ObjSprites moved to the
+   4317  fe90							; $F744 fill (Phase 6: tall art). The $FE8F
+   4318  fe90							; end is kept so FoldIndirect stays at $FE90.
+   4319  fe90							; BOTH same-page 4c fetches (verify guards);
+   4320  fe90							; end $FE8F -> HOF tramp $FE90 (shifted +$10,
+   4321  fe90							; mirrors+HOF_ENTRY/LHT_ENTRY synced)
+   4322  fe90							; ------------------------------------------------------------------------------
+   4323  fe90							; ObjColorTab — per-scanline GRP1 object colors, stride 8 = ObjSprites
+   4324  fe90							; stride; indexed by the same X = ObjBase + r in .Grp1 at $FE00 (4c, same
+   4325  fe90							; page for all 72 B — the passing +7 probe's exact cycle sum). Row colors
+   4326  fe90							; per OBJ_* slot: type color x8 (matches EnemyColorTable /
+   4327  fe90							; SelectActiveObject frame colors — no visual change for enemies/lamp/bomb);
+   4328  fe90							; MINER slot = miner.png purple/pink/grey -> nearest NTSC $54/$4A/$08.
+   4329  fe90							; NOTE: dark rooms no longer force grey objects — the frame-level $0A write
+   4330  fe90							; is overridden per row (no budget for a dark skip flag; see .Line probe).
    4331  fe90							; ------------------------------------------------------------------------------
-   4332  fe90							; FoldIndirect — cross-bank data fetch (HERO fold, write-triggered;
-   4333  fe90							; level_bank_plan §0.1). Pad lands $FEF6-$FEFF (last byte ≤ $FEFF — $FF00
-   4334  fe90							; stays the fineAdjust anchor). Bytes must be byte-identical in bank2
-   4335  fe90							; (guard: verify_build) — after `sta $1FF6` the CPU fetches the remainder
-   4336  fe90							; from the data bank at the same PC.
-   4337  fe90							; Contract: bank select is ABSOLUTE $1FF6 (bank2) — X/Y both preserved,
-   4338  fe90							; A = junk in, data out (`sta $1FF4` switches back, A preserved).
-   4339  fe90							; P3.1 deviation (plan §0): `sta $1FF6,X` required X=0, but every enemy
-   4340  fe90							; loop keeps the slot in X and has no free temp to swap (DEY/snake hold
-   4341  fe90							; Temp live across the read). All level data is bank2, so X-selection is
-   4342  fe90							; dead weight; bank3 data later needs a second entry `sta $1FF7` pad.
-   4343  fe90							; ------------------------------------------------------------------------------
-   4344  fe90							; E4 moth entry tramp ($FEF0-$FEF5) — byte-identical with bank2's copy
-   4345  fe90							; (guard: verify_build check_moth_tramp). bank0 executes `sta $1FF6`; the next
-   4346  fe90							; fetch ($FEF3) comes from bank2 = `jmp MothRoutine`. Neither bank runs its
-   4347  fe90							; other half: bank0 is switched away at $FEF2, bank2 is never entered here.
-   4348  fe90							; The 6-byte pad is the only free hole before FoldIndirect's pinned $FEF6.
-   4349  fe90							; ------------------------------------------------------------------------------
-   4350  fe90		       00 00 00 00*	      .ds	$FE96 - *, 0	; S5.4 LHT entry tramp (byte-identical w/ bank2,
-   4351  fe96							; guard: check_moth_tramp — shifted +$10)
-   4352  fe96				   LaserHitTest
-   4353  fe96		       8d fa 1f 	      sta	BK_ROOMS	; select bank2
-   4354  fe99		       4c 00 ff 	      jmp	$FF00	; bank2 LaserHitTestBody (dead in bank0; guard
-   4355  fe9c							;   pins operands == bank2.lst label)
-   4356  fe9c
-   4357  fe9c							; ------------------------------------------------------------------------------
+   4332  fe90
+   4333  fe90							; ------------------------------------------------------------------------------
+   4334  fe90							; FoldIndirect — cross-bank data fetch (HERO fold, write-triggered;
+   4335  fe90							; level_bank_plan §0.1). Pad lands $FEF6-$FEFF (last byte ≤ $FEFF — $FF00
+   4336  fe90							; stays the fineAdjust anchor). Bytes must be byte-identical in bank2
+   4337  fe90							; (guard: verify_build) — after `sta $1FF6` the CPU fetches the remainder
+   4338  fe90							; from the data bank at the same PC.
+   4339  fe90							; Contract: bank select is ABSOLUTE $1FF6 (bank2) — X/Y both preserved,
+   4340  fe90							; A = junk in, data out (`sta $1FF4` switches back, A preserved).
+   4341  fe90							; P3.1 deviation (plan §0): `sta $1FF6,X` required X=0, but every enemy
+   4342  fe90							; loop keeps the slot in X and has no free temp to swap (DEY/snake hold
+   4343  fe90							; Temp live across the read). All level data is bank2, so X-selection is
+   4344  fe90							; dead weight; bank3 data later needs a second entry `sta $1FF7` pad.
+   4345  fe90							; ------------------------------------------------------------------------------
+   4346  fe90							; E4 moth entry tramp ($FEF0-$FEF5) — byte-identical with bank2's copy
+   4347  fe90							; (guard: verify_build check_moth_tramp). bank0 executes `sta $1FF6`; the next
+   4348  fe90							; fetch ($FEF3) comes from bank2 = `jmp MothRoutine`. Neither bank runs its
+   4349  fe90							; other half: bank0 is switched away at $FEF2, bank2 is never entered here.
+   4350  fe90							; The 6-byte pad is the only free hole before FoldIndirect's pinned $FEF6.
+   4351  fe90							; ------------------------------------------------------------------------------
+   4352  fe90		       00 00 00 00*	      .ds	$FE96 - *, 0	; S5.4 LHT entry tramp (byte-identical w/ bank2,
+   4353  fe96							; guard: check_moth_tramp — shifted +$10)
+   4354  fe96				   LaserHitTest
+   4355  fe96		       8d fa 1f 	      sta	BK_ROOMS	; select bank2
+   4356  fe99		       4c 00 ff 	      jmp	$FF00	; bank2 LaserHitTestBody (dead in bank0; guard
+   4357  fe9c							;   pins operands == bank2.lst label)
    4358  fe9c
    4359  fe9c							; ------------------------------------------------------------------------------
-   4360  fe9c							; TallyWork — level-bonus count-up (user spec 2026-10-02): reaching the miner
-   4361  fe9c							; freezes the frame (dispatch bypasses input/physics/enemies via DropTarget
-   4362  fe9c							; $FE), bank2 TallyEntry adds +50 every 4 frames and writes the coin tone
-   4363  fe9c							; (every 200 pts); when TallyTicks hits 0 the done path advances the level
-   4364  fe9c							; exactly like the old CheckMinerPickup tail, then rejoins OverscanAudio.
-   4365  fe9c							;   Event bits in A (through ReturnPad sta/rts): b0 = add 50, b2 = done.
-   4366  fe9c							;   Tail mirrors TitleWork: UpdateBombSound holds the coin (BombSnd>0), jet
-   4367  fe9c							;   muted, own INTIM wait -> StartFrame: timer block skipped = frozen scene.
-   4368  fe9c							; Lives in the $FE8C LHT..moth fill (bank0 has no pre-pad headroom).
-   4369  fe9c							; ------------------------------------------------------------------------------
-   4370  fe9c				   TallyWork
-   4371  fe9c		       20 e6 ff 	      jsr	TallyTramp	; A = event (bank2 TallyEntry step)
-   4372  fe9f		       a8		      tay
-   4373  fea0		       29 01		      and	#1
-   4374  fea2		       f0 05		      beq	.TNoScore
-   4375  fea4		       a9 50		      lda	#$50	; BCD +50 per tick (pack is $50 exactly)
-   4376  fea6		       20 0b fc 	      jsr	CallPad_AddScore
-   4377  fea9				   .TNoScore
-   4378  fea9		       98		      tya
-   4379  feaa		       29 04		      and	#4
-   4380  feac		       f0 15		      beq	.TLive
-   4381  feae		       e6 a3		      inc	Level	; --- done: advance (old CheckMinerPickup tail)
-   4382  feb0		       a9 00		      lda	#0
-   4383  feb2		       85 8a		      sta	DropTarget	; clear $FE BEFORE LoadLevel — DropArm's new
-   4384  feb4							;   `cmp #$FD / bcs` treats ≥$FD as sentinel
-   4385  feb4							;   pose ($FE must take the real-fall path)
-   4386  feb4							; 2026-11: the SaveKey CHECKPOINT (I2C) and LoadLevel (~3600c) no longer run
-   4387  feb4							; here - together they overran this overscan by ~10 scanlines. LevelConnSpare
-   4388  feb4							; = $C0 (pending + b6 = "new stage") makes the frame END in bank5's blank
-   4389  feb4							; transition frame, which runs SaveKey op 2 (CHECKPOINT: {Level, lives,
-   4390  feb4							; score} at the start of the new stage; past the last stage it commits the
-   4391  feb4							; high score, erases the save and RESTARTS at the title) and then LoadLevel.
-   4392  feb4							; LoadLevel leaves BarLevel/TickCounter alone, so they reset right here.
-   4393  feb4		       a9 c0		      lda	#$C0
-   4394  feb6		       85 a2		      sta	LevelConnSpare
-   4395  feb8		       a9 78		      lda	#120	; reset timer for new level
-   4396  feba		       85 ae		      sta	BarLevel
-   4397  febc		       a9 3c		      lda	#TICKS_PER_SEC
-   4398  febe		       85 ad		      sta	TickCounter
-   4399  fec0		       4c 2b f3 	      jmp	OverscanAudio	; normal sounds + timer resume
-   4400  fec3				   .TLive
-   4401  fec3		       20 fc fb 	      jsr	CallPad_UpdateBombSound	; hold/silence ch0 for the coin blip
-   4402  fec6		       a9 00		      lda	#0
-   4403  fec8		       85 1a		      sta	AUDV1	; jet muted (UpdateJetSound skipped)
-   4404  feca				   .TWait
-   4405  feca		       ad 84 02 	      lda	INTIM
-   4406  fecd		       d0 fb		      bne	.TWait
-   4407  fecf		       4c 5c f0 	      jmp	StartFrame
-   4408  fed2
-   4409  fed2
+   4360  fe9c
+   4361  fe9c							; ------------------------------------------------------------------------------
+   4362  fe9c							; TallyWork — level-bonus count-up (user spec 2026-10-02): reaching the miner
+   4363  fe9c							; freezes the frame (dispatch bypasses input/physics/enemies via DropTarget
+   4364  fe9c							; $FE), bank2 TallyEntry adds +50 every 4 frames and writes the coin tone
+   4365  fe9c							; (every 200 pts); when TallyTicks hits 0 the done path advances the level
+   4366  fe9c							; exactly like the old CheckMinerPickup tail, then rejoins OverscanAudio.
+   4367  fe9c							;   Event bits in A (through ReturnPad sta/rts): b0 = add 50, b2 = done.
+   4368  fe9c							;   Tail mirrors TitleWork: UpdateBombSound holds the coin (BombSnd>0), jet
+   4369  fe9c							;   muted, own INTIM wait -> StartFrame: timer block skipped = frozen scene.
+   4370  fe9c							; Lives in the $FE8C LHT..moth fill (bank0 has no pre-pad headroom).
+   4371  fe9c							; ------------------------------------------------------------------------------
+   4372  fe9c				   TallyWork
+   4373  fe9c		       20 e6 ff 	      jsr	TallyTramp	; A = event (bank2 TallyEntry step)
+   4374  fe9f		       a8		      tay
+   4375  fea0		       29 01		      and	#1
+   4376  fea2		       f0 05		      beq	.TNoScore
+   4377  fea4		       a9 50		      lda	#$50	; BCD +50 per tick (pack is $50 exactly)
+   4378  fea6		       20 0b fc 	      jsr	CallPad_AddScore
+   4379  fea9				   .TNoScore
+   4380  fea9		       98		      tya
+   4381  feaa		       29 04		      and	#4
+   4382  feac		       f0 15		      beq	.TLive
+   4383  feae		       e6 a3		      inc	Level	; --- done: advance (old CheckMinerPickup tail)
+   4384  feb0		       a9 00		      lda	#0
+   4385  feb2		       85 8a		      sta	DropTarget	; clear $FE BEFORE LoadLevel — DropArm's new
+   4386  feb4							;   `cmp #$FD / bcs` treats ≥$FD as sentinel
+   4387  feb4							;   pose ($FE must take the real-fall path)
+   4388  feb4							; 2026-11: the SaveKey CHECKPOINT (I2C) and LoadLevel (~3600c) no longer run
+   4389  feb4							; here - together they overran this overscan by ~10 scanlines. LevelConnSpare
+   4390  feb4							; = $C0 (pending + b6 = "new stage") makes the frame END in bank5's blank
+   4391  feb4							; transition frame, which runs SaveKey op 2 (CHECKPOINT: {Level, lives,
+   4392  feb4							; score} at the start of the new stage; past the last stage it commits the
+   4393  feb4							; high score, erases the save and RESTARTS at the title) and then LoadLevel.
+   4394  feb4							; LoadLevel leaves BarLevel/TickCounter alone, so they reset right here.
+   4395  feb4		       a9 c0		      lda	#$C0
+   4396  feb6		       85 a2		      sta	LevelConnSpare
+   4397  feb8		       a9 78		      lda	#120	; reset timer for new level
+   4398  feba		       85 ae		      sta	BarLevel
+   4399  febc		       a9 3c		      lda	#TICKS_PER_SEC
+   4400  febe		       85 ad		      sta	TickCounter
+   4401  fec0		       4c 2b f3 	      jmp	OverscanAudio	; normal sounds + timer resume
+   4402  fec3				   .TLive
+   4403  fec3		       20 fc fb 	      jsr	CallPad_UpdateBombSound	; hold/silence ch0 for the coin blip
+   4404  fec6		       a9 00		      lda	#0
+   4405  fec8		       85 1a		      sta	AUDV1	; jet muted (UpdateJetSound skipped)
+   4406  feca				   .TWait
+   4407  feca		       ad 84 02 	      lda	INTIM
+   4408  fecd		       d0 fb		      bne	.TWait
+   4409  fecf		       4c 5c f0 	      jmp	StartFrame
    4410  fed2
-   4411  fed2							; CellTail - the power cell's refill + blip (kept out of CEH_KeyDisp's full hole).
-   4412  fed2				   CellTail
-   4413  fed2		       a9 78		      lda	#120	; BAR_MAX: bar full again
-   4414  fed4		       85 ae		      sta	BarLevel
-   4415  fed6		       a9 06		      lda	#6	; pitch 6: the highest of the three blips
-   4416  fed8		       4c 3c fc 	      jmp	PickupSnd
-   4417  fedb
-   4418  fedb
-   4419  fedb		       00 00 00 00*	      .ds	$FEE7 - *, 0	; bank0↔bank1 CallPad (leaf_move_plan Step 0)
-   4420  fee7				   CallPad_MothYDerive
-   4421  fee7		       8d f6 1f 	      sta	BK_HUD
-   4422  feea		       4c 38 f0 	      jmp	$F038
-   4423  feed
-   4424  feed		       00 00 00 	      .ds	$FEF0 - *, 0	; fill tramp..moth gap (drift-proof)
-   4425  fef0				   UE_MothTramp
-   4426  fef0		       8d fa 1f 	      sta	BK_ROOMS	; select bank2
-   4427  fef3		       4c 10 f1 	      jmp	$F110	; bank2 MothRoutine (dead in bank0; guard pins
-   4428  fef6							;   bank0/bank2 operands == bank2.lst label)
-   4429  fef6					      .ds	$FEF6 - *, 0	; pin address (main size drift must not move it)
-   4430  fef6				   FoldIndirect
-   4431  fef6		       8d fa 1f 	      sta	BK_ROOMS
-   4432  fef9		       b1 e5		      lda	(FetchPtr),Y
-   4433  fefb		       8d f4 1f 	      sta	BK_GENERAL
-   4434  fefe		       60		      rts
-   4435  feff
-   4436  feff							; Pad to fineAdjustTable
-   4437  feff		       00		      .ds	$FF00 - *, 0
-   4438  ff00
-   4439  ff00							; ==============================================================================
-   4440  ff00							; Fine-adjust table for SetObjectXPos — MUST be page-aligned ($xx00)
+   4411  fed2
+   4412  fed2
+   4413  fed2							; CellTail - the power cell's refill + blip (kept out of CEH_KeyDisp's full hole).
+   4414  fed2				   CellTail
+   4415  fed2		       a9 78		      lda	#120	; BAR_MAX: bar full again
+   4416  fed4		       85 ae		      sta	BarLevel
+   4417  fed6		       a9 06		      lda	#6	; pitch 6: the highest of the three blips
+   4418  fed8		       4c 3c fc 	      jmp	PickupSnd
+   4419  fedb
+   4420  fedb
+   4421  fedb		       00 00 00 00*	      .ds	$FEE7 - *, 0	; bank0↔bank1 CallPad (leaf_move_plan Step 0)
+   4422  fee7				   CallPad_MothYDerive
+   4423  fee7		       8d f6 1f 	      sta	BK_HUD
+   4424  feea		       4c 38 f0 	      jmp	$F038
+   4425  feed
+   4426  feed		       00 00 00 	      .ds	$FEF0 - *, 0	; fill tramp..moth gap (drift-proof)
+   4427  fef0				   UE_MothTramp
+   4428  fef0		       8d fa 1f 	      sta	BK_ROOMS	; select bank2
+   4429  fef3		       4c 10 f1 	      jmp	$F110	; bank2 MothRoutine (dead in bank0; guard pins
+   4430  fef6							;   bank0/bank2 operands == bank2.lst label)
+   4431  fef6					      .ds	$FEF6 - *, 0	; pin address (main size drift must not move it)
+   4432  fef6				   FoldIndirect
+   4433  fef6		       8d fa 1f 	      sta	BK_ROOMS
+   4434  fef9		       b1 e5		      lda	(FetchPtr),Y
+   4435  fefb		       8d f4 1f 	      sta	BK_GENERAL
+   4436  fefe		       60		      rts
+   4437  feff
+   4438  feff							; Pad to fineAdjustTable
+   4439  feff		       00		      .ds	$FF00 - *, 0
+   4440  ff00
    4441  ff00							; ==============================================================================
-   4442  ff00					      org	$FF00
-   4443  ff00				   fineAdjustBegin
-   4444  ff00		       70		      .byte.b	%01110000	; left 7
-   4445  ff01		       60		      .byte.b	%01100000	; left 6
-   4446  ff02		       50		      .byte.b	%01010000	; left 5
-   4447  ff03		       40		      .byte.b	%01000000	; left 4
-   4448  ff04		       30		      .byte.b	%00110000	; left 3
-   4449  ff05		       20		      .byte.b	%00100000	; left 2
-   4450  ff06		       10		      .byte.b	%00010000	; left 1
-   4451  ff07		       00		      .byte.b	%00000000	; no movement
-   4452  ff08		       f0		      .byte.b	%11110000	; right 1
-   4453  ff09		       e0		      .byte.b	%11100000	; right 2
-   4454  ff0a		       d0		      .byte.b	%11010000	; right 3
-   4455  ff0b		       c0		      .byte.b	%11000000	; right 4
-   4456  ff0c		       b0		      .byte.b	%10110000	; right 5
-   4457  ff0d		       a0		      .byte.b	%10100000	; right 6
-   4458  ff0e		       90		      .byte.b	%10010000	; right 7
-   4459  ff0e		       fe 0f	   fineAdjustTable EQU	fineAdjustBegin - %11110001	; = fineAdjustBegin - 241
-   4460  ff0f
-   4461  ff0f							; ==============================================================================
-   4462  ff0f							; SetObjectXPos — horizontal positioning via RESP0/HMP0
+   4442  ff00							; Fine-adjust table for SetObjectXPos — MUST be page-aligned ($xx00)
+   4443  ff00							; ==============================================================================
+   4444  ff00					      org	$FF00
+   4445  ff00				   fineAdjustBegin
+   4446  ff00		       70		      .byte.b	%01110000	; left 7
+   4447  ff01		       60		      .byte.b	%01100000	; left 6
+   4448  ff02		       50		      .byte.b	%01010000	; left 5
+   4449  ff03		       40		      .byte.b	%01000000	; left 4
+   4450  ff04		       30		      .byte.b	%00110000	; left 3
+   4451  ff05		       20		      .byte.b	%00100000	; left 2
+   4452  ff06		       10		      .byte.b	%00010000	; left 1
+   4453  ff07		       00		      .byte.b	%00000000	; no movement
+   4454  ff08		       f0		      .byte.b	%11110000	; right 1
+   4455  ff09		       e0		      .byte.b	%11100000	; right 2
+   4456  ff0a		       d0		      .byte.b	%11010000	; right 3
+   4457  ff0b		       c0		      .byte.b	%11000000	; right 4
+   4458  ff0c		       b0		      .byte.b	%10110000	; right 5
+   4459  ff0d		       a0		      .byte.b	%10100000	; right 6
+   4460  ff0e		       90		      .byte.b	%10010000	; right 7
+   4461  ff0e		       fe 0f	   fineAdjustTable EQU	fineAdjustBegin - %11110001	; = fineAdjustBegin - 241
+   4462  ff0f
    4463  ff0f							; ==============================================================================
-   4464  ff0f							; Andrew Davie session-24 routine:
-   4465  ff0f							; Rolls the divide-by-15 and the delay loop into one unit.
-   4466  ff0f							; The page-aligned fineAdjustTable ($FF00) guarantees every RESP0 write lands
-   4467  ff0f							; on the same clock grid, mapping the sprite 1:1 to pixel (0..159).
-   4468  ff0f							; Input: A = horizontal position (0-159 color clocks); drawn = [A-7, A]
-   4469  ff0f							;	  X = object selector (0 = HMP0/RESP0 player, 1 = HMP1/RESP1 object,
-   4470  ff0f							;	      2 = HMM0/RESM0 laser, 4 = HMBL/RESPBL ball — bank1 bar already
-   4471  ff0f							;	      uses 4; HMP0+4=$24=HMBL, RESP0+4=$14=RESPBL)
-   4472  ff0f							;
-   4473  ff0f							; Lives in the $FF10-$FF1F gap (exactly 16 bytes, before org $FF20) — moved
-   4474  ff0f							; here 2026-09-26 (laser S1): the `jsr LaserInput` (+3 pre-pad) had pushed
-   4475  ff0f							; .Div15Loop across the $F8/$F9 page, turning `bcs .Div15Loop` from 3c into
-   4476  ff0f							; 4c = 6c per /15 iteration (contract: 5c). RESP0 then fired 3 color-clocks
-   4477  ff0f							; late per coarse step -> sprites drifted right ~3*(X/15) px and wrapped past
-   4478  ff0f							; 160 (spider appeared at the left edge). Placement inside ONE page makes the
-   4479  ff0f							; 5c contract structurally safe; verify_build asserts the exact range.
-   4480  ff0f							; DO NOT move this routine to an address where bcs and .Div15Loop differ in page.
-   4481  ff0f				   SetObjectXPos subroutine
-   4482  ff0f		       85 02		      sta	WSYNC	; sync to start of scanline
-   4483  ff11		       38		      sec		; ensure carry flag
-   4484  ff12				   .Div15Loop
-   4485  ff12		       e9 0f		      sbc	#15	; coarse delay (15 clocks / 5 cycles per loop)
-   4486  ff14		       b0 fc		      bcs	.Div15Loop	; loop until carry clear (remainder in -15..-1)
-   4487  ff16		       a8		      tay		; Y = remainder in -15..-1
-   4488  ff17		       b9 0f fe 	      lda	fineAdjustTable,Y	; 5 cycles (page-cross guaranteed) -> fine offset
-   4489  ff1a		       95 20		      sta	HMP0,X	; store fine offset
-   4490  ff1c		       95 10		      sta	RESP0,X	; store coarse offset
-   4491  ff1e		       60		      rts
-   4492  ff1f
-   4493  ff20					      org	$FF20
-   4494  ff20
-   4495  ff20							; ------------------------------------------------------------------------------
-   4496  ff20							; LaserInput — contact missile (redesign 2026-10-08, replaces the S3 sweep):
-   4497  ff20							; the beam is ONE 8px bar that LEAVES the EYE and travels +/-4px/frame toward
-   4498  ff20							; the facing until contact, then resets to the eye (single missile, KISS —
-   4499  ff20							; user spec: no piercing, no HERO comparison needed).
-   4500  ff20							;   press edge (b7 held, b6 prev): LaserX = eye  (right RoomX-1 = nose,
-   4501  ff20							;						  left	RoomX-4)
-   4502  ff20							;   held frame: LaserX +/-4; LaserX >= 160 (right edge OR left underflow
-   4503  ff20							;     wrap) -> reset to eye (unsigned check catches both)
-   4504  ff20							;   contact (bank2 LaserHitTestBody): A = 0 continue / $50 kill (+score,
-   4505  ff20							;     dead bit set in body) / 1 lamp (SetRoomDark) / 2 wall tip -> all three
-   4506  ff20							;     contact kinds reset LaserX = eye BEFORE positioning (missile consumed;
-   4507  ff20							;     tip-in-wall never draws: contact frame restarts at the eye; PF has
-   4508  ff20							;     priority over M0 anyway).
-   4509  ff20							;   release: b7/b1 cleared in the prologue, HMM0 = 0; LaserX kept (next
-   4510  ff20							;     press edge re-anchors).
-   4511  ff20							; PIXEL MODEL (unchanged): SetObjectXPos arg A -> drawn M0 = [A-7, A].
-   4512  ff20							; LaserState: b7 held, b6 prev (press edge), b5-2 dark, b1 = .Line gate,
-   4513  ff20							; b0 = rearm (contact consumed last frame — re-test the eye next frame)
-   4514  ff20							; (PlayerColTable bit1 shares b1 — ENAM0 = bit1 & LaserState; the old
-   4515  ff20							; LaserBeamOn $02 byte now holds LaserX, there was no free ZP byte).
-   4516  ff20							; S5.4: kill/lamp/wall ACTIONS run here (pad body returns only A).
-   4517  ff20							; Overscan: VBLANK on, end waits on TIM64T — SetObjectXPos's WSYNC costs 1
-   4518  ff20							; of 30 lines. Temp (joystick) intact. Lives after $FF20 (pre-$FF00 full).
-   4519  ff20							; ------------------------------------------------------------------------------
-   4520  ff20				   LaserInput
-   4521  ff20		       a6 c0		      ldx	LaserState	; X = old state (b7 held, b6 prev, b5-2 dark)
-   4522  ff22		       8a		      txa
-   4523  ff23		       29 3d		      and	#LASER_KEEP	; keep dark bits + b0 rearm (else this store
-   4524  ff25		       85 c0		      sta	LaserState	; wipes them — inc at contact must survive)
-   4525  ff27		       8a		      txa
-   4526  ff28		       29 80		      and	#LASER_HELD
-   4527  ff2a		       4a		      lsr		; old held (b7) -> new prev (b6)
-   4528  ff2b		       05 c0		      ora	LaserState	; prev in b6; b7/b1 cleared for this frame
-   4529  ff2d		       85 c0		      sta	LaserState
-   4530  ff2f		       a5 0c		      lda	INPT4	; active-low fire button, D7: 0 = pressed
-   4531  ff31		       45 dd		      eor	DemoOn	; demo script presses (b7; 0 = no effect)
-   4532  ff33		       10 05		      bpl	.LaserFire	; pressed: arm + travel (released sits right
-   4533  ff35							; below — moved here so the cap code could
-   4534  ff35							; not push .LaserReleased past bmi's ±127)
-   4535  ff35				   .LaserReleased
-   4536  ff35		       a9 00		      lda	#0
-   4537  ff37		       85 22		      sta	HMM0	; HMOVE re-applied stale fine offset
-   4538  ff39							; otherwise -> bars slid across screen
-   4539  ff39		       60		      rts		; LaserX kept; next press edge re-anchors
-   4540  ff3a				   .LaserFire
-   4541  ff3a		       a5 c0		      lda	LaserState
-   4542  ff3c		       09 82		      ora	#LASER_ON	; b7 held + b1 armed (kernel .Line gate)
-   4543  ff3e		       85 c0		      sta	LaserState
-   4544  ff40		       8a		      txa
-   4545  ff41		       29 80		      and	#LASER_HELD
-   4546  ff43		       f0 44		      beq	.LaserInit	; press edge: (re)start at the eye
-   4547  ff45							; --- rearm (b0): last frame a contact consumed the missile — re-test
-   4548  ff45							; the EYE instead of stepping. Flush hold: eye sits mid-tile and the +4
-   4549  ff45							; step would jump out of the 8px wall with no candidate ever inside it
-   4550  ff45							; (pass-through, 2026-10-10). dec clears b0; bne .LaserInit: state ≠ 0
-   4551  ff45							; here (b7 held from the ora above). Open-hold cadence alternates
-   4552  ff45							; travel-consume / eye-retest = 1 LWC per frame, same as before.
-   4553  ff45		       a5 c0		      lda	LaserState
-   4554  ff47		       29 01		      and	#LASER_REARM
-   4555  ff49		       f0 04		      beq	.LAdvStep
-   4556  ff4b		       c6 c0		      dec	LaserState
-   4557  ff4d		       d0 3a		      bne	.LaserInit
-   4558  ff4f							; --- travel: +/-4 px toward the facing (PlayerDir live), capped at the
-   4559  ff4f							; old S3 sweep extent (SweepOff max 16: right tip <= RoomX+20, left
-   4560  ff4f							; floor max(RoomX-20,0)) — past the cap restarts at the eye, the
-   4561  ff4f							; triangle-loop feel of the sweep (user: beam "moved way beyond the
-   4562  ff4f							; limit"). RectCount = free scratch (LWC re-owns it for its row walk).
-   4563  ff4f				   .LAdvStep
-   4564  ff4f		       a4 82		      ldy	PlayerDir
-   4565  ff51		       a5 83		      lda	LaserX
-   4566  ff53		       18		      clc
-   4567  ff54		       79 cd ff 	      adc	StepDelta,y	; dir 0 = +4, dir 1 = -4 (table after eye)
-   4568  ff57				   .LAdvS
-   4569  ff57		       85 92		      sta	RectCount	; candidate (not committed yet)
-   4570  ff59		       c9 a0		      cmp	#160	; right edge >=160 OR left underflow wrap
-   4571  ff5b		       90 03		      bcc	.LAdvCap
-   4572  ff5d		       4c 89 ff 	      jmp	.LaserInit
-   4573  ff60				   .LAdvCap
-   4574  ff60		       a5 82		      lda	PlayerDir
-   4575  ff62		       d0 0c		      bne	.LAdvCapL
-   4576  ff64		       a5 80		      lda	RoomX
-   4577  ff66		       18		      clc
-   4578  ff67		       69 14		      adc	#20	; old max tip = RoomX + 4 + SweepOff(16)
-   4579  ff69		       c5 92		      cmp	RectCount
-   4580  ff6b		       b0 15		      bcs	.LAdvKeep	; cap >= cand -> within old laser extent
-   4581  ff6d		       4c 89 ff 	      jmp	.LaserInit
-   4582  ff70				   .LAdvCapL
-   4583  ff70		       a5 80		      lda	RoomX
-   4584  ff72		       38		      sec
-   4585  ff73		       e9 14		      sbc	#20
-   4586  ff75		       b0 02		      bcs	.LAdvCapLs
-   4587  ff77		       a9 00		      lda	#0	; old left clamp floor (extent >= 0)
-   4588  ff79				   .LAdvCapLs
-   4589  ff79		       c5 92		      cmp	RectCount	; cap vs cand
-   4590  ff7b		       f0 05		      beq	.LAdvKeep
-   4591  ff7d		       90 03		      bcc	.LAdvKeep	; cap < cand -> cand still above floor
-   4592  ff7f		       4c 89 ff 	      jmp	.LaserInit
-   4593  ff82				   .LAdvKeep
-   4594  ff82		       a5 92		      lda	RectCount
-   4595  ff84		       85 83		      sta	LaserX
-   4596  ff86		       4c 8c ff 	      jmp	.LaserGo	; committed: skip the eye restart
-   4597  ff89				   .LaserInit
-   4598  ff89		       20 b3 ff 	      jsr	.LaserEye	; edge/offscreen: restart at the eye
-   4599  ff8c				   .LaserGo
-   4600  ff8c		       a5 83		      lda	LaserX
-   4601  ff8e		       85 8b		      sta	CollisionX	; cur arg for LaserHitTest (drawn [A-7,A])
-   4602  ff90		       20 96 fe 	      jsr	LaserHitTest	; A = 0 / $50 kill / 1 lamp / 2 wall
-   4603  ff93		       f0 16		      beq	.LaserPos	; no contact: keep travelling
-   4604  ff95		       c9 50		      cmp	#$50
-   4605  ff97		       f0 0a		      beq	.LaserKill
-   4606  ff99		       c9 02		      cmp	#2
-   4607  ff9b		       f0 09		      beq	.LaserContact	; wall CONSUMES the missile (user 2026-10-10):
-   4608  ff9d							;   same as kill minus score — restart at
-   4609  ff9d							;   the eye THIS frame, buzz keeps (b7).
-   4610  ff9d							;   #9's blank + the wall-center hold clamp
-   4611  ff9d							;   both superseded: a contact missile is
-   4612  ff9d							;   consumed by walls. No hold state, no
-   4613  ff9d							;   cap reorder, no pass-through possible.
-   4614  ff9d		       20 11 fc 	      jsr	CallPad_SetRoomDark	; lamp crash = player-body touch (no kill)
-   4615  ffa0		       4c a6 ff 	      jmp	.LaserContact
-   4616  ffa3				   .LaserKill
-   4617  ffa3		       20 0b fc 	      jsr	CallPad_AddScore	; A = $50 BCD (dead bit already set in body)
-   4618  ffa6				   .LaserContact
-   4619  ffa6		       20 b3 ff 	      jsr	.LaserEye	; consumed -> restart at the eye THIS frame
-   4620  ffa9		       e6 c0		      inc	LaserState	; b0 rearm: next held frame re-tests the eye
-   4621  ffab							; (b0 was 0: travel only runs with b0 clear,
-   4622  ffab							; rearm dec'd it before this init) — flush
-   4623  ffab							; hold otherwise steps +4 out of the tile
-   4624  ffab				   .LaserPos
-   4625  ffab		       a5 83		      lda	LaserX
-   4626  ffad		       a2 02		      ldx	#2	; selector 2: RESP0+2=RESM0, HMP0+2=HMM0
-   4627  ffaf		       20 0f ff 	      jsr	SetObjectXPos	; drawn M0 = [LaserX-7, LaserX]
-   4628  ffb2		       60		      rts
-   4629  ffb3
-   4630  ffb3							; Eye spawn point. Right clamped to 159 (TIA position past 159 is
-   4631  ffb3							; unverified for SetObjectXPos); left >= 0 because RoomX >= PLAYER_MIN_X=4.
-   4632  ffb3				   .LaserEye
-   4633  ffb3		       a5 82		      lda	PlayerDir
-   4634  ffb5		       d0 0e		      bne	.LEyeL
-   4635  ffb7		       a5 80		      lda	RoomX
-   4636  ffb9		       18		      clc
-   4637  ffba		       69 04		      adc	#4
-   4638  ffbc		       c9 a0		      cmp	#160
-   4639  ffbe		       90 02		      bcc	.LEyeS
-   4640  ffc0		       a9 9f		      lda	#159
-   4641  ffc2				   .LEyeS
-   4642  ffc2		       85 83		      sta	LaserX
-   4643  ffc4		       60		      rts
-   4644  ffc5				   .LEyeL
-   4645  ffc5		       a5 80		      lda	RoomX
-   4646  ffc7		       38		      sec
-   4647  ffc8		       e9 04		      sbc	#4
-   4648  ffca		       85 83		      sta	LaserX
-   4649  ffcc		       60		      rts
-   4650  ffcd
-   4651  ffcd				   StepDelta		; travel step per PlayerDir (0=right, 1=left)
-   4652  ffcd		       04 fc		      .byte.b	4, 252
-   4653  ffcf
-   4654  ffcf							; MinerMore - a rescue that is not the last: blip (ch0, coin hold) + 500 points.
-   4655  ffcf				   MinerMore
-   4656  ffcf		       a9 0c		      lda	#12	; rescue blip (pitch 12; the tally coin is lower, 24)
-   4657  ffd1		       20 3c fc 	      jsr	PickupSnd
-   4658  ffd4		       a2 0a		      ldx	#10
-   4659  ffd6				   .MMscore
-   4660  ffd6		       a9 50		      lda	#$50
-   4661  ffd8		       20 0b fc 	      jsr	CallPad_AddScore	; 10 x +50 = +500
-   4662  ffdb		       ca		      dex
-   4663  ffdc		       d0 f8		      bne	.MMscore
-   4664  ffde		       60		      rts
-   4665  ffdf
-   4666  ffdf		       00 00 00 00*	      .ds	$FFE6 - *, 0	; pin TallyTramp (was the BeamMask slot)
-   4667  ffe6							; freed 12B here — drift must not move it)
-   4668  ffe6							; ------------------------------------------------------------------------------
-   4669  ffe6							; TallyTramp ($FFE6, byte-identical with BANK1 now — the body moved there in
-   4670  ffe6							; repack chunk 3, 2026-10-20; guard: verify_build). bank0 jsr's here
-   4671  ffe6							; (CheckMinerPickup arm / TallyWork step): `sta $1FF5` selects bank1, then the
-   4672  ffe6							; jmp operand is fetched from bank1's image at the same PC (FoldIndirect
-   4673  ffe6							; discipline). The bank1 body tail-jmps ReturnPad ($FBF8) -> rts back to the
-   4674  ffe6							; bank0 jsr. Ends $FFEB — $FFF2-$FFF9 stay fill (F6 hotspot mirrors).
-   4675  ffe6							; ------------------------------------------------------------------------------
-   4676  ffe6		       f4 4f	   TallyEntry =	$F44F	; bank1 TallyEntry — operand must match label
-   4677  ffe6				   TallyTramp
-   4678  ffe6		       8d f6 1f 	      sta	BK_HUD
-   4679  ffe9		       4c 4f f4 	      jmp	TallyEntry
-   4680  ffec
-   4681  ffec							; ------------------------------------------------------------------------------
-   4682  ffec							; HotOverlapFlag — bank3 entry tramp (C7 2026-10-20: the hot walk went back
-   4683  ffec							; to bank3 with the shape/extras stream it reads). Moved off $FE90 into the
-   4684  ffec							; 6-byte gap after TallyTramp. bank0 executes `sta $1FF7`; the `jmp` at +3 is
-   4685  ffec							; fetched from bank3's image at $FFEF (guard: check_moth_tramp).
-   4686  ffec							; ------------------------------------------------------------------------------
-   4687  ffec					      .ds	$FFEC - *, 0
-   4688  ffec				   HotOverlapFlag
-   4689  ffec		       8d f9 1f 	      sta	BK_EXTRAS	; select bank3 (record stream lives there)
-   4690  ffef		       4c f8 f8 	      jmp	$F8F8	; bank3 HotOverlapBody (synced by verify_build)
-   4691  fff2					      .ds	$FFF2 - *, 0	; $FFF2-$FFF9 stay fill (F6 hotspot mirrors)
-   4692  fff2
-   4693  fff2							; ------------------------------------------------------------------------------
-   4694  fff2							; LaserHitTest — MOVED to bank2 (S5.4, entry tramp $FE86 -> `jmp $FF00`).
-   4695  fff2							;   Fold-free: enemy records are level data in bank2 (direct (FetchPtr),Y),
-   4696  fff2							;   and the kill/lamp ACTIONS cannot run from a bank2 body (CallPads are
-   4697  fff2							;   bank0->bank1 only — pads cannot nest from a pad body). Body returns a
-   4698  fff2							;   RESULT CODE in A (+Z preserved through ReturnPad's sta/rts): 0 = miss,
-   4699  fff2							;   #$50 = kill (dead bit already set), 1 = lamp. LaserInput's tail does
-   4700  fff2							;   `beq / cmp #$50 / jsr CallPad_SetRoomDark | jsr CallPad_AddScore`.
-   4701  fff2							;   One less push level too (no fold / no pad call inside the body).
-   4702  fff2							;   Full behavior docs moved with the body.
-   4703  fff2							; ------------------------------------------------------------------------------
-   4704  fff2
-   4705  fff2							; ==============================================================================
-   4706  fff2							; Interrupt vectors ($FFF2-$FFF9 = fill — NEVER put code here: $FFF6-$FFF9
-   4707  fff2							; decode as F6 hotspot mirrors on peek (see MothExitPad comment at $FC49))
-   4708  fff2							; ==============================================================================
-   4709  fff2							; ==============================================================================
-   4710  fff2		       00 00 00 00*	      .ds	$FFFA - *, 0	; pad to vectors at $FFFA
-   4711  fffa
-   4712  fffa		       08 f0		      .word.w	GameStart	; NMI vector
-   4713  fffc		       08 f0		      .word.w	GameStart	; RESET vector
-   4714  fffe		       08 f0		      .word.w	GameStart	; IRQ vector
+   4464  ff0f							; SetObjectXPos — horizontal positioning via RESP0/HMP0
+   4465  ff0f							; ==============================================================================
+   4466  ff0f							; Andrew Davie session-24 routine:
+   4467  ff0f							; Rolls the divide-by-15 and the delay loop into one unit.
+   4468  ff0f							; The page-aligned fineAdjustTable ($FF00) guarantees every RESP0 write lands
+   4469  ff0f							; on the same clock grid, mapping the sprite 1:1 to pixel (0..159).
+   4470  ff0f							; Input: A = horizontal position (0-159 color clocks); drawn = [A-7, A]
+   4471  ff0f							;	  X = object selector (0 = HMP0/RESP0 player, 1 = HMP1/RESP1 object,
+   4472  ff0f							;	      2 = HMM0/RESM0 laser, 4 = HMBL/RESPBL ball — bank1 bar already
+   4473  ff0f							;	      uses 4; HMP0+4=$24=HMBL, RESP0+4=$14=RESPBL)
+   4474  ff0f							;
+   4475  ff0f							; Lives in the $FF10-$FF1F gap (exactly 16 bytes, before org $FF20) — moved
+   4476  ff0f							; here 2026-09-26 (laser S1): the `jsr LaserInput` (+3 pre-pad) had pushed
+   4477  ff0f							; .Div15Loop across the $F8/$F9 page, turning `bcs .Div15Loop` from 3c into
+   4478  ff0f							; 4c = 6c per /15 iteration (contract: 5c). RESP0 then fired 3 color-clocks
+   4479  ff0f							; late per coarse step -> sprites drifted right ~3*(X/15) px and wrapped past
+   4480  ff0f							; 160 (spider appeared at the left edge). Placement inside ONE page makes the
+   4481  ff0f							; 5c contract structurally safe; verify_build asserts the exact range.
+   4482  ff0f							; DO NOT move this routine to an address where bcs and .Div15Loop differ in page.
+   4483  ff0f				   SetObjectXPos subroutine
+   4484  ff0f		       85 02		      sta	WSYNC	; sync to start of scanline
+   4485  ff11		       38		      sec		; ensure carry flag
+   4486  ff12				   .Div15Loop
+   4487  ff12		       e9 0f		      sbc	#15	; coarse delay (15 clocks / 5 cycles per loop)
+   4488  ff14		       b0 fc		      bcs	.Div15Loop	; loop until carry clear (remainder in -15..-1)
+   4489  ff16		       a8		      tay		; Y = remainder in -15..-1
+   4490  ff17		       b9 0f fe 	      lda	fineAdjustTable,Y	; 5 cycles (page-cross guaranteed) -> fine offset
+   4491  ff1a		       95 20		      sta	HMP0,X	; store fine offset
+   4492  ff1c		       95 10		      sta	RESP0,X	; store coarse offset
+   4493  ff1e		       60		      rts
+   4494  ff1f
+   4495  ff20					      org	$FF20
+   4496  ff20
+   4497  ff20							; ------------------------------------------------------------------------------
+   4498  ff20							; LaserInput — contact missile (redesign 2026-10-08, replaces the S3 sweep):
+   4499  ff20							; the beam is ONE 8px bar that LEAVES the EYE and travels +/-4px/frame toward
+   4500  ff20							; the facing until contact, then resets to the eye (single missile, KISS —
+   4501  ff20							; user spec: no piercing, no HERO comparison needed).
+   4502  ff20							;   press edge (b7 held, b6 prev): LaserX = eye  (right RoomX-1 = nose,
+   4503  ff20							;						  left	RoomX-4)
+   4504  ff20							;   held frame: LaserX +/-4; LaserX >= 160 (right edge OR left underflow
+   4505  ff20							;     wrap) -> reset to eye (unsigned check catches both)
+   4506  ff20							;   contact (bank2 LaserHitTestBody): A = 0 continue / $50 kill (+score,
+   4507  ff20							;     dead bit set in body) / 1 lamp (SetRoomDark) / 2 wall tip -> all three
+   4508  ff20							;     contact kinds reset LaserX = eye BEFORE positioning (missile consumed;
+   4509  ff20							;     tip-in-wall never draws: contact frame restarts at the eye; PF has
+   4510  ff20							;     priority over M0 anyway).
+   4511  ff20							;   release: b7/b1 cleared in the prologue, HMM0 = 0; LaserX kept (next
+   4512  ff20							;     press edge re-anchors).
+   4513  ff20							; PIXEL MODEL (unchanged): SetObjectXPos arg A -> drawn M0 = [A-7, A].
+   4514  ff20							; LaserState: b7 held, b6 prev (press edge), b5-2 dark, b1 = .Line gate,
+   4515  ff20							; b0 = rearm (contact consumed last frame — re-test the eye next frame)
+   4516  ff20							; (PlayerColTable bit1 shares b1 — ENAM0 = bit1 & LaserState; the old
+   4517  ff20							; LaserBeamOn $02 byte now holds LaserX, there was no free ZP byte).
+   4518  ff20							; S5.4: kill/lamp/wall ACTIONS run here (pad body returns only A).
+   4519  ff20							; Overscan: VBLANK on, end waits on TIM64T — SetObjectXPos's WSYNC costs 1
+   4520  ff20							; of 30 lines. Temp (joystick) intact. Lives after $FF20 (pre-$FF00 full).
+   4521  ff20							; ------------------------------------------------------------------------------
+   4522  ff20				   LaserInput
+   4523  ff20		       a6 c0		      ldx	LaserState	; X = old state (b7 held, b6 prev, b5-2 dark)
+   4524  ff22		       8a		      txa
+   4525  ff23		       29 3d		      and	#LASER_KEEP	; keep dark bits + b0 rearm (else this store
+   4526  ff25		       85 c0		      sta	LaserState	; wipes them — inc at contact must survive)
+   4527  ff27		       8a		      txa
+   4528  ff28		       29 80		      and	#LASER_HELD
+   4529  ff2a		       4a		      lsr		; old held (b7) -> new prev (b6)
+   4530  ff2b		       05 c0		      ora	LaserState	; prev in b6; b7/b1 cleared for this frame
+   4531  ff2d		       85 c0		      sta	LaserState
+   4532  ff2f		       a5 0c		      lda	INPT4	; active-low fire button, D7: 0 = pressed
+   4533  ff31		       45 dd		      eor	DemoOn	; demo script presses (b7; 0 = no effect)
+   4534  ff33		       10 05		      bpl	.LaserFire	; pressed: arm + travel (released sits right
+   4535  ff35							; below — moved here so the cap code could
+   4536  ff35							; not push .LaserReleased past bmi's ±127)
+   4537  ff35				   .LaserReleased
+   4538  ff35		       a9 00		      lda	#0
+   4539  ff37		       85 22		      sta	HMM0	; HMOVE re-applied stale fine offset
+   4540  ff39							; otherwise -> bars slid across screen
+   4541  ff39		       60		      rts		; LaserX kept; next press edge re-anchors
+   4542  ff3a				   .LaserFire
+   4543  ff3a		       a5 c0		      lda	LaserState
+   4544  ff3c		       09 82		      ora	#LASER_ON	; b7 held + b1 armed (kernel .Line gate)
+   4545  ff3e		       85 c0		      sta	LaserState
+   4546  ff40		       8a		      txa
+   4547  ff41		       29 80		      and	#LASER_HELD
+   4548  ff43		       f0 44		      beq	.LaserInit	; press edge: (re)start at the eye
+   4549  ff45							; --- rearm (b0): last frame a contact consumed the missile — re-test
+   4550  ff45							; the EYE instead of stepping. Flush hold: eye sits mid-tile and the +4
+   4551  ff45							; step would jump out of the 8px wall with no candidate ever inside it
+   4552  ff45							; (pass-through, 2026-10-10). dec clears b0; bne .LaserInit: state ≠ 0
+   4553  ff45							; here (b7 held from the ora above). Open-hold cadence alternates
+   4554  ff45							; travel-consume / eye-retest = 1 LWC per frame, same as before.
+   4555  ff45		       a5 c0		      lda	LaserState
+   4556  ff47		       29 01		      and	#LASER_REARM
+   4557  ff49		       f0 04		      beq	.LAdvStep
+   4558  ff4b		       c6 c0		      dec	LaserState
+   4559  ff4d		       d0 3a		      bne	.LaserInit
+   4560  ff4f							; --- travel: +/-4 px toward the facing (PlayerDir live), capped at the
+   4561  ff4f							; old S3 sweep extent (SweepOff max 16: right tip <= RoomX+20, left
+   4562  ff4f							; floor max(RoomX-20,0)) — past the cap restarts at the eye, the
+   4563  ff4f							; triangle-loop feel of the sweep (user: beam "moved way beyond the
+   4564  ff4f							; limit"). RectCount = free scratch (LWC re-owns it for its row walk).
+   4565  ff4f				   .LAdvStep
+   4566  ff4f		       a4 82		      ldy	PlayerDir
+   4567  ff51		       a5 83		      lda	LaserX
+   4568  ff53		       18		      clc
+   4569  ff54		       79 cd ff 	      adc	StepDelta,y	; dir 0 = +4, dir 1 = -4 (table after eye)
+   4570  ff57				   .LAdvS
+   4571  ff57		       85 92		      sta	RectCount	; candidate (not committed yet)
+   4572  ff59		       c9 a0		      cmp	#160	; right edge >=160 OR left underflow wrap
+   4573  ff5b		       90 03		      bcc	.LAdvCap
+   4574  ff5d		       4c 89 ff 	      jmp	.LaserInit
+   4575  ff60				   .LAdvCap
+   4576  ff60		       a5 82		      lda	PlayerDir
+   4577  ff62		       d0 0c		      bne	.LAdvCapL
+   4578  ff64		       a5 80		      lda	RoomX
+   4579  ff66		       18		      clc
+   4580  ff67		       69 14		      adc	#20	; old max tip = RoomX + 4 + SweepOff(16)
+   4581  ff69		       c5 92		      cmp	RectCount
+   4582  ff6b		       b0 15		      bcs	.LAdvKeep	; cap >= cand -> within old laser extent
+   4583  ff6d		       4c 89 ff 	      jmp	.LaserInit
+   4584  ff70				   .LAdvCapL
+   4585  ff70		       a5 80		      lda	RoomX
+   4586  ff72		       38		      sec
+   4587  ff73		       e9 14		      sbc	#20
+   4588  ff75		       b0 02		      bcs	.LAdvCapLs
+   4589  ff77		       a9 00		      lda	#0	; old left clamp floor (extent >= 0)
+   4590  ff79				   .LAdvCapLs
+   4591  ff79		       c5 92		      cmp	RectCount	; cap vs cand
+   4592  ff7b		       f0 05		      beq	.LAdvKeep
+   4593  ff7d		       90 03		      bcc	.LAdvKeep	; cap < cand -> cand still above floor
+   4594  ff7f		       4c 89 ff 	      jmp	.LaserInit
+   4595  ff82				   .LAdvKeep
+   4596  ff82		       a5 92		      lda	RectCount
+   4597  ff84		       85 83		      sta	LaserX
+   4598  ff86		       4c 8c ff 	      jmp	.LaserGo	; committed: skip the eye restart
+   4599  ff89				   .LaserInit
+   4600  ff89		       20 b3 ff 	      jsr	.LaserEye	; edge/offscreen: restart at the eye
+   4601  ff8c				   .LaserGo
+   4602  ff8c		       a5 83		      lda	LaserX
+   4603  ff8e		       85 8b		      sta	CollisionX	; cur arg for LaserHitTest (drawn [A-7,A])
+   4604  ff90		       20 96 fe 	      jsr	LaserHitTest	; A = 0 / $50 kill / 1 lamp / 2 wall
+   4605  ff93		       f0 16		      beq	.LaserPos	; no contact: keep travelling
+   4606  ff95		       c9 50		      cmp	#$50
+   4607  ff97		       f0 0a		      beq	.LaserKill
+   4608  ff99		       c9 02		      cmp	#2
+   4609  ff9b		       f0 09		      beq	.LaserContact	; wall CONSUMES the missile (user 2026-10-10):
+   4610  ff9d							;   same as kill minus score — restart at
+   4611  ff9d							;   the eye THIS frame, buzz keeps (b7).
+   4612  ff9d							;   #9's blank + the wall-center hold clamp
+   4613  ff9d							;   both superseded: a contact missile is
+   4614  ff9d							;   consumed by walls. No hold state, no
+   4615  ff9d							;   cap reorder, no pass-through possible.
+   4616  ff9d		       20 11 fc 	      jsr	CallPad_SetRoomDark	; lamp crash = player-body touch (no kill)
+   4617  ffa0		       4c a6 ff 	      jmp	.LaserContact
+   4618  ffa3				   .LaserKill
+   4619  ffa3		       20 0b fc 	      jsr	CallPad_AddScore	; A = $50 BCD (dead bit already set in body)
+   4620  ffa6				   .LaserContact
+   4621  ffa6		       20 b3 ff 	      jsr	.LaserEye	; consumed -> restart at the eye THIS frame
+   4622  ffa9		       e6 c0		      inc	LaserState	; b0 rearm: next held frame re-tests the eye
+   4623  ffab							; (b0 was 0: travel only runs with b0 clear,
+   4624  ffab							; rearm dec'd it before this init) — flush
+   4625  ffab							; hold otherwise steps +4 out of the tile
+   4626  ffab				   .LaserPos
+   4627  ffab		       a5 83		      lda	LaserX
+   4628  ffad		       a2 02		      ldx	#2	; selector 2: RESP0+2=RESM0, HMP0+2=HMM0
+   4629  ffaf		       20 0f ff 	      jsr	SetObjectXPos	; drawn M0 = [LaserX-7, LaserX]
+   4630  ffb2		       60		      rts
+   4631  ffb3
+   4632  ffb3							; Eye spawn point. Right clamped to 159 (TIA position past 159 is
+   4633  ffb3							; unverified for SetObjectXPos); left >= 0 because RoomX >= PLAYER_MIN_X=4.
+   4634  ffb3				   .LaserEye
+   4635  ffb3		       a5 82		      lda	PlayerDir
+   4636  ffb5		       d0 0e		      bne	.LEyeL
+   4637  ffb7		       a5 80		      lda	RoomX
+   4638  ffb9		       18		      clc
+   4639  ffba		       69 04		      adc	#4
+   4640  ffbc		       c9 a0		      cmp	#160
+   4641  ffbe		       90 02		      bcc	.LEyeS
+   4642  ffc0		       a9 9f		      lda	#159
+   4643  ffc2				   .LEyeS
+   4644  ffc2		       85 83		      sta	LaserX
+   4645  ffc4		       60		      rts
+   4646  ffc5				   .LEyeL
+   4647  ffc5		       a5 80		      lda	RoomX
+   4648  ffc7		       38		      sec
+   4649  ffc8		       e9 04		      sbc	#4
+   4650  ffca		       85 83		      sta	LaserX
+   4651  ffcc		       60		      rts
+   4652  ffcd
+   4653  ffcd				   StepDelta		; travel step per PlayerDir (0=right, 1=left)
+   4654  ffcd		       04 fc		      .byte.b	4, 252
+   4655  ffcf
+   4656  ffcf							; MinerMore - a rescue that is not the last: blip (ch0, coin hold) + 500 points.
+   4657  ffcf				   MinerMore
+   4658  ffcf		       a9 0c		      lda	#12	; rescue blip (pitch 12; the tally coin is lower, 24)
+   4659  ffd1		       20 3c fc 	      jsr	PickupSnd
+   4660  ffd4		       a2 0a		      ldx	#10
+   4661  ffd6				   .MMscore
+   4662  ffd6		       a9 50		      lda	#$50
+   4663  ffd8		       20 0b fc 	      jsr	CallPad_AddScore	; 10 x +50 = +500
+   4664  ffdb		       ca		      dex
+   4665  ffdc		       d0 f8		      bne	.MMscore
+   4666  ffde		       60		      rts
+   4667  ffdf
+   4668  ffdf		       00 00 00 00*	      .ds	$FFE6 - *, 0	; pin TallyTramp (was the BeamMask slot)
+   4669  ffe6							; freed 12B here — drift must not move it)
+   4670  ffe6							; ------------------------------------------------------------------------------
+   4671  ffe6							; TallyTramp ($FFE6, byte-identical with BANK1 now — the body moved there in
+   4672  ffe6							; repack chunk 3, 2026-10-20; guard: verify_build). bank0 jsr's here
+   4673  ffe6							; (CheckMinerPickup arm / TallyWork step): `sta $1FF5` selects bank1, then the
+   4674  ffe6							; jmp operand is fetched from bank1's image at the same PC (FoldIndirect
+   4675  ffe6							; discipline). The bank1 body tail-jmps ReturnPad ($FBF8) -> rts back to the
+   4676  ffe6							; bank0 jsr. Ends $FFEB — $FFF2-$FFF9 stay fill (F6 hotspot mirrors).
+   4677  ffe6							; ------------------------------------------------------------------------------
+   4678  ffe6		       f4 4f	   TallyEntry =	$F44F	; bank1 TallyEntry — operand must match label
+   4679  ffe6				   TallyTramp
+   4680  ffe6		       8d f6 1f 	      sta	BK_HUD
+   4681  ffe9		       4c 4f f4 	      jmp	TallyEntry
+   4682  ffec
+   4683  ffec							; ------------------------------------------------------------------------------
+   4684  ffec							; HotOverlapFlag — bank3 entry tramp (C7 2026-10-20: the hot walk went back
+   4685  ffec							; to bank3 with the shape/extras stream it reads). Moved off $FE90 into the
+   4686  ffec							; 6-byte gap after TallyTramp. bank0 executes `sta $1FF7`; the `jmp` at +3 is
+   4687  ffec							; fetched from bank3's image at $FFEF (guard: check_moth_tramp).
+   4688  ffec							; ------------------------------------------------------------------------------
+   4689  ffec					      .ds	$FFEC - *, 0
+   4690  ffec				   HotOverlapFlag
+   4691  ffec		       8d f9 1f 	      sta	BK_EXTRAS	; select bank3 (record stream lives there)
+   4692  ffef		       4c f8 f8 	      jmp	$F8F8	; bank3 HotOverlapBody (synced by verify_build)
+   4693  fff2					      .ds	$FFF2 - *, 0	; $FFF2-$FFF9 stay fill (F6 hotspot mirrors)
+   4694  fff2
+   4695  fff2							; ------------------------------------------------------------------------------
+   4696  fff2							; LaserHitTest — MOVED to bank2 (S5.4, entry tramp $FE86 -> `jmp $FF00`).
+   4697  fff2							;   Fold-free: enemy records are level data in bank2 (direct (FetchPtr),Y),
+   4698  fff2							;   and the kill/lamp ACTIONS cannot run from a bank2 body (CallPads are
+   4699  fff2							;   bank0->bank1 only — pads cannot nest from a pad body). Body returns a
+   4700  fff2							;   RESULT CODE in A (+Z preserved through ReturnPad's sta/rts): 0 = miss,
+   4701  fff2							;   #$50 = kill (dead bit already set), 1 = lamp. LaserInput's tail does
+   4702  fff2							;   `beq / cmp #$50 / jsr CallPad_SetRoomDark | jsr CallPad_AddScore`.
+   4703  fff2							;   One less push level too (no fold / no pad call inside the body).
+   4704  fff2							;   Full behavior docs moved with the body.
+   4705  fff2							; ------------------------------------------------------------------------------
+   4706  fff2
+   4707  fff2							; ==============================================================================
+   4708  fff2							; Interrupt vectors ($FFF2-$FFF9 = fill — NEVER put code here: $FFF6-$FFF9
+   4709  fff2							; decode as F6 hotspot mirrors on peek (see MothExitPad comment at $FC49))
+   4710  fff2							; ==============================================================================
+   4711  fff2							; ==============================================================================
+   4712  fff2		       00 00 00 00*	      .ds	$FFFA - *, 0	; pad to vectors at $FFFA
+   4713  fffa
+   4714  fffa		       08 f0		      .word.w	GameStart	; NMI vector
+   4715  fffc		       08 f0		      .word.w	GameStart	; RESET vector
+   4716  fffe		       08 f0		      .word.w	GameStart	; IRQ vector

@@ -165,7 +165,7 @@ DemoHook:
     bne .DHout                  ; mid-step: the virtual presses stay
     ldy DemoPos
     lda DemoScript,y            ; step = duration, presses (D7-D4 = R L D U, D0 = fire)
-    beq DHloop                  ; 0 = end of script: restart it
+    beq DHend                   ; 0 = end of the script: the demo played once -> the title (+ the scoreboard)
     sta DemoDur
     lda DemoScript+1,y
     tax
@@ -207,10 +207,18 @@ DHreload:
     lda #120
     sta BarLevel
     bne DHpend
+DHend:                          ; script finished: back to the title, showing the scoreboard first
+    lda DemoOn
+    and #$3F
+    sta Level                   ; the title's stage (the screens trash the RAM, Level survives)
+    lda #1
+    sta BMode                   ; bank4 SkBoardLoad: load, show the scoreboard, then DHabortR (no key: at once)
+    jmp SkBoardLoad
 DHabort:                        ; back to the title (the REY exit's state)
     lda DemoOn
     and #$3F
     sta Level                   ; the stage the player had selected
+DHabortR:
     lda #0
     sta DemoOn
     sta StickA

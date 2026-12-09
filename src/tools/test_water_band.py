@@ -14,8 +14,8 @@ Cases (driving the real overscan entry CheckBandTouch):
                             is one tile above the strip (125-12=113), RoomY
                             zeroed for the drop
   4. band on, RoomY 132  -> same, destiny = 120
-  5. lives exhausted (PlayerLives=0) -> GAME OVER (SaveKey op 3): the stack is
-                            reset to $FF and CallPad_SaveKey runs with A=3, which
+  5. lives exhausted (PlayerLives=0) -> GAME OVER (SaveKey op 12 = the scoreboard chain, then op 3): the stack is
+                            reset to $FF and CallPad_SaveKey runs with A=12, which
                             erases the save and restarts the run at the title
 
 Run: /home/iuri/python3/bin/python3 tools/test_water_band.py
@@ -125,13 +125,13 @@ def main() -> int:
             f"above the strip)")
         assert s["hover"], f"y={y}: respawn hover must be armed (bugs.md #1)"
 
-    # 5. lives exhausted: GAME OVER = SP reset to $FF, then jsr CallPad_SaveKey(A=3) (SP $FD at the pad) (the pad
+    # 5. lives exhausted: GAME OVER = SP reset to $FF, then jsr CallPad_SaveKey(A=12) (SP $FD at the pad) (the pad
     # then restarts the run at the title, see test_savekey.py / test_savekey_game.py)
     s = run(132, BAND_ON, lives=0, stage_level=False, stop_pc=L0["CallPad_SaveKey"],
             max_steps=60000)
     assert s["stopped"], f"exhausted lives never reached CallPad_SaveKey: {s}"
-    assert s["a"] == 3 and s["sp"] == 0xFD, (
-        f"game over must call SaveKey op 3 with the stack reset, got {s}")
+    assert s["a"] == 12 and s["sp"] == 0xFD, (
+        f"game over must call SaveKey op 12 (game over + scoreboard) with the stack reset, got {s}")
 
     print("test_water_band: OK (band off inert; >=125 loses a life and "
           "respawns one tile above the strip; exhausted lives = game over via SaveKey)")
