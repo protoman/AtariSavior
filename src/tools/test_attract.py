@@ -22,6 +22,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1]
 BANKS = [open(SRC / f"bank{i}.bin", "rb").read() for i in range(8)]
+DEMO_LEVEL = int(re.search(r"^DEMO_LEVEL = (\d+)", (SRC / "generated" / "levels.asm").read_text(), re.M).group(1))
 SYM = {}
 for _l in open(SRC / "generated" / "symbols.asm"):
     _m = re.match(r"^(\w+)\s+([0-9a-f]{4})", _l)
@@ -146,11 +147,11 @@ if started_at:
     check(R("DemoOn") & 0x7F == (0x40 | 5), f"DemoOn={R('DemoOn'):02x} (want $45 = demo + stage 6)")
 for _ in range(120):
     nextframe()
-check(R("Level") == 0, f"demo plays stage 1, Level={R('Level')}")
+check(R("Level") == DEMO_LEVEL, f"demo plays in its own room (level {DEMO_LEVEL}), Level={R('Level')}")
 check(R("DropTarget") != 0xFF, "title sentinel still set while the demo runs")
 
 # --- 2. the script ------------------------------------------------------------------
-seen = dict(bomb=False, laser=False, fly=False, walk=False, left=False, loop=0)
+seen = dict(bomb=False, laser=False, fly=False, walk=False, left=False, wall=False, kill=False, loop=0)
 minx, maxx = 255, 0
 was_zero = False
 prev_dt = R("DropTarget")
@@ -179,9 +180,13 @@ for _ in range(1600):
         seen["walk"] = True
     if R("PlayerDir"):
         seen["left"] = True
+    if R("EnemyDeadMask") & 0x10:
+        seen["wall"] = True          # the bomb blew the thin wall (EnemyDeadMask b4 = the left strip)
+    if R("EnemyDeadMask") & 0x01:
+        seen["kill"] = True          # the laser killed the demo room's bat (enemy slot 0)
     check(R("PlayerLives") == 3, f"lives {R('PlayerLives')} at frame {frame}")
     check(R("DemoOn") & 0x40, "DemoOn dropped mid-demo")
-for k in ("bomb", "laser", "fly", "walk", "left"):
+for k in ("bomb", "laser", "fly", "walk", "left", "wall", "kill"):
     check(seen[k], f"demo never showed: {k}")
 check(maxx - minx >= 15, f"demo moved only {maxx - minx} px")
 check(seen["loop"] >= 1, "demo script did not loop (no second drop-in)")

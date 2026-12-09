@@ -200,3 +200,25 @@ return: bank4's `Restart` (`$F000`, the power-up pad twin) lands on bank0's
 `$F005 jmp GameStart`. The ops borrow the room-scoped PF buffers (`$C3-$CE`) and
 four dead scratch bytes, and nest at most 4 stack bytes. `ReloadLevel` was
 deleted (its only caller was the lives-exhausted path).
+
+### The attract DEMO ROOM (2026-12-09)
+The title's attract demo no longer plays whatever stage is selected. It plays in its own room, a hand-made level
+appended after the playable ones: `demo/demo_level.json` (one model, one room, one thin wall, one bat, a miner in a
+sealed pocket). Nothing in `rooms/` or the generator touches it.
+
+- `tools/with_demo.py` merges it into a COPY of the stage (`build.sh` builds from the copy; `rooms/stage.json` is
+  never changed). The demo model gets the next free model id.
+- `convert_level.py` emits `LEVEL_COUNT` = playable levels only and `DEMO_LEVEL` = LEVEL_COUNT (0-based `Level` of
+  the demo). Every `cmp #LEVEL_COUNT` (title SELECT wrap, SaveKey, tally) therefore ignores it. `trans.inc` carries a
+  hand copy `DEMO_LEVEL` (`test_level_bank.py` pins the pair, and the banner digit tables LvOnes8/LvTens8 hold
+  DEMO_LEVEL+1 entries). `verify_build.py` counts the extra table entry.
+- `DemoHook` sets `Level := DEMO_LEVEL` when the demo starts (the title's stage is kept in DemoOn b5-0 and restored
+  by DHabort), then `DemoScript` plays frame-exact: the room has one enemy and no randomness. Beats: drop-in, walk
+  to the wall, bomb, back off shooting while the fuse burns (~186 frames), walk through the hole, laser kills the
+  bat, jet back over the hole and up the skylight to X=39 Y=0 facing right (the drop-in spot: a seamless loop).
+  `tools/test_attract.py` checks each beat (wall blown, bat killed, lives never lost, loop restart spot).
+- Retuning the script: the room and the script live apart. To explore, start the real ROM at `Level` 32 and feed
+  SWCHA/INPT4 per frame (the 72-frame drop-in + ~44-frame fall come first; the first script step must outlast them).
+  The left sealed pocket (cell 1) is a hole in the floor: the script never walks left of X=20.
+- The level banner digit tables (bank2 `LvOnes8`/`LvTens8`) stopped at level 20 until now, so levels 21-32 showed a
+  garbled "LVO O"; they now cover 1..32 plus a blank entry for the demo.

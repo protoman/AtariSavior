@@ -1997,7 +1997,7 @@ def _write_levels_index(output: Path, levels: list[tuple[int, dict]],
         "",
         f"LEVEL_FORMAT = ${LEVEL_FORMAT:02x}",
         "LEVEL_DATA_STRIDE = 7",
-        f"LEVEL_COUNT = {len(levels)}",
+        f"LEVEL_COUNT = {sum(1 for _n, lv in levels if not lv.get('demo'))}",   # the playable levels
         "LEVEL_SPLIT = @SPLIT@   ; levels 1..LEVEL_SPLIT live in room bank A (bank2), the rest in B (bank5)",
         "",
         "; Per-level entry (stride 7, (d) 2026-10-20): miner room/x, both wall",
@@ -2035,6 +2035,10 @@ def _write_levels_index(output: Path, levels: list[tuple[int, dict]],
         "; test_level_bank asserts the pair).",
         "LevelDataTable:",
     ]
+    if any(lv.get('demo') for _n, lv in levels):       # a stage without the demo room keeps its old bytes
+        at = tail_lines.index("LEVEL_FORMAT = $%02x" % LEVEL_FORMAT) if ("LEVEL_FORMAT = $%02x" % LEVEL_FORMAT) in tail_lines else 1
+        n_play = sum(1 for _n, lv in levels if not lv.get('demo'))
+        tail_lines.insert(at + 3, f"DEMO_LEVEL = {n_play}   ; the attract demo room (demo/demo_level.json): the last LevelDataTable entry")
     head_lines = list(tail_lines)           # everything before the table entries (shared by A and B)
 
     def table_entries(group):

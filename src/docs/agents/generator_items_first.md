@@ -160,5 +160,4 @@ objects, door rooms (no cell / key inside), no ground in the strip's own band.
 - ROM bug found by `tools/test_async_wall.py` on level 24 room 3: with KeyHeld, touching ANY left (M1) strip removed
   it (`OvM1Block` .OvM1unlock). Thin walls now stay solid; only a room whose MetaA b3 (door flag) is set unlocks.
   The test walks every strip a second time with the key in hand.
-- `tools/test_attract.py` fails on the live stage (loop restart X 29, want 39; demo moves 17 px): the attract demo
-  script is tuned to the stage-1 layout of an older stage. Not touched; it needs a demo script / start-X retune.
+- `tools/test_attract.py`: fixed 2026-12-09 by the dedicated demo room (docs/agents/kernel_and_rom.md, "The attract DEMO ROOM").

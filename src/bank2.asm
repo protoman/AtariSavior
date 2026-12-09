@@ -1361,9 +1361,13 @@ INPT4       = $0C       ; fire button (active low, bit 7)
     ; --- Return to bank0 via fold-pad ---
     jmp $FC70
 
-; Level banner digits * 8 for the 1-based number Level+1 (indexed by Level, 0..19).
+; Level banner digits * 8 for the 1-based number Level+1 (indexed by Level, 0..31; entry 32 = the attract demo
+; room: two blank glyphs ($50 = glyph 10). The table stopped at level 20 until 2026-12-09: levels 21-32 read
+; whatever followed it, a garbled "LVO O" banner.
 LvOnes8: .byte 8,16,24,32,40,48,56,64,72,0,8,16,24,32,40,48,56,64,72,0
+         .byte 8,16,24,32,40,48,56,64,72,0,8,16,80
 LvTens8: .byte 0,0,0,0,0,0,0,0,0,8,8,8,8,8,8,8,8,8,8,16
+         .byte 16,16,16,16,16,16,16,16,16,24,24,24,80
 
 ; HUD squares (2026-10-26): QUAD-size players, one pattern bit = 4 px, so squares
 ; on every other bit sit 8 px apart. SquarePat[n] = n squares from the left

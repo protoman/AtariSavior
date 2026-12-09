@@ -30,6 +30,7 @@ AUDV1       = $1A
 SWCHA       = $0280
 SWCHB       = $0282
 INPT4       = $0C
+DEMO_LEVEL  = 32                     ; hand copy of generated DEMO_LEVEL: the demo's own room (demo/demo_level.json)
 IDLE_FRAMES = 150                    ; x2 passes = 300 frames = 5 s of an untouched title
 TransBody:
     lda LevelConnSpare
@@ -131,9 +132,9 @@ DemoHook:
     lda Level
     ora #$40
     sta DemoOn                  ; 5 s of nothing: play (remembering the title's stage)
-    lda #0
-    sta Level                   ; the demo is scripted on stage 1 whatever is selected
-    beq DHreload                ; always taken
+    lda #DEMO_LEVEL
+    sta Level                   ; the demo plays in its OWN room (level DEMO_LEVEL) whatever stage is selected
+    bne DHreload                ; always taken (A = DEMO_LEVEL <> 0)
 .DHidleReset:
     lda #0
     sta DemoDur
@@ -231,25 +232,32 @@ DHpend:
 
 ; The script: duration (frames), presses. Presses: $80 right, $40 left, $20 down
 ; (drops the bomb on its press edge, standing only), $10 up (jet), $01 fire (laser).
-; Stage 1 (the pocket under the start): fall in, walk to both walls, drop a bomb,
-; fly out over it (the laser fires while flying), hover until it has gone off,
-; then glide back to the drop-in spot (X=39, Y=0, facing right) for a seamless loop. The first step covers the drop-in (~72 frames) and the free fall.
+; The DEMO ROOM (demo/demo_level.json, level DEMO_LEVEL; user 2026-12-09: walk, blast a wall, fly, kill an
+; enemy, return to the starting point): the player drops in at X=39 over a corridor, walks to the thin
+; wall at the middle, drops a bomb, backs off and shoots/paces while the fuse burns (~186 frames), walks
+; through the hole, kills the bat with the laser, jets back over the hole and up through the skylight to
+; X=39, Y=0, facing right = the drop-in spot (a seamless loop). It is frame-exact: the room has ONE
+; enemy and no randomness. tools/test_attract.py checks every beat.
 DemoScript:
-    .byte 140, $00             ; drop-in + fall to the floor
-    .byte  12, $80             ; walk right to the wall
-    .byte  14, $40             ; walk left (faces left)
+    .byte 120, $00             ; the drop-in (72 frames) + the fall to the floor (~44)
+    .byte  16, $80             ; walk right to the thin wall
     .byte   3, $20             ; DOWN: bomb
     .byte   2, $00
-    .byte  14, $80             ; walk right, away from it
-    .byte  40, $10             ; jet up out of the pocket
-    .byte  30, $90             ; up + right
-    .byte  40, $11             ; up + FIRE: laser
-    .byte  35, $50             ; up + left
-    .byte  35, $90             ; up + right
-    .byte  40, $11             ; up + FIRE
-    .byte  30, $10
-    .byte  39, $50             ; up + left along the ceiling ...
-    .byte  16, $90             ; ... and back right (the stage-1 pocket is 17 px wide now): ends at X=39, facing right, Y=0 --
-    .byte  10, $10             ;   exactly where the next drop-in starts (a seamless loop)
+    .byte  20, $40             ; back off to the left ...
+    .byte  14, $41             ; ... firing the laser as we go
+    .byte  20, $01             ; stand and shoot
+    .byte  20, $80             ; pace right
+    .byte  20, $40             ; and left again
+    .byte  20, $01
+    .byte  10, $80
+    .byte  60, $00             ; wait for the blast (it goes off ~186 frames after the drop)
+    .byte  30, $80             ; through the hole in the wall ...
+    .byte  40, $80
+    .byte  10, $81             ; ... laser on: the bat dies
+    .byte   6, $01
+    .byte  78, $50             ; jet up + left: back over the hole, under the ceiling
+    .byte  16, $10             ; straight up through the skylight
+    .byte   6, $90             ; up + right: ends at X=39, Y=0, facing right
+    .byte  10, $00
     .byte   0                  ; end: restart the demo
 

@@ -148,10 +148,23 @@ def main() -> None:
         encoding="utf-8")
     n_levels = len(re.findall(r"^\s*\.word\s+LEVEL\d+_RoomShapes",
                               gen, re.M))
+    # the attract demo room (demo/demo_level.json) is the LAST table entry, after the playable levels
+    gen_demo = re.search(r"^DEMO_LEVEL = (\d+)", gen, re.M)
+    gen_demo = int(gen_demo.group(1)) if gen_demo else 0
+    if gen_demo:
+        assert gen_demo == n_levels - 1, f"DEMO_LEVEL {gen_demo} is not the last of {n_levels} table entries"
+        trans = (ROOT / "trans.inc").read_text(encoding="utf-8")
+        mt = re.search(r"^DEMO_LEVEL\s*=\s*(\d+)", trans, re.M)
+        assert mt and int(mt.group(1)) == gen_demo, f"trans.inc DEMO_LEVEL = {mt and mt.group(1)} != generated {gen_demo}"
+        for tab in ("LvOnes8", "LvTens8"):          # the level banner digit tables cover every level + the demo
+            mm = re.search(rf"^{tab}:(.*?)(?=^\S)", BANK1, re.M | re.S)
+            n_tab = len(re.findall(r"\d+", re.sub(r";.*", "", mm.group(1)))) if mm else 0
+            assert n_tab == gen_demo + 1, f"{tab} has {n_tab} entries, want {gen_demo + 1} (levels + the demo)"
+    n_play = n_levels - (1 if gen_demo else 0)
     for name, text in (("bank0.asm", KERNEL), ("bank2.asm", BANK1)):
         m = re.search(r"^LEVEL_COUNT\s*=\s*(\d+)", text, re.M)
-        assert m and int(m.group(1)) == n_levels, (
-            f"{name}: LEVEL_COUNT = {m and m.group(1)} != {n_levels} "
+        assert m and int(m.group(1)) == n_play, (
+            f"{name}: LEVEL_COUNT = {m and m.group(1)} != {n_play} "
             "generated levels (bank1's copy drives the TITLE SELECT wrap; "
             "the build's --sync patches both, a stale tree is a red gate)")
 

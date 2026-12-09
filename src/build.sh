@@ -37,20 +37,25 @@ if [ -z "$STAGE_FILE" ] && [ -f "$DIR/rooms/stage.json" ]; then
     STAGE_FILE="$DIR/rooms/stage.json"
 fi
 if [ -n "$STAGE_FILE" ]; then
-    echo "  Level source: unified stage file $STAGE_FILE"
+    echo "  Level source: unified stage file $STAGE_FILE (+ the attract demo room, demo/demo_level.json)"
+    # The title's demo plays in its OWN room (level LEVEL_COUNT+1), appended to a COPY of the stage.
+    STAGE_SRC="$STAGE_FILE"
+    STAGE_MERGED_DIR="$(mktemp -d "${TMPDIR:-/tmp}/savior_stage_demo.XXXXXX")"
+    python3 "$DIR/tools/with_demo.py" "$STAGE_SRC" "$STAGE_MERGED_DIR/stage.json"
+    STAGE_FILE="$STAGE_MERGED_DIR/stage.json"
     # No level files here: the stage IS the source, and the .txt mirrors are
     # build scratch. They go to a temp dir (never the user's rooms/ tree) and
     # the same dir is handed to verify_build via the environment (2026-10-20:
     # writing them into rooms/ polluted the live stage, and an unexported
     # STAGE_FILE made verify compare the ROM against the LEGACY models.json).
     STAGE_ROOMS="$(mktemp -d "${TMPDIR:-/tmp}/savior_stage_rooms.XXXXXX")"
-    trap 'rm -rf "$STAGE_ROOMS"' EXIT
+    trap 'rm -rf "$STAGE_ROOMS" "$STAGE_MERGED_DIR"' EXIT
     python3 "$DIR/tools/convert_level.py" --stage "$STAGE_FILE" \
         "$DIR/generated" "$STAGE_ROOMS"
     export STAGE_FILE STAGE_ROOMS
     # Finishability (2026-10-25): WARN, never fail - the stage is the user's
     # file. Regenerate it (savior_editor --generate-stage) to repair.
-    python3 "$DIR/tools/stage_reach.py" "$STAGE_FILE" | sed 's/^/  WARN: /' \
+    python3 "$DIR/tools/stage_reach.py" "$STAGE_SRC" | sed 's/^/  WARN: /' \
         | grep -v "WARN: stage_reach: OK" || true
 else
     echo "  Level source: legacy per-level JSON ($DIR/rooms/level_NNN.json)"

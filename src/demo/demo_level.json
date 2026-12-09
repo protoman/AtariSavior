@@ -1,0 +1,99 @@
+{
+ "_note": "The attract-mode DEMO ROOM (2026-12). build.sh appends it to the stage as level LEVEL_COUNT+1 (tools/with_demo.py); the title's demo (bank4 DemoHook / trans.inc DemoScript) plays here whatever stage is selected. Hand-made: never touched by the generator or the editor stage.",
+ "model": {
+  "name": "Demo room",
+  "width": 10,
+  "height": 4,
+  "tiles": [
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ "level": {
+  "cereal_class_version": 1,
+  "level_id": 33,
+  "name": "Demo",
+  "demo": true,
+  "wall_r": 180,
+  "wall_g": 80,
+  "wall_b": 0,
+  "wall2_r": 40,
+  "wall2_g": 80,
+  "wall2_b": 220,
+  "start_room": 0,
+  "miner_room": 0,
+  "miner_x": 18.0,
+  "miner_y": 8.0,
+  "miner_dir": 1,
+  "rooms": [
+   {
+    "room_id": 0,
+    "model_id": -1,
+    "room_x": 0,
+    "room_y": 0,
+    "enemies": [
+     {
+      "type": 1,
+      "x": 30.0,
+      "y": 4.0,
+      "range_min": 0.0,
+      "range_max": 13.0,
+      "speed": 1.25,
+      "dir": 1
+     }
+    ],
+    "lamps": [],
+    "bottom_band": false,
+    "bottom_r": 0,
+    "bottom_g": 0,
+    "bottom_b": 0,
+    "asym_patches": [
+     [
+      1,
+      7,
+      1,
+      1
+     ]
+    ]
+   }
+  ]
+ }
+}

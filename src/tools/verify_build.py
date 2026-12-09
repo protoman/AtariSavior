@@ -1202,6 +1202,8 @@ def check_level_format(src: Path) -> None:
     # 4-level ROM.
     mcount = re.search(r"^LEVEL_COUNT = (\d+)$", idx_text, re.M)
     gen_count = int(mcount.group(1)) if mcount else 0
+    if re.search(r"^DEMO_LEVEL = [1-9]", idx_text, re.M):
+        gen_count += 1                         # the attract demo room is the last table entry (2026-12)
     level_paths = [src / "generated" / f"level_{n:03d}_rooms.asm"
                    for n in range(1, gen_count + 1)]
     level_paths = [p for p in level_paths if p.exists()]
