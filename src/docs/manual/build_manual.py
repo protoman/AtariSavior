@@ -34,6 +34,7 @@ ART_BARRIERS = ART / "Barreiras e Portões de Masmorra.png"
 ART_ITEMS = ART / "Grade de Ícones Pixel Art para RPG.png"
 ART_MINERS = ART / "Mineradores Esperando Resgate.png"
 ART_GIRL = ART / "Menina mineradora rosa preocupada.png"
+ART_PILOT = ART / "Piloto de Resgate com Mochila Foguete.png"
 
 _IMG_CACHE = {}
 
@@ -536,13 +537,22 @@ def cover(c, doc):
                         "A game cartridge for the Atari 2600™ Video Computer System™")
     c.setFont("Helvetica", 8)
     c.drawCentredString(w / 2, 0.46 * inch, f"© 2026 Iuri Fiedoruk   ·   Version {VERSION}")
-    # the hero flying, and a miner waiting
-    for sp, x, y in ((player(5.2), w / 2 - 1.15 * inch, 3.45 * inch),
-                     (sprite("miner", 5.2), w / 2 + 0.55 * inch, 3.62 * inch)):
-        c.saveState()
-        c.translate(x, y)
-        sp.drawOn(c, 0, 0)
-        c.restoreState()
+    # the rescue pilot and a miner waiting (user art, cropped to the drawing itself)
+    avail_top, avail_bot = 4.95 * inch, 1.32 * inch
+    boxes = ((ART_PILOT, 3.55 * inch, w / 2 - 1.3 * inch),     # (art, height, centre x)
+             (ART_GIRL, 2.55 * inch, w / 2 + 1.4 * inch))
+    for path, hh, cx in boxes:
+        im = PILImage.open(path).convert("RGBA")
+        bb = im.split()[-1].point(lambda v: 255 if v > 24 else 0).getbbox()
+        im = im.crop(bb)
+        ww = hh * im.width / im.height
+        px = max(1, int(hh / inch * 200))
+        im = im.resize((max(1, int(px * im.width / im.height)), px), PILImage.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, "PNG", optimize=True)
+        buf.seek(0)
+        y = avail_bot if path == ART_PILOT else avail_bot + 0.1 * inch
+        c.drawImage(ImageReader(buf), cx - ww / 2, y, ww, hh, mask="auto")
 
 
 def backcover(c, doc):
