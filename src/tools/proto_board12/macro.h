@@ -1,0 +1,29 @@
+ MAC CLEAN_START
+ sei
+ cld
+ ldx #0
+ txa
+ tay
+.CLEAR_STACK dex
+ txs
+ pha
+ bne .CLEAR_STACK
+ ENDM
+ MAC SLEEP
+.CYCLES SET {1}
+ IF .CYCLES < 2
+ ECHO "MACRO ERROR: 'SLEEP': Duration must be > 1"
+ ERR
+ ENDIF
+ IF .CYCLES & 1
+ IFNCONST NO_ILLEGAL_OPCODES
+ nop 0
+ ELSE
+ bit VSYNC
+ ENDIF
+.CYCLES SET .CYCLES - 3
+ ENDIF
+ REPEAT .CYCLES / 2
+ nop
+ REPEND
+ ENDM
