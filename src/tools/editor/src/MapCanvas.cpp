@@ -17,6 +17,7 @@
  */
 
 #include "MapCanvas.hpp"
+#include "EntityIcons.hpp"
 #include "TileColors.hpp"
 #include <QPainter>
 #include <QMouseEvent>
@@ -226,6 +227,7 @@ struct SpriteArt { const uint8_t* rows; int n; };
     static const SpriteArt name = {name##Rows, (int)sizeof name##Rows};
 ART(kKeyArt, 0x3C,0x42,0x5A,0x42,0x3C,0x18,0x18,0x18,0x18,0x1C,0x18,0x10)
 ART(kCellArt, 0x7E,0xA5,0xA5,0x7E)
+ART(kBombArt, 0x18,0x3C,0x7E,0x7E,0x7E,0x7E,0x3C,0x18)   // the bomb pack: OBJ_BOMB, 8 rows
 ART(kMothArt, 0x24,0x42,0x66,0xE7,0xFF,0x7E,0x3C,0x18,0x3C,0x7E,0xFF,0xE7,0x66,0x24)
 ART(kSpiderArt, 0xA5,0xA5,0xA5,0x5A,0x3C,0x7E,0xFF,0xFF,0x7E,0x3C,0x7E,0x7E,0x3C,0x5A,0xA5)
 ART(kTentArt, 0x1C,0x22,0x24,0x18,0x0C,0x14,0x18,0x28,0x30,0x50,0x70,0xFC,0xFF,0xBD)
@@ -237,7 +239,8 @@ ART(kLampArt, 0xFC,0xFC,0x18,0x18,0x3C,0x7E,0xFF,0xFF,0x7E,0x3C)
 ART(kLampRArt, 0x3F,0x3F,0x18,0x18,0x3C,0x7E,0xFF,0xFF,0x7E,0x3C)
 #undef ART
 
-static SpriteArt EnemyArt(int type) {
+static SpriteArt EnemyArt(int type, int dir = 1) {
+    if (type == (int)hero::EnemyType::POWER_CELL && dir < 0) return kBombArt;   // bomb pack
     switch (static_cast<hero::EnemyType>(type)) {
         case hero::EnemyType::SPIDER: return kSpiderArt;
         case hero::EnemyType::BAT: return kBatArt;
@@ -444,8 +447,8 @@ void MapCanvas::paintEvent(QPaintEvent* /*event*/) {
                     // walls (pairs 1..n, the seam cell is pair 9). Open = the model.
                     const int n = CrunchPairs(m_crunchClock);
                     if (x >= 1 && x <= n) tileType = feat;
-                } else if (feat >= 0 && dcol < half) {
-                    tileType = feat;
+                } else if (feat >= 0) {
+                    tileType = feat;      // both halves: the playfield is reflected (user 2026-12-08)
                 }
             }
             if (patch)
@@ -483,6 +486,8 @@ void MapCanvas::paintEvent(QPaintEvent* /*event*/) {
                 color = waterColor;
             }
             painter.fillRect(tileRect, color);
+            if (tileType == (int)hero::TileType::LOCKED_DOOR)
+                editor::DrawDoorBars(painter, QRectF(tileRect));
             if (waterCell && (y % 4) == 2) {
                 painter.fillRect(tileRect.x(), tileRect.y() + tileRect.height() * 2 / 3,
                                  tileRect.width(), tileRect.height() - tileRect.height() * 2 / 3,
@@ -579,7 +584,11 @@ void MapCanvas::paintEvent(QPaintEvent* /*event*/) {
                 default: eColor = QColor(200, 200, 200); label = "?"; break;
             }
             const QRectF er = EntityRect(EntKind::Enemy, i);
-            drawSprite(er, EnemyArt(enemy.type), eColor, label);
+            if (enemy.type == (int)hero::EnemyType::POWER_CELL && enemy.dir < 0) {
+                eColor = QColor(240, 130, 40);      // bomb pack: +2 bombs
+                label = "+2";
+            }
+            drawSprite(er, EnemyArt(enemy.type, enemy.dir), eColor, label);
             if (enemy.type != (int)hero::EnemyType::POWER_CELL
                     && enemy.type != (int)hero::EnemyType::KEY) {
                 // the cell and the key have no facing; miners DO (per-slot REFP1)
@@ -1092,7 +1101,7 @@ void MapCanvas::ApplyBrushAt(int tileX, int entityX, int tileY) {
                m_currentBrush == BrushTool::ADD_SNAKE || m_currentBrush == BrushTool::ADD_TENTACLE ||
                m_currentBrush == BrushTool::ADD_RAFT ||
                m_currentBrush == BrushTool::ADD_MOTH || m_currentBrush == BrushTool::ADD_KEY ||
-               m_currentBrush == BrushTool::ADD_CELL ||
+               m_currentBrush == BrushTool::ADD_CELL || m_currentBrush == BrushTool::ADD_PACK ||
                m_currentBrush == BrushTool::ADD_MINER2)) {
         // Entity placement: full stage width, no mirroring. Reject rows beyond
         // the cave (tileY >= displayRows) so enemies can't spawn in the HUD.
@@ -1122,7 +1131,7 @@ void MapCanvas::ApplyBrushAt(int tileX, int entityX, int tileY) {
         else if (m_currentBrush == BrushTool::ADD_TENTACLE) eData.type = (int)hero::EnemyType::TENTACLE;
         else if (m_currentBrush == BrushTool::ADD_RAFT) eData.type = (int)hero::EnemyType::RAFT;
         else if (m_currentBrush == BrushTool::ADD_MOTH) eData.type = (int)hero::EnemyType::GIANT_MOTH;
-        else if (m_currentBrush == BrushTool::ADD_CELL) eData.type = (int)hero::EnemyType::POWER_CELL;
+        else if (m_currentBrush == BrushTool::ADD_CELL || m_currentBrush == BrushTool::ADD_PACK) eData.type = (int)hero::EnemyType::POWER_CELL;
         else if (m_currentBrush == BrushTool::ADD_MINER2) eData.type = (int)hero::EnemyType::EXTRA_MINER;
         else eData.type = (int)hero::EnemyType::KEY;
 
@@ -1134,6 +1143,7 @@ void MapCanvas::ApplyBrushAt(int tileX, int entityX, int tileY) {
         eData.range_max = (float)std::min(displayColumns - 1, entityX + 3);
         eData.speed = 1.5f;
         eData.dir = m_initialFacing;
+        if (m_currentBrush == BrushTool::ADD_PACK) eData.dir = -1;   // dir < 0 = bomb pack
         if (ForcedDirAt(eData.type, eData.y, (int)eData.x) != 0)
             eData.dir = ForcedDirAt(eData.type, eData.y, (int)eData.x);   // never first move into a wall/edge
 
@@ -1141,7 +1151,7 @@ void MapCanvas::ApplyBrushAt(int tileX, int entityX, int tileY) {
         // allows ONE non-key enemy and nothing else; tentacles live in
         // the water on the bottom band, in open cells.
         if (room && (RoomSpecialBits(*room) & 1)) {
-            if (m_currentBrush == BrushTool::ADD_KEY || m_currentBrush == BrushTool::ADD_CELL ||
+            if (m_currentBrush == BrushTool::ADD_KEY || m_currentBrush == BrushTool::ADD_CELL || m_currentBrush == BrushTool::ADD_PACK ||
                 m_currentBrush == BrushTool::ADD_MINER2) {
                 QMessageBox::warning(
                     nullptr, QObject::tr("Door Room"),
@@ -1227,7 +1237,7 @@ void MapCanvas::ApplyBrushAt(int tileX, int entityX, int tileY) {
         // The key has no facing — warn instead of silently doing nothing.
         for (auto& e : room->enemies) {
             if ((int)std::floor(e.x) == entityX && RowOfY(e.y, displayRows) == tileY) {
-                if (m_currentBrush == BrushTool::ADD_KEY || m_currentBrush == BrushTool::ADD_CELL ||
+                if (m_currentBrush == BrushTool::ADD_KEY || m_currentBrush == BrushTool::ADD_CELL || m_currentBrush == BrushTool::ADD_PACK ||
                     m_currentBrush == BrushTool::ADD_MINER2) {
                     QMessageBox::warning(
                         nullptr, QObject::tr("Key"),
@@ -1387,7 +1397,7 @@ QRectF MapCanvas::EntityRect(EntKind kind, int idx) const {
         const auto& e = g.room->enemies[idx];
         col = e.x;
         topPx = e.y * 12.0;
-        rows = EnemyArt(e.type).n;
+        rows = EnemyArt(e.type, e.dir).n;
     } else if (kind == EntKind::Lamp && idx < (int)g.room->lamps.size()) {
         const auto& l = g.room->lamps[idx];
         col = ((int)(l.x * 4) / 8) * 2;     // art is left-aligned in its cell

@@ -293,8 +293,8 @@
 ------- FILE banks.inc LEVEL 2 PASS 2
       0  f005					      include	"banks.inc"	; BK_* bank selectors by role (docs/agents/banks.md)
       1  f005							; ==============================================================================
-      2  f005							; NEW ROM bank selectors by ROLE (docs/agents/banks.md, Layout v3). BKI_x = the physical bank of role x.
-      3  f005							; The new ROM is built from newrom/ (tools/build_newrom.sh); this file shadows src/banks.inc there.
+      2  f005							; Bank selectors by ROLE (docs/agents/banks.md, Layout v3). BKI_x = the physical bank of role x.
+      3  f005							; Every bank file includes this, so a role can move between banks by changing one line here.
       4  f005							; ==============================================================================
       5  f005		       00 00	   BKI_GENERAL =	0	; main loop, input, physics, collision, sound, the fold pads
       6  f005		       00 01	   BKI_CAVE   =	1	; the generated gameplay cave kernel (+ its prologue)

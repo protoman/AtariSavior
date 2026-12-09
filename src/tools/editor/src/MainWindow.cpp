@@ -17,6 +17,7 @@
  */
 
 #include "MainWindow.hpp"
+#include "EntityIcons.hpp"
 #include "DataSerializer.hpp"
 #include "LevelMapWindow.hpp"
 
@@ -390,6 +391,7 @@ void MainWindow::SetupUI() {
         { BrushTool::ADD_RAFT, "R. Raft" },
         { BrushTool::ADD_KEY, "Y. Key" },
         { BrushTool::ADD_CELL, "E. Power cell" },
+        { BrushTool::ADD_PACK, "N. Bomb pack (+2)" },
         { BrushTool::ADD_MINER2, "J. Extra miner" },
         { BrushTool::DELETE_ENTITY, "X. Delete" }
     };
@@ -1165,50 +1167,39 @@ QIcon MainWindow::MakeToolIcon(BrushTool tool) const {
             p.drawRect(r);
             break;
         case BrushTool::SET_MINER_GOAL:
-            p.setPen(QColor(70, 70, 85));
-            p.drawRect(pix.rect().adjusted(1, 1, -1, -1));
-            p.setBrush(QColor(255, 140, 180));
-            p.drawEllipse(r);
-            p.setPen(Qt::black);
-            p.drawText(r, Qt::AlignCenter, "M");
-            break;
         case BrushTool::ADD_SPIDER:
         case BrushTool::ADD_BAT:
         case BrushTool::ADD_SNAKE:
         case BrushTool::ADD_TENTACLE:
-        case BrushTool::ADD_MOTH: {
-            QColor eColor;
-            QString label;
+        case BrushTool::ADD_MOTH:
+        case BrushTool::ADD_LAMP:
+        case BrushTool::ADD_RAFT:
+        case BrushTool::ADD_KEY:
+        case BrushTool::ADD_CELL:
+        case BrushTool::ADD_PACK:
+        case BrushTool::ADD_MINER2: {
+            // the same picture as the level map and the room canvas (EntityIcons.hpp)
+            editor::EntityIcon ic = editor::EntityIcon::Unknown;
             switch (tool) {
-                case BrushTool::ADD_SPIDER:   eColor = QColor(240, 200, 0);   label = "S"; break;
-                case BrushTool::ADD_BAT:      eColor = QColor(220, 40, 60);   label = "B"; break;
-                case BrushTool::ADD_SNAKE:    eColor = QColor(40, 200, 40);   label = "K"; break;
-                case BrushTool::ADD_MOTH:     eColor = QColor(190, 160, 120); label = "M"; break;
-                default:                      eColor = QColor(200, 60, 200);  label = "T"; break;
+                case BrushTool::SET_MINER_GOAL: ic = editor::EntityIcon::Miner; break;
+                case BrushTool::ADD_SPIDER: ic = editor::EntityIcon::Spider; break;
+                case BrushTool::ADD_BAT: ic = editor::EntityIcon::Bat; break;
+                case BrushTool::ADD_SNAKE: ic = editor::EntityIcon::Snake; break;
+                case BrushTool::ADD_TENTACLE: ic = editor::EntityIcon::Tentacle; break;
+                case BrushTool::ADD_MOTH: ic = editor::EntityIcon::Moth; break;
+                case BrushTool::ADD_LAMP: ic = editor::EntityIcon::Lamp; break;
+                case BrushTool::ADD_RAFT: ic = editor::EntityIcon::Raft; break;
+                case BrushTool::ADD_KEY: ic = editor::EntityIcon::Key; break;
+                case BrushTool::ADD_CELL: ic = editor::EntityIcon::Cell; break;
+                case BrushTool::ADD_PACK: ic = editor::EntityIcon::Pack; break;
+                default: ic = editor::EntityIcon::Miner2; break;
             }
-            p.setBrush(eColor);
-            p.setPen(Qt::black);
-            p.drawRoundedRect(r, 6, 6);
-            p.drawText(r, Qt::AlignCenter, label);
+            p.setPen(QColor(70, 70, 85));
+            p.setBrush(QColor(22, 22, 30));
+            p.drawRoundedRect(pix.rect().adjusted(1, 1, -1, -1), 4, 4);
+            editor::DrawEntityIcon(p, ic, QRectF(2, 2, 28, 28));
             break;
         }
-        case BrushTool::ADD_LAMP:
-            p.setPen(QColor(70, 70, 85));
-            p.drawRect(pix.rect().adjusted(1, 1, -1, -1));
-            p.setBrush(QColor(255, 230, 80));
-            p.setPen(Qt::black);
-            p.drawEllipse(r.center().x() - 7, r.top() + 2, 14, 14);
-            p.setPen(QColor(150, 150, 150));
-            p.drawLine(r.center().x(), r.center().y() + 1, r.center().x(), r.bottom() - 3);
-            p.fillRect(r.center().x() - 5, r.bottom() - 4, 10, 3, QColor(120, 120, 120));
-            break;
-        case BrushTool::ADD_RAFT:
-            p.fillRect(r, QColor(140, 80, 20));
-            p.setPen(QColor(90, 50, 10));
-            for (int x = r.left() + 4; x < r.right(); x += 6) {
-                p.drawLine(x, r.top(), x, r.bottom());
-            }
-            break;
         case BrushTool::ADD_MAGMA:
             p.fillRect(r, QColor(255, 100, 0));
             break;
@@ -1220,37 +1211,22 @@ QIcon MainWindow::MakeToolIcon(BrushTool tool) const {
             break;
         }
         case BrushTool::DOOR_TILE:
-            p.fillRect(r, QColor(150, 154, 170));
-            p.setPen(QPen(QColor(255, 215, 0), 3));
-            p.drawRect(r);
+            p.setPen(QColor(70, 70, 85));
+            p.setBrush(QColor(22, 22, 30));
+            p.drawRoundedRect(pix.rect().adjusted(1, 1, -1, -1), 4, 4);
+            editor::DrawEntityIcon(p, editor::EntityIcon::Door, QRectF(2, 2, 28, 28));
             break;
         case BrushTool::PHASE_TILE:
-            p.fillRect(r, QColor(0, 180, 90));
-            p.setPen(Qt::white);
-            p.drawText(r, Qt::AlignCenter, "P");
+            p.setPen(QColor(70, 70, 85));
+            p.setBrush(QColor(22, 22, 30));
+            p.drawRoundedRect(pix.rect().adjusted(1, 1, -1, -1), 4, 4);
+            editor::DrawEntityIcon(p, editor::EntityIcon::Phase, QRectF(2, 2, 28, 28));
             break;
         case BrushTool::HCRUNCH_TILE:
-            p.fillRect(r, QColor(0, 170, 200));
-            p.setPen(Qt::white);
-            p.drawText(r, Qt::AlignCenter, "C");
-            break;
-        case BrushTool::ADD_KEY:
-            p.setPen(Qt::black);
-            p.setBrush(QColor(255, 215, 0));
-            p.drawRoundedRect(r, 6, 6);
-            p.drawText(r, Qt::AlignCenter, "Y");
-            break;
-        case BrushTool::ADD_CELL:
-            p.setPen(Qt::black);
-            p.setBrush(QColor(60, 200, 230));
-            p.drawRoundedRect(r, 6, 6);
-            p.drawText(r, Qt::AlignCenter, "E");
-            break;
-        case BrushTool::ADD_MINER2:
-            p.setPen(Qt::black);
-            p.setBrush(QColor(255, 140, 180));
-            p.drawEllipse(r);
-            p.drawText(r, Qt::AlignCenter, "M2");
+            p.setPen(QColor(70, 70, 85));
+            p.setBrush(QColor(22, 22, 30));
+            p.drawRoundedRect(pix.rect().adjusted(1, 1, -1, -1), 4, 4);
+            editor::DrawEntityIcon(p, editor::EntityIcon::Crunch, QRectF(2, 2, 28, 28));
             break;
         case BrushTool::DELETE_ENTITY:
             p.setPen(QColor(70, 70, 85));

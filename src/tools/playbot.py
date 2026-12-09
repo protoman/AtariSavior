@@ -213,13 +213,14 @@ class Level:
         self.rooms = rooms
         self.at = {(r["room_x"], r["room_y"]): i for i, r in enumerate(rooms)}
         self.grids, self.dead = SR.level_grids(self.level, self.models, self.at)
+        self.packs = set(SR.pack_nodes(self.level, self.models))   # bomb packs not collected yet
         self.cells = set()
         for i, r in enumerate(rooms):
             m = self.models[r["model_id"]]
             u = 12 // max(1, len(m["tiles"]) // m["width"])
             rafted = any(e.get("type") == 7 for e in r.get("enemies") or [])
             for e in r.get("enemies") or []:
-                if e.get("type") == SR.POWER_CELL and not rafted:   # a raft room's graph is the only safe way across
+                if e.get("type") == SR.POWER_CELL and float(e.get("dir", 0)) >= 0 and not rafted:   # a pack (dir < 0) is no refill   # a raft room's graph is the only safe way across
                     self.cells.add((i, min(len(self.grids[i][0]) - 1, int(e["y"]) // max(1, u)),
                                     int(round(e["x"])) // 2))
         mx = int(self.level["miner_x"])
@@ -284,8 +285,9 @@ class Level:
                     # a strip is bombed from its CENTRE side, so it can only be
                     # crossed outward: a left-half strip westward, a right-half
                     # one eastward (stage_reach: "bombable only from the centre")
-                    out_dx = -1 if nf < 10 else 1
-                    if not (nr == ri and nb == b and nf - f == out_dx):
+                    # Either side bombs it now (user rule 2026-12-09): the centre side from 1-2 cells, the outer
+                    # side from exactly 3 columns - so a strip is crossed in both directions.
+                    if not (nr == ri and nb == b and abs(nf - f) == 1):
                         continue
                 risk = 0
                 if nr != ri or nb > b:
@@ -336,7 +338,7 @@ class Level:
                     path.append(node)
                 return path[::-1]
             for nn, bomb, danger in self.neighbours(node):
-                c = cost + 1 + 40 * bomb + danger
+                c = cost + 1 + 400 * bomb + danger   # bombs are scarce (carry 5 + packs, a blown strip closes again on re-entry): fewest bombs first
                 if best.get(nn, 1 << 30) > c:
                     best[nn] = c
                     parent[nn] = node
@@ -826,11 +828,18 @@ class Pilot:
         side = 1 if col < 10 else -1
         air = self.lv.grids[ri][0]
         stand = None
+        here = self.here()
+        outer = here[0] == ri and (here[2] - col) * side < 0       # standing on the OUTER side of the strip
+        if outer:
+            # the adjacent outer cell, on the strip's own band floor (3 free columns stay behind for the retreat)
+            f = col - side          # ROM-verified (2026-12-09): the blast window reaches the strip from the adjacent outer cell, not 3 away
+            if 0 <= f < 20 and air[b][f] and (b + 1 >= len(air) or not air[b + 1][f]):
+                stand = (ri, b, f)
         # The blast only tests columns (StripBlastCheck ignores Y, like stage_reach.level_grids), so a
         # floor in ANY band of the room on the centre side works: levels 17 / 23 room 9 have none in
         # the strip's own band. Same band first, then the others.
-        for bb in [b] + [k for k in range(len(air)) if k != b]:
-            for d in (1, 2):
+        for bb in ([] if stand else [b] + [k for k in range(len(air)) if k != b]):
+            for d in ((int(__import__('os').environ['PB_CD']),) if 'PB_CD' in __import__('os').environ else (1, 2)):
                 f = col + side * d
                 if 0 <= f < 20 and air[bb][f] and (bb + 1 >= len(air) or not air[bb + 1][f]) \
                         and (bb == b or self.lv.route(self.here(), (ri, bb, f)) is not None):
@@ -858,12 +867,30 @@ class Pilot:
         if not self.land():
             raise GiveUp("cannot stand on the floor to plant a bomb")
         self.hold(DOWN, 4)                       # plant (edge on the floor)
-        away = max(0, min(19, f + side * 3))
+        # retreat up to 3 cells away from the strip, but only over GROUND: a drop shaft beside the stand
+        # (levels 18+: cells 8-9 open) would carry the player out of the room and the bomb dies with it
+        away, step = f, (-side if outer else side)
+        for k in range(1, 4):
+            g = f + step * k
+            if not (0 <= g < 20 and air[sb][g] and (sb + 1 >= len(air) or not air[sb + 1][g])):
+                break
+            away = g
         self.say("bomb planted at", c.pos(), "retreat to cell", away)
         self.to_x(x_for_cell(away), sb)
         self.land()
-        self.hold(NONE, 230)                     # ~3 s fuse + the flash
+        if __import__('os').environ.get('PB_DBG'):
+            last = None
+            for i in range(230):
+                self.hold(NONE, 1)
+                st_ = (c.ram[0xF6 - 0x80], c.ram[0xF7 - 0x80], c.ram[0xBA - 0x80], c.r('RoomNo'), c.r('RoomX'), hex(c.r('BombPacked')))
+                if st_ != last:
+                    print('DBG f', i, st_)
+                    last = st_
+        else:
+            self.hold(NONE, 230)                     # ~3 s fuse + the flash
         bit = 0x10 if col < 10 else 0x08         # EnemyDeadMask: b4 = left (M1) strip, b3 = right (ball) strip
+        if not c.ram[0xBA & 0x7F] & bit and __import__('os').environ.get('PB_DBG'):
+            print('DBG', 'RoomX', c.r('RoomX'), 'MetaA', hex(c.ram[0x99-0x80]), 'MetaB', hex(c.ram[0x9a-0x80]), 'exits', hex(c.ram[0xDB-0x80]), 'room', c.r('RoomNo'), 'bombs', c.r('PlayerBombs'), 'BombPacked', hex(c.r('BombPacked')))
         if not c.ram[0xBA & 0x7F] & bit:
             raise GiveUp(f"the strip {strip} survived the bomb planted at cell {f} band {sb + 1} "
                          f"(dead mask ${c.ram[0xBA & 0x7F]:02X}): check the generator's bomb-spot rule")
@@ -1118,6 +1145,8 @@ class Pilot:
                     break
                 self.lv.cell_cost = 25 if c.r("BarLevel") > 70 else 0
                 path = self.lv.route(here, tgt)
+                if path is not None and self.fetch_pack(here, path):
+                    continue                      # a pack was collected: plan again from where it left us
                 if path is None:
                     raise GiveUp(f"no route {here} -> {tgt}")
                 self.say("route", len(path), "cells", here, "->", tgt)
@@ -1138,6 +1167,39 @@ class Pilot:
                     if e.get("type") == 15:
                         px = int(e["x"] * 4) + 7
             self.touch(tgt, px)
+        return True
+
+    def strips_on(self, path):
+        """How many bomb strips the path crosses (each one costs a bomb)."""
+        n = 0
+        for cur, nxt in zip(path, path[1:]):
+            if cur[0] == nxt[0] and (nxt[1], nxt[2]) in self.lv.grids[nxt[0]][1]:
+                n += 1
+        return n
+
+    def fetch_pack(self, here, path):
+        """The route needs more bombs than the player carries: detour to the nearest bomb pack (+2)
+        that can be reached with the bombs in hand. True when it flew to one."""
+        c = self.c
+        need = self.strips_on(path)
+        have = c.r("PlayerBombs") & 7
+        if need <= have or not self.lv.packs:
+            return False
+        best = None
+        for pk in sorted(self.lv.packs):
+            leg = self.lv.route(here, pk)
+            if leg is None or self.strips_on(leg) > have:
+                continue
+            if best is None or len(leg) < len(best[1]):
+                best = (pk, leg)
+        if best is None:
+            return False
+        pk, leg = best
+        self.say("bomb pack at", pk, "- carrying", have, "need", need)
+        self.lv.packs.discard(pk)
+        b0 = c.r("PlayerBombs") & 7
+        self.fly(leg)
+        self.say("pack flight done: bombs", b0, "->", c.r("PlayerBombs") & 7, "room", c.r("RoomNo"), "x", c.r("RoomX"), "y", c.r("RoomY"))
         return True
 
     def touch(self, tgt, px=None):

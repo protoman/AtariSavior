@@ -1,4 +1,5 @@
 #include "LevelMapWindow.hpp"
+#include "EntityIcons.hpp"
 #include "TileColors.hpp"
 
 #include <QColor>
@@ -51,7 +52,7 @@ struct RoomView {
     float minerX = 0.0f;   // game px, only meaningful in the miner room
     float minerY = 0.0f;
     int extraMiners = 0;                // record type 15 count (tag)
-    struct Marker { QPointF pos; QColor color; QString label; };
+    struct Marker { QPointF pos; QColor color; QString label; EntityIcon icon = EntityIcon::Unknown; bool lit = true; };
     std::vector<Marker> markers;        // every enemy / pickup / lamp (display col, stage row)
 };
 
@@ -128,6 +129,8 @@ protected:
                     }
                     p.fillRect(ox + dcol * kColW, oy + row * kRowH,
                                kColW, kRowH, col);
+                    if (tile == (int)hero::TileType::LOCKED_DOOR)
+                        DrawDoorBars(p, QRectF(ox + dcol * kColW, oy + row * kRowH, kColW, kRowH));
                 }
             }
             // Async patches get the editor's cyan outline (one cell wide, the
@@ -166,13 +169,11 @@ protected:
                     p.drawText(rr, Qt::AlignCenter, QString::fromUtf8("\u2190"));
                 }
             }
-            // Miner dot at its game position (room px -> display grid).
+            // Miner at its game position (room px -> display grid).
             if (r.miner) {
                 const int mx = ox + (int)(r.minerX * 2.0f) * kColW;
                 const int my = oy + (int)r.minerY * kRowH;
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(255, 140, 180));
-                p.drawEllipse(QPoint(mx + kColW / 2, my + kRowH / 2), 6, 6);
+                DrawEntityMarker(p, EntityIcon::Miner, QRectF(mx - kColW / 2.0, my - 3, 2.0 * kColW, 2.0 * kColW), "M");
             }
             // Every enemy / pickup / lamp, with the same colours and letters as
             // the room editor (x = display column, y = stage row).
@@ -182,13 +183,10 @@ protected:
                 mf.setBold(true);
                 p.setFont(mf);
                 for (const RoomView::Marker& m : r.markers) {
-                    const QRect mr(ox + (int)m.pos.x() * kColW - kColW,
-                                   oy + (int)m.pos.y() * kRowH,
-                                   2 * kColW, kRowH);
-                    p.setPen(Qt::black);
-                    p.setBrush(m.color);
-                    p.drawRoundedRect(mr.adjusted(0, 1, 0, -1), 4, 4);
-                    p.drawText(mr, Qt::AlignCenter, m.label);
+                    // the picture (same as the tool list), its letter under it
+                    const double side = 2.0 * kColW;
+                    const QRectF ir(ox + m.pos.x() * kColW - kColW, oy + m.pos.y() * kRowH - 3, side, side);
+                    DrawEntityMarker(p, m.icon, ir, m.label, m.lit);
                 }
             }
             QFont small = font();
@@ -284,15 +282,18 @@ void LevelMapWindow::SetLevel(const hero::LevelData& level,
                 case hero::EnemyType::GIANT_MOTH: c = QColor(190, 160, 120); label = "M"; break;
                 case hero::EnemyType::KEY: c = QColor(255, 215, 0); label = "Y"; break;
                 case hero::EnemyType::RAFT: c = QColor(80, 170, 80); label = "R"; break;
-                case hero::EnemyType::POWER_CELL: c = QColor(60, 200, 230); label = "E"; break;
+                case hero::EnemyType::POWER_CELL:
+                    if (e.dir < 0) { c = QColor(240, 130, 40); label = "+2"; }   // bomb pack
+                    else { c = QColor(60, 200, 230); label = "E"; }
+                    break;
                 case hero::EnemyType::EXTRA_MINER:
                     c = QColor(255, 140, 180); label = "M2"; ++v.extraMiners; break;
                 default: break;
             }
-            v.markers.push_back({QPointF(e.x, e.y), c, label});
+            v.markers.push_back({QPointF(e.x, e.y), c, label, IconForEnemy(e.type, e.dir)});
         }
         for (const hero::LampData& l : room.lamps)
-            v.markers.push_back({QPointF(l.x, l.y), QColor(255, 230, 80), "L"});
+            v.markers.push_back({QPointF(l.x, l.y), QColor(255, 230, 80), "L", EntityIcon::Lamp, l.lit});
         // Model shape, the room's feature cells (phase / hcrunch), then the
         // two halves: right = mirror of the left, async patches on their own
         // side (side 0 = right/ball, side 1 = left/M1, col = the half's own

@@ -57,7 +57,9 @@ enum class BrushTool {
     // Level tab: the power cell (EnemyType::POWER_CELL = 14) - refills the timer.
     ADD_CELL = 24,
     // Level tab: an extra miner to rescue (EnemyType::EXTRA_MINER = 15).
-    ADD_MINER2 = 25
+    ADD_MINER2 = 25,
+    // Level tab: the bomb pack (a POWER_CELL record with dir < 0): +2 bombs, cap 5.
+    ADD_PACK = 26
 };
 
 class MapCanvas : public QWidget {

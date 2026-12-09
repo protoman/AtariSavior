@@ -126,8 +126,17 @@ objects, door rooms (no cell / key inside), no ground in the strip's own band.
 - Density rule: a final pass puts a lamp next to a wall in a one-object room when a corridor level has no pair.
 - Tests: key-before-door uses the level's bombs; bomb packs (`dir < 0`) carry no latch bit (test + converter);
   `test_bomb_reach` fixture follows the ground-on-both-sides rule.
-- NOT done: Stage B (cells/packs/doors/keys into the plan before shapes) and Stage C (phase/crunch as leftovers,
-  delete the repair loop). The repair loop still fires (`noPatch` removes decorative thin walls that cut the route:
-  51 on the first pass). Replacing it means planning decorative walls against the route at shape time, which is
-  the same analysis the loop batches today; do it only with a red test per stage. ROM sim test for the pack
-  (model on `tools/test_power_cell.py`) is still open.
+- Stage C (done as far as it pays): a dead decorative wall is erased IN PLACE (`deadStrips` loop), so the stage is no
+  longer rebuilt to drop walls; the generator prints `repair rebuilds: 0` and `tools/test_generator.py` pins it.
+  The flatten / channel-demotion / spider-removal branches of the loop stay as rare safety nets (they never fire on
+  the live stage).
+- Stage B (partly): the layout search plus the per-level layout retry is the item plan: a level whose finished stage
+  has no cell host, too few enemy kinds or no door/key host takes the next layout (`layout retries: N`, pinned <= 3;
+  today levels 25 and 28). A pre-shape route model cannot predict the route time (measured 900-2200 frames per room
+  against the shortest room path; `CellSlotsFeasible` was tried and removed: no fewer retries), so cells, packs, doors
+  and keys are still placed on the finished route.
+- ROM-verified (playbot, 2026-12-09): the blast window reaches a strip from the ADJACENT outer cell (d = 1), not from
+  3 columns away (d = 2, 3 and 5 fail); the 3 free outer columns are the retreat. `stage_reach.level_grids`,
+  `AnalyseReach` and the playbot use d = -1 now. The playbot crosses strips in both directions.
+- ROM sim test for the bomb pack: `tools/test_power_cell.py` (+2 bombs, cap 5, raft ramp bits kept, no latch, no
+  refill, EBLER keeps a pack alive).

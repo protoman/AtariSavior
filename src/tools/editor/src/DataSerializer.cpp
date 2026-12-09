@@ -2995,10 +2995,11 @@ ReachResult AnalyseReach(const LevelData& lv,
                 for (int d = 1; d <= 3; ++d) geo = geo && groundAt(st.col + outDir * d);
                 for (int d = 1; d <= 2; ++d) geo = geo && groundAt(st.col - outDir * d);
             }
-            // centre side: 1-2 columns from the strip. OUTER side (user 2026-12-08: "3 free columns
-            // to put the bomb and get clear of the kill area"): exactly 3 columns from it.
-            for (int d = -3; d <= 2 && !ok; ++d) {
-                if (d == 0 || d == -1 || d == -2) continue;
+            // centre side: 1-2 columns from the strip. OUTER side: the ADJACENT column (ROM-verified with the
+            // playbot 2026-12-09: the blast window reaches the strip from there, not from 3 away); the 3
+            // free outer columns (user 2026-12-08) are the room to get clear of the kill area.
+            for (int d = -1; d <= 2 && !ok; ++d) {
+                if (d == 0) continue;
                 const int f = st.side == 1 ? st.col + d : st.col - d;
                 if (f < 0 || f > 19) continue;
                 // the player stands in the STRIP'S OWN band, on ground (user 2026-12-08, level 12 room 2: a
@@ -3704,7 +3705,7 @@ int ScanStep(int step, int n, int level) {
 // Returns the number of doors placed (<0 when the level got none or no key host).
 int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l, int want) {
     if (l < 15) return 0;
-    const ReachBombScope bombScope(kBombsRequired(l));   // the key may stand past the mandatory walls: the player bombs them
+    const ReachBombScope bombScope(std::min(1, kBombsRequired(l)));   // the key may stand behind ONE wall: a whole play (key, miners) re-crosses walls (they close again on re-entry) and the bombs must last (tools/stage_reach.py bomb_demand)
     const int n = (int)lv.rooms.size();
     std::set<std::pair<int, int>> at;
     for (const RoomData& r : lv.rooms) at.insert({r.room_x, r.room_y});
@@ -4681,6 +4682,13 @@ void AuditStage(const std::vector<LevelData>& levels,
     std::fprintf(stdout, "  enemy types per level:");
     for (int t : typesPerLevel) std::fprintf(stdout, " %d", t);
     std::fprintf(stdout, "   (>=2 from L4, >=3 from L8, >=4 from L12)\n");
+    }
+    // every level from 6 keeps a phase wall (a level whose corridors are all taken takes its next layout)
+    for (size_t li = 5; li < levels.size(); ++li) {
+        bool has = false;
+        for (const RoomData& r : levels[li].rooms)
+            for (const auto& f : r.feature_cells) has = has || (f.size() >= 3 && f[2] == (int)TileType::PHASE);
+        if (!has) problems.push_back("level " + std::to_string(li + 1) + " has no phase wall");
     }
     for (int i = 0; i < kN; ++i) {
         if (!first[i]) {

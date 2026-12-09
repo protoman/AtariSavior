@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Power cell (enemy record type 14 = KEY|8): refills the timer, once per level.
+"""Power cell (enemy record type 14 = KEY|8): refills the timer, once per level. A type-14 record with b7 set
+is a BOMB PACK: +2 bombs (cap 5), no latch bit.
 
 Design (2026-10-26, user request "an object that fully recharges the timer"):
   * The cell is object type 14. Every `and #7` consumer folds it to 6 (KEY), so
@@ -111,6 +112,39 @@ assert peek(mem, L0, "PlayerLives") == 3, "cell must not cost a life"
 assert peek(mem, L0, "ScoreTe") == 0, "cell must not award score"
 assert peek(mem, L0, "BombSnd") > 0, "no pickup blip for the power cell (BombSnd hold)"
 
+# --- 1b. BOMB PACK (type 14 with b7 set): +2 bombs, no refill, no latch bit ---------
+L0p = labels(0, ["PlayerBombs", "CellPickup"])
+for have, flags, want in ((1, 0x00, 3), (4, 0x00, 5), (5, 0x00, 5), (0, 0xA0, 2), (3, 0xA0, 5)):
+    stage(CELL | 0x80, 60, 60)
+    mem = base_mem(L0)
+    poke(mem, L0, "RoomX", 60)
+    poke(mem, L0, "RoomY", 60)
+    poke(mem, L0, "BarLevel", 37)
+    poke(mem, L0, "PlayerLives", 3)
+    poke(mem, L0, "LevelStartRoom", 0x01)
+    poke(mem, L0, "EnemyDeadMask", 0)
+    poke(mem, L0p, "PlayerBombs", have | flags)       # b7-3 are the raft's ramp state: they must survive
+    run(mem, 0, L0["CheckEnemyHit"], RTS_SENTINEL)
+    got = peek(mem, L0p, "PlayerBombs")
+    assert got & 7 == want, f"pack with {have} bombs: count {got & 7}, want {want}"
+    assert got & 0xF8 == flags, f"pack clobbered the raft ramp bits: ${got:02X} (had flags ${flags:02X})"
+    assert peek(mem, L0, "BarLevel") == 37, "a bomb pack must not refill the timer"
+    assert peek(mem, L0, "LevelStartRoom") == 0x01, "a bomb pack must not latch a bit (cells own the 4 latch bits)"
+    assert peek(mem, L0, "EnemyDeadMask") == 1, "pack slot not marked dead"
+    assert peek(mem, L0, "PlayerLives") == 3 and peek(mem, L0, "ScoreTe") == 0, "a pack costs no life, gives no score"
+    assert peek(mem, L0, "BombSnd") > 0, "no pickup blip for the bomb pack"
+
+# a pack record shows again on room entry while the player holds few bombs: EBLER keeps it alive whatever
+# the latch says (it has no bit)
+stage(CELL | 0x80, 60, 60)
+mem = base_mem(L2)
+poke(mem, L2, "LevelStartRoom", 0x0F)
+poke(mem, L2, "EnemyDeadMask", 0)
+mem.ram[L2["FetchPtr"] - 0x80] = REC & 0xFF
+mem.ram[L2["FetchPtr"] + 1 - 0x80] = REC >> 8
+run(mem, 6, L2["EBLER_Loop"], L2["EBLER_Done"])
+assert peek(mem, L2, "EnemyDeadMask") == 0, "a bomb pack was pre-marked dead by a latch bit it does not own"
+
 # a real key (type 6) still behaves exactly as before
 stage(6, 60, 60)
 mem = base_mem(L0)
@@ -181,4 +215,4 @@ for rtype in (CELL, 6, 1):
     assert dead == want, (f"bomb blast vs record type {rtype}: EnemyDeadMask="
                           f"${dead:02X} want ${want:02X}")
 
-print("test_power_cell: OK (refill, once per level, key unchanged)")
+print("test_power_cell: OK (refill, once per level, key unchanged, bomb pack +2 / cap / no latch)")

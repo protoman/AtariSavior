@@ -153,8 +153,8 @@ def _ground_both_sides(air, b, c):
 def level_grids(level, models, at=None):
     """-> (grids, dead_rooms). The blast window is centred 7 px LEFT of the player
     (BombX = RoomX, visible left = BombX - 7, +-2 display columns): a left (M1) strip at cell l
-    is bombed from l+1 / l+2 (centre side) or from l-3 (outer side: plant, get clear); a right
-    (ball) strip at full column F from F-1 / F-2 or F+3. The player stands in the strip's OWN
+    is bombed from l+1 / l+2 (centre side) or from l-1 (outer side, playbot-verified in the ROM; the 3
+    ground columns behind are the retreat); a right (ball) strip at full column F from F-1 / F-2 or F+1. The player stands in the strip's OWN
     band, on ground, in a cell reachable with every NOT-YET-bombable strip a wall: a strip behind
     another bombable strip is bombable too (fixpoint, as DataSerializer.cpp AnalyseReach).
     Strips nobody can bomb become WALLS and their rooms are reported."""
@@ -179,7 +179,7 @@ def level_grids(level, models, at=None):
             air = grids[ri][0]
             if not _ground_both_sides(air, b, c):
                 continue
-            for d in (-3, 1, 2):     # outer side exactly 3 columns, centre side 1-2
+            for d in (-1, 1, 2):     # outer side: the adjacent column (ROM-verified), centre side 1-2
                 f = c + d if c < 10 else c - d
                 if 0 <= f < 20 and b + 1 < len(air) and air[b][f] and not air[b + 1][f] and (ri, b, f) in seen:
                     accepted.add((ri, b, c))
@@ -483,6 +483,72 @@ def pack_nodes(level, models):
     return out
 
 
+def bomb_demand(level, models):
+    """The bombs a whole play needs: start -> key -> extra miners (cheapest order) -> the miner, counting
+    every strip crossing (a blown strip closes again when the player re-enters the room). None = a leg has
+    no route. The supply is BOMB_CARRY + PACK_BOMBS per bomb pack."""
+    import itertools
+    rooms = level["rooms"]
+    at = {(r["room_x"], r["room_y"]): i for i, r in enumerate(rooms)}
+    grids, _dead = level_grids(level, models, at)
+    extras = extra_miner_nodes(level, models)
+    key = None
+    for i, r in enumerate(rooms):
+        for e in r.get("enemies") or []:
+            if e.get("type") == 6:
+                key = (i, min(3, int(round(e["y"] * 12)) // 36), min(19, (int(round(e["x"])) * 4 + 3) // 8))
+    goal = (level["miner_room"], min(3, int(level["miner_y"] * 12) // 36), min(19, int(level["miner_x"])))
+
+    def costs(src, tgts):
+        best = {src: 0}
+        pq = [(0, src)]
+        while pq:
+            c, n = heapq.heappop(pq)
+            if best[n] < c:
+                continue
+            ri, b, f = n
+            air = grids[ri][0]
+            r = rooms[ri]
+            outs = [(ri, b + 1, f), (ri, b - 1, f), (ri, b, f + 1), (ri, b, f - 1)]
+            if b == len(air) - 1 and (r["room_x"], r["room_y"] + 1) in at:
+                outs.append((at[(r["room_x"], r["room_y"] + 1)], 0, f))
+            if b == 0 and (r["room_x"], r["room_y"] - 1) in at:
+                o = at[(r["room_x"], r["room_y"] - 1)]
+                outs.append((o, len(grids[o][0]) - 1, f))
+            if b in (1, 2):
+                if f == 19 and (r["room_x"] + 1, r["room_y"]) in at:
+                    outs.append((at[(r["room_x"] + 1, r["room_y"])], b, 0))
+                if f == 0 and (r["room_x"] - 1, r["room_y"]) in at:
+                    outs.append((at[(r["room_x"] - 1, r["room_y"])], b, 19))
+            for nr, nb, nf in outs:
+                ga, gb, gd = grids[nr]
+                if not (0 <= nb < len(ga) and 0 <= nf < 20 and ga[nb][nf]) or (nb, nf) in gd:
+                    continue
+                cc = c + (1 if (nb, nf) in gb else 0)
+                if best.get((nr, nb, nf), 99) > cc:
+                    best[(nr, nb, nf)] = cc
+                    heapq.heappush(pq, (cc, (nr, nb, nf)))
+        return {t: best.get(t) for t in tgts}
+
+    s = level["start_room"]
+    start = (s, 0, next((f for f in (4, 3, 5, 2, 6, 7, 8, 9) if grids[s][0][0][f]), 4))
+    nodes = [start] + list(extras) + [goal] + ([key] if key else [])
+    cm = {a: costs(a, nodes) for a in nodes}
+    bestt = None
+    for perm in itertools.permutations(extras):
+        seq = [start] + ([key] if key else []) + list(perm) + [goal]
+        tot = 0
+        for a, b in zip(seq, seq[1:]):
+            v = cm[a][b]
+            if v is None:
+                tot = None
+                break
+            tot += v
+        if tot is not None and (bestt is None or tot < bestt):
+            bestt = tot
+    return bestt
+
+
 def problems(stage):
     """stage = the parsed JSON's ['stage'] dict -> list of failure strings."""
     models = {m["id"]: m for m in stage["models"]}
@@ -527,6 +593,12 @@ def problems(stage):
             if have < need:
                 out.append(f"level {n}: the route needs {bombs} bombs (carry {BOMB_CARRY}) but only {have} of "
                            f"the {need} bomb pack(s) it needs are reachable with {BOMB_CARRY} bombs")
+                continue
+            demand = bomb_demand(lv, models)
+            supply = BOMB_CARRY + PACK_BOMBS * len(packs)
+            if demand is not None and demand > supply:
+                out.append(f"level {n}: a whole play (key, extra miners, miner; a blown strip closes again) needs "
+                           f"{demand} bombs but the player has {supply} (carry {BOMB_CARRY} + {len(packs)} pack(s))")
                 continue
             seg = route_segments(lv, models)
             if seg is None:
