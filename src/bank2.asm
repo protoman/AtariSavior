@@ -641,25 +641,25 @@ TallyEntry:
     sta TickCounter
     dec TallyTicks
     beq .TEFinal                ; last unit: event = tick+coin+done
-    lda TallyTicks
-    and #3
-    bne .TEOne                  ; tick only
-    lda #8                      ; --- coin blip (200 pts = every 4th tick)
+    lda #3                      ; every counted unit chirps like a coin (user 2026-12-09):
+    sta BombSnd                 ;   3 frames on, 1 off before the next tick (4-frame pace)
+    jsr TallyCoin
+    lda #3                      ; tick + coin
+    jmp ReturnPad
+.TEFinal:
+    lda #8                      ; the last chirp rings longer
     sta BombSnd
+    jsr TallyCoin
+    lda #7                      ; tick + coin + done
+    jmp ReturnPad
+TallyCoin:
     lda #4
     sta AUDC0                   ; square
     lda #24
-    sta AUDF0                   ; high pitch — distinct from bomb drop ($0A)
+    sta AUDF0                   ; high pitch - distinct from bomb drop ($0A)
     lda #8
     sta AUDV0
-    lda #3                      ; tick + coin
-    jmp ReturnPad
-.TEOne:
-    lda #1                      ; tick only
-    jmp ReturnPad
-.TEFinal:
-    lda #7                      ; tick + coin + done
-    jmp ReturnPad
+    rts
 .TEIdle:
     lda #0                      ; no event (Z set for bank0 beq)
     jmp ReturnPad
