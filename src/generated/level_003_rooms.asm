@@ -17,9 +17,9 @@ LEVEL3_MINER_Y = 96
 ; (the shape must be shared). C11 (2026-10-21): block = 3 row-pool
 ; indices — the hot count/stream is gone (hot derives from PF row 1).
 LEVEL3_RoomShapes:
-  .byte SHAPE_M37 ; room 0 (model 37)
-  .byte SHAPE_M106 ; room 1 (model 106)
-  .byte SHAPE_M100 ; room 2 (model 100)
+  .byte SHAPE_M117 ; room 0 (async extras)
+  .byte SHAPE_M61 ; room 1 (model 61)
+  .byte SHAPE_M60 ; room 2 (model 60)
 
 ; Room grid positions (LEVEL_FORMAT 2, C1 2026-10-20): ONE byte/room,
 ; (x<<4 | y) normalised to the level origin. Exits are DERIVED at
@@ -35,7 +35,7 @@ LEVEL3_RoomPositions:
 ; extras ordinal (C5: 1-based index into LEVELn_AsyncExtras, 0 =
 ; none; the enemy record index is derived at room load).
 LEVEL3_RoomCounts:
-  .byte $00 ; room 0: 0 record(s)
+  .byte $01 ; room 0: 0 record(s), extras 1
   .byte $80 ; room 1: 2 record(s)
   .byte $40 ; room 2: 1 record(s)
 
