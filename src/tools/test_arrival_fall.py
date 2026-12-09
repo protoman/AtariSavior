@@ -95,7 +95,7 @@ class Mem:
         if a == 0x0280:
             return self.swcha
         if a == 0x0282:
-            return self.swchb
+            return self.swchb & 0x7F   # b7 = right difficulty (A = pause): the sim's console has B
         if a == 0x0284:
             dl = self.deadline.get(0x296, 0)
             if self.wall >= dl:

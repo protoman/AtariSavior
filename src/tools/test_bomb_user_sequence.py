@@ -94,7 +94,7 @@ class Mem:
         if a == 0x0280:
             return self.swcha
         if a == 0x0282:
-            return self.swchb
+            return self.swchb & 0x7F   # b7 = right difficulty (A = pause): the sim's console has B
         if a == 0x0284:
             return 0
         if a == 0x000C:

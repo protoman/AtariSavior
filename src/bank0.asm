@@ -3433,6 +3433,11 @@ UEGate:
 .ugPass:
     jmp UEPass
 
+PauseExit:                      ; PAUSE: drop RefreshEnemyY's return address, the frame ends frozen
+    dec EnemyRamP               ; undo this frame's clock step: bats/spiders derive their Y from it
+    pla
+    pla
+    jmp FrozenTail
     .ds $FBD0 - *, 0            ; #22: pin tramp at $FBD0 — bank2's twin
                                  ;   sits at the same address (pin moved from
                                  ;   $FB84 2026-10-13 for PhaseBlink staging,
@@ -3988,7 +3993,8 @@ RefreshEnemyY:
     ;     before the drop-in finishes. ---
     lda DropTarget
     bne .REYRts                 ; not idle: not ours
-    lda SWCHB
+    lda SWCHB                   ; PAUSE (user 2026-12-09): the right difficulty switch in position A (b7 = 1)
+    bmi .REYPause               ;   freezes the scene like the tally does; back to B resumes. No RAM used.
     and #%00000011              ; SELECT b1 + RESET b0 (level-triggered,
     cmp #%00000011              ;   same style as the old SELECT-only check)
     beq .REYRts                 ; neither pressed
@@ -4010,6 +4016,8 @@ RefreshEnemyY:
     jmp TitleWork
 .REYRts:
     rts
+.REYPause:
+    jmp PauseExit               ; (the body sits in the pre-pad hole before the $FBD0 pin)
 
 ; ------------------------------------------------------------------------------
 ; BuildColupF — 12-byte final COLUPF image at ColupfBuf ($E7-$F2).
@@ -4400,6 +4408,7 @@ TallyWork:
     sta TickCounter
     jmp OverscanAudio           ; normal sounds + timer resume
 .TLive:
+FrozenTail:                     ; also the PAUSE exit (see .NormalGame)
     jsr CallPad_UpdateBombSound ; hold/silence ch0 for the coin blip
     lda #0
     sta AUDV1                   ; jet muted (UpdateJetSound skipped)

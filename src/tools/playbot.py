@@ -88,7 +88,7 @@ class Console:
         if a == 0x0280:
             return self.swcha
         if a == 0x0282:
-            return self.swchb
+            return (self.swchb & 0x7F) | (0x80 if getattr(self, 'diff_a', False) else 0)   # b7 = right difficulty A = pause
         if a == 0x0284:
             return 0
         if a == 0x000C:
