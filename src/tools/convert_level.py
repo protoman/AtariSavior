@@ -1198,7 +1198,7 @@ def write_tables(level: dict, rooms: list[dict], positions: list[int],
     # collecting one would delete the other. Hard-fail at convert time.
     _cell_bits: dict[int, int] = {}
     for _ri, _room in enumerate(rooms):
-        if any(int(e.get("type", 0)) == POWER_CELL
+        if any(int(e.get("type", 0)) == POWER_CELL and int(e.get("dir", 1)) >= 0   # a pack (dir < 0) has no latch bit
                for e in (_room.get("enemies") or [])):
             if (_ri & 3) in _cell_bits:
                 raise ValueError(
@@ -1486,7 +1486,11 @@ def _enemy_tables(prefix: str, rooms: list[dict],
             # EnemyRamD and only seeds the first patrol leg. Emitting b7 made
             # `cmp #RAFT` in the bomb blast miss, so a dir=right raft could be
             # destroyed by its own rider's bomb.
-            direction = 0 if type_ in (RAFT_ENTITY, POWER_CELL) else int(enemy.get("dir", 1))
+            direction = 0 if type_ == RAFT_ENTITY else int(enemy.get("dir", 1))
+            if type_ == POWER_CELL:
+                # a cell keeps b7 clear; a BOMB PACK is the same record with b7 set (dir < 0):
+                # +2 bombs instead of a refilled bar (kernel CellPickup, drawn as the bomb)
+                direction = -1 if direction < 0 else 0
             if type_ == 4:
                 # MOTH: dir = its first horizontal leg; never first into a wall
                 # or off the screen (user 2026-10-28)

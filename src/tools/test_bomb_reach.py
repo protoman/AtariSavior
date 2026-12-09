@@ -40,7 +40,9 @@ assert dead(START, [[1, 7, 1, 1]]) == [0], \
 
 # Move the strip to the left of the arrival (col 2): the player stands to its
 # right (cells 3-4) on the band-3 floor, in air cells reachable from the drop.
-LEFT = ["###....###", "#.........", "#..#...###", "###.######"]
-assert dead(LEFT, [[1, 1, 1, 1]]) == [], \
+# (every thin wall has solid ground on BOTH sides - 3 outer columns, the centre columns - so the strip
+# sits at col 3 on a solid floor)
+LEFT = ["###....###", "..........", "##########", "##########"]
+assert dead(LEFT, [[1, 3, 1, 1]]) == [], \
     "a strip with ground to its right (cells l+1 / l+2) must stay bombable"
 print("test_bomb_reach: OK (centre-side ground decides whether a strip can be bombed)")

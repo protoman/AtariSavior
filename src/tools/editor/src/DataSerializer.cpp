@@ -18,6 +18,7 @@
 
 #include "DataSerializer.hpp"
 #include <algorithm>
+#include <chrono>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -547,6 +548,8 @@ static const int kLevelPalettes2[32][3] = {
 namespace {
 
 constexpr int kStageLevels = 32;     // 21-32 are coded (lattice, palettes, ramp) but the ROM has no room for them yet
+// (level, room) pairs that hold a planned mandatory wall: doors, moths and snakes keep out of them
+static std::set<std::pair<int, int>> g_gateRoomSet;
 constexpr int kGridW = 5;            // layout lattice (positions are 4-bit)
 constexpr int kGridH = 5;
 // Exit bits + hazard bits (2026-10-20: the generated stage got its HERO-style
@@ -596,7 +599,21 @@ enum ShapeBits {
     // on BOTH of its rooms (Build20LevelStage pairs the bits), on every other
     // link of a stack so a room's top and bottom never have the same width.
     SHAPE_WIDE_N = 1 << 22,
-    SHAPE_WIDE_S = 1 << 23
+    SHAPE_WIDE_S = 1 << 23,
+    // User rule 2026-12-08 (offset-exit rooms): the BOTTOM link uses the OTHER
+    // flavour than the top (plain 8-9 <-> two-gap 3/6), so a through room is
+    // never a straight fall: the player walks band 1 between the two exits,
+    // and a thin wall there is a real gate.
+    SHAPE_FLIP = 1 << 24,
+    // Stage A (docs/agents/generator_items_first.md): the room is a PLANNED bomb gate. Cell 7 is wall
+    // in bands 0/2/3 and open in band 1 (roof and ground for the thin-wall strips at col 7 and col 12).
+    SHAPE_GATEWALL = 1 << 25,
+    // Stage A side-link gate room: cell 4 is wall in bands 0/2/3 and open in band 1 (the strip sits
+    // there, M1 for a west link, ball for an east link); plain exits only, so the lobby is clean.
+    SHAPE_GATEH = 1 << 26,
+    // Levels 1-5 start room: the top lobby is only cells 2-4, so cells 5-7 are roofed and a thin wall
+    // at cell 5 has ground on both sides (user rule 2026-12-08); the plain top lobby ran to cell 6.
+    SHAPE_LOWTOP = 1 << 27
 };
 constexpr int kProfVariants = 2;
 constexpr int kGateCol = 4;          // the gate/door cell in row 1
@@ -737,6 +754,7 @@ std::string ShapeName(int mask) {
     if (mask & SHAPE_WATER) add("Water");
     if (mask & SHAPE_CHANNEL) add("Channel");
     if (mask & SHAPE_2GAP) add("2Gap");
+    if (mask & SHAPE_FLIP) add("Offset");
     if (mask & SHAPE_WN) add("wideTop");
     if (mask & SHAPE_WS) add("wideBottom");
     const int arch = (mask >> kArchShift) & kArchMask;
@@ -748,6 +766,7 @@ std::string ShapeName(int mask) {
     if (mask & SHAPE_WIDE_N) add("wideCeil");
     if (mask & SHAPE_WIDE_S) add("wideFloor");
     if (mask & SHAPE_MINER) add("Miner");
+    if (mask & SHAPE_LOWTOP) add("lowTop");
     return name;
 }
 
@@ -906,7 +925,7 @@ ModelData MakeShapeModel(int modelId, int mask) {
         // Open cells 2..6 (the drop slot); 7..9 stay solid so an async block
         // can sit at row 1 col 7 (the M1 column must be walled in the other
         // bands, 2026-10-21).
-        for (int x = 2; x <= 6; ++x)
+        for (int x = 2; x <= ((mask & SHAPE_LOWTOP) ? 4 : 6); ++x)
             model.tiles[x] = (int)TileType::AIR;
         // He spawns at RoomY 24 (box 24-45), so the drop column must be open in
         // band 1 as well: a wall at cell 4 there killed him on every spawn
@@ -937,11 +956,13 @@ ModelData MakeShapeModel(int modelId, int mask) {
         const int doorCell = (mask & SHAPE_2GAP) ? kGapA : kVertExitA;
         model.tiles[1 * kRoomWidth + doorCell] = (int)TileType::AIR;
     }
-    if (mask & SHAPE_2GAP) {
+    const bool gapT = (mask & SHAPE_2GAP) != 0;
+    const bool gapS = (mask & SHAPE_FLIP) ? !gapT : gapT;
+    if (gapT || gapS) {
         // Two vertical gaps: the pair is repeated in the ceiling and the
         // floor, so a room below inherits BOTH openings. START rooms keep
         // their drop opening in the top band (the drop is not an exit).
-        if (mask & SHAPE_N) {
+        if ((mask & SHAPE_N) && gapT) {
             for (int x = 0; x < kRoomWidth; ++x) model.tiles[x] =
                 (int)TileType::SOLID_WALL;
             model.tiles[kGapA] = model.tiles[kGapB] = (int)TileType::AIR;
@@ -955,11 +976,11 @@ ModelData MakeShapeModel(int modelId, int mask) {
             }
         }
         if (mask & SHAPE_START) {
-                for (int x = 2; x <= 6; ++x)
+                for (int x = 2; x <= ((mask & SHAPE_LOWTOP) ? 4 : 6); ++x)
                     model.tiles[x] = (int)TileType::AIR;
             }
         }
-        if (mask & SHAPE_S) {
+        if ((mask & SHAPE_S) && gapS) {
             const int base = (kGenRows - 1) * kRoomWidth;
             for (int x = 0; x < kRoomWidth; ++x) model.tiles[base + x] =
                 (int)TileType::SOLID_WALL;
@@ -1047,8 +1068,10 @@ ModelData MakeShapeModel(int modelId, int mask) {
     //   * gives a horizontal room its aisle from cell 0;
     //   * lets a gate keep only the door column open in band 1.
     {
-        const int vA = (mask & SHAPE_2GAP) ? kGapA : kVertExitA;
-        const int vB = (mask & SHAPE_2GAP) ? kGapB : kVertExitB;
+        const int vA = gapT ? kGapA : kVertExitA;
+        const int vB = gapT ? kGapB : kVertExitB;
+        const int sA = gapS ? kGapA : kVertExitA;
+        const int sB = gapS ? kGapB : kVertExitB;
         std::vector<int> nCells, sCells;
         if (mask & SHAPE_N) {
             model.tiles[vA] = (int)TileType::AIR;
@@ -1062,13 +1085,13 @@ ModelData MakeShapeModel(int modelId, int mask) {
         }
         if (mask & SHAPE_S) {
             const int base = (kGenRows - 1) * kRoomWidth;
-            model.tiles[base + vA] = (int)TileType::AIR;
-            sCells.push_back(vA);
+            model.tiles[base + sA] = (int)TileType::AIR;
+            sCells.push_back(sA);
             if (mask & SHAPE_S1) {
-                model.tiles[base + vB] = (int)TileType::SOLID_WALL;
+                model.tiles[base + sB] = (int)TileType::SOLID_WALL;
             } else {
-                model.tiles[base + vB] = (int)TileType::AIR;
-                sCells.push_back(vB);
+                model.tiles[base + sB] = (int)TileType::AIR;
+                sCells.push_back(sB);
             }
         }
         if (mask & SHAPE_WN) {
@@ -1112,17 +1135,17 @@ ModelData MakeShapeModel(int modelId, int mask) {
             }
         }
         if (mask & SHAPE_START) {
-            for (int x = 2; x <= vA; ++x) model.tiles[x] = (int)TileType::AIR;
+            for (int x = 2; x <= ((mask & SHAPE_HOT) || arch == 14 ? vA : std::min(vA, (mask & SHAPE_LOWTOP) ? 4 : 6)); ++x) model.tiles[x] = (int)TileType::AIR;   // cell 7 stays a wall (the start gate's column) unless a hot band needs the top lobby
         }
     }
     if (arch && (mask & SHAPE_2GAP)) {
         model.tiles[1 * kRoomWidth + kGapA] = (int)TileType::AIR;
         model.tiles[1 * kRoomWidth + kGapB] = (int)TileType::AIR;
-        if (mask & SHAPE_N) {
+        if ((mask & SHAPE_N) && gapT) {
             model.tiles[kGapA] = (int)TileType::AIR;
             if (!(mask & SHAPE_N1)) model.tiles[kGapB] = (int)TileType::AIR;
         }
-        if (mask & SHAPE_S) {
+        if ((mask & SHAPE_S) && gapS) {      // offset rooms (FLIP): the bottom keeps its OWN flavour
             const int base = (kGenRows - 1) * kRoomWidth;
             model.tiles[base + kGapA] = (int)TileType::AIR;
             if (!(mask & SHAPE_S1)) {
@@ -1195,18 +1218,20 @@ ModelData MakeShapeModel(int modelId, int mask) {
     // drop); if both sides carry the path, the decoration is removed. The
     // intentional bombable blocks live on ROOMS (asym patches), never here.
     {
-        const int pa = (mask & SHAPE_2GAP) ? kGapA : kVertExitA;
-        const int pb = (mask & SHAPE_2GAP) ? kGapB : kVertExitB;
-        const int near = pa < pb ? pa : pb;
+        const int pa = gapT ? kGapA : kVertExitA;
+        const int pb = gapT ? kGapB : kVertExitB;
+        const int qa = gapS ? kGapA : kVertExitA;
+        const int qb = gapS ? kGapB : kVertExitB;
+        const int near = std::min(std::min(pa, pb), std::min(qa, qb));
         const bool start = (mask & SHAPE_START) != 0;
         const int startNear = (mask & SHAPE_2GAP) ? kGapA : kVertExitA;
         // Is this cell part of a path the room needs (and so may not become
         // a wall)? The corridor spans every band; the horizontal aisle only
         // band 1; the spawn drop only bands 0/1.
         auto keep = [&](int band, int x) {
-            if (x == pa || x == pb) return true;            // vertical corridor
+            if (x == pa || x == pb || x == qa || x == qb) return true;   // vertical corridor
             if ((mask & SHAPE_H) && band == 1 && x <= near) return true;
-            if (start && band == 0 && x >= 2 && x <= startNear) return true;
+            if (start && band == 0 && x >= 2 && x <= ((mask & SHAPE_HOT) || arch == 14 ? startNear : std::min(startNear, (mask & SHAPE_LOWTOP) ? 4 : 6))) return true;
             if (start && band == 1 && x == 4) return true;  // HotDrop column
             return false;
         };
@@ -1260,8 +1285,10 @@ ModelData MakeShapeModel(int modelId, int mask) {
     // while band 2 must stay open for the descent, which needs the landing
     // design (enter one side, cross the door, descend on the other).
     {
-        const int routeA = (mask & SHAPE_2GAP) ? kGapA : kVertExitA;
-        const int routeB = (mask & SHAPE_2GAP) ? kGapB : kVertExitB;
+        const int routeA = gapT ? kGapA : kVertExitA;
+        const int routeB = gapT ? kGapB : kVertExitB;
+        const int routeC = gapS ? kGapA : kVertExitA;
+        const int routeD = gapS ? kGapB : kVertExitB;
         std::vector<int> three = model.tiles;   // rows 0,1,2
         model.tiles.assign(kRoomWidth * 4, (int)TileType::AIR);
         for (int x = 0; x < kRoomWidth; ++x) {
@@ -1272,7 +1299,8 @@ ModelData MakeShapeModel(int modelId, int mask) {
             // route-only, which sealed the side entry of every channel room
             // with no ceiling shaft (level 12 room 6, level 14 room 9: the
             // player entered at band 1, cell 0 and could go nowhere).
-            const bool route = ((x == routeA || x == routeB)
+            const bool flipRoom = (mask & SHAPE_FLIP) != 0;   // offset room: band 2 opens under the BOTTOM exits only
+            const bool route = (((!flipRoom && (x == routeA || x == routeB)) || x == routeC || x == routeD)
                     && three[1 * kRoomWidth + x] == (int)TileType::AIR)
                     || (mask & SHAPE_CHANNEL);
             if (bandArt) {
@@ -1338,6 +1366,18 @@ ModelData MakeShapeModel(int modelId, int mask) {
             }
             model.mid_band_type = (mask & SHAPE_VHOT) ? 1 : 0;
         }
+    }
+    if ((mask & SHAPE_GATEH) && model.height == 4) {
+        model.tiles[0 * kRoomWidth + 4] = (int)TileType::SOLID_WALL;
+        model.tiles[2 * kRoomWidth + 4] = (int)TileType::SOLID_WALL;
+        model.tiles[3 * kRoomWidth + 4] = (int)TileType::SOLID_WALL;
+        model.tiles[1 * kRoomWidth + 4] = (int)TileType::AIR;
+    }
+    if ((mask & SHAPE_GATEWALL) && model.height == 4) {
+        model.tiles[0 * kRoomWidth + 7] = (int)TileType::SOLID_WALL;
+        model.tiles[2 * kRoomWidth + 7] = (int)TileType::SOLID_WALL;
+        model.tiles[3 * kRoomWidth + 7] = (int)TileType::SOLID_WALL;
+        model.tiles[1 * kRoomWidth + 7] = (int)TileType::AIR;
     }
     // HOT WALLS NEED RUN-OUT (user 2026-11-10, level 14 room 9): a player who enters a
     // hot band from the side arrives with inertia and cannot stop within one tile, so
@@ -1541,23 +1581,81 @@ int VerticalOnlyRooms(const std::vector<GridPos>& walk) {
 // First salt whose goal has nothing below it (salt 0 = the old layout) AND that offers a vertical-only
 // room (from level 5, for the hot role). When no salt offers one, the one with the most (and a valid goal)
 // wins.
+int GateCapacity(int level, const std::vector<GridPos>& walk, int* freeCorridors = nullptr, int* crunchHosts = nullptr,
+                 std::vector<int>* sigs = nullptr);   // PlanGates' mandatory walls (below)
+inline int kBombsRule(int level);
+
+// The k-th best layout of a level (k = g_layoutPick[level]): when the finished level has a problem a layout cannot
+// avoid (no host for a cell, too few enemy kinds), the outer loop asks for the next candidate.
+static int g_layoutPick[64];
+
 std::vector<GridPos> LevelLayout(int level, int rooms) {
+    struct Cand { bool sat; int score; int novel; unsigned salt; std::vector<GridPos> walk; std::vector<int> sigs; };
+    static std::map<std::pair<int, int>, std::vector<Cand>> cache;   // the salt search is deterministic
+    static std::set<int> usedSigs;                 // room signatures of the levels laid out so far
+    auto pickFrom = [&](std::vector<Cand>& c) {
+        const int k = (level >= 0 && level < 64) ? g_layoutPick[level] : 0;
+        return c[std::min<size_t>(k, c.size() - 1)].walk;
+    };
+    if (const auto hit = cache.find({level, rooms}); hit != cache.end()) return pickFrom(hit->second);
+    const auto t0 = std::chrono::steady_clock::now();
+    struct Tm { std::chrono::steady_clock::time_point t; int lv; ~Tm() { if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "layout search L%d: %lld ms\n", lv, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t).count()); } } tm{t0, level};
     // ONE vertical-only room from level 5 (a hot role needs it). Asking for one per hot role (up to 3)
     // swapped 14+ layouts for longer winding ones and level 19 needed a second power cell it could not
     // place; one keeps salt 0 (the old layout) for every level that already has such a room.
     const int hotWant = level >= 5 ? 1 : 0;
-    std::vector<GridPos> walk, best;
+    std::vector<GridPos> walk;
+    std::vector<Cand> cands;
     int bestPure = -1;
-    for (unsigned salt = 0; salt < 200; ++salt) {
+    std::vector<GridPos> bestOld;
+    int satFound = 0;
+    const unsigned maxSalt = level >= 6 ? (std::getenv("SAVIOR_SALTS") ? (unsigned)std::atoi(std::getenv("SAVIOR_SALTS")) : 12000u) : 200u;
+    // Fast pass: only layouts whose plan holds the rule's walls are examined in full; when none does, a
+    // second (slow) pass scores them all so the best of the rest is chosen.
+    for (int pass = 0; pass < 2; ++pass) {
+    if (pass == 1 && (level < 6 || !cands.empty())) break;
+    satFound = 0;
+    for (unsigned salt = 0; salt < maxSalt; ++salt) {
         bool ok = true;
         walk = LevelLayoutSalt(level, rooms, salt, &ok);
-        if (level < 4) break;
+        if (level < 4) { cands.push_back({true, 0, 0, salt, walk, {}}); break; }
         if (!ok) continue;
         const int pure = VerticalOnlyRooms(walk);
-        if (pure >= hotWant) return walk;
-        if (pure > bestPure) { bestPure = pure; best = walk; }
+        if (level >= 6) {
+            if (pass == 0 && GateCapacity(level, walk) < kBombsRule(level)) continue;
+            int freeH = 0, crunchH = 0;
+            std::vector<int> sigs;
+            const int cap = std::min(GateCapacity(level, walk, &freeH, &crunchH, &sigs), kBombsRule(level));
+            int novel = 0;
+            for (int sg : std::set<int>(sigs.begin(), sigs.end())) if (!usedSigs.count(sg)) ++novel;
+            // a side-link room left over for the phase wall (phase walls sit in corridors, from level 6),
+            // the locked doors (level 15+), a moth, a snake, a cell and a miner (level 12+), and from
+            // level 14 a through room for the crunch
+            const bool crunchOk = level < 14 || crunchH >= 1;
+            const int needFree = (level >= 26 ? 4 : level >= 21 ? 3 : level >= 15 ? 2 : 1) + (level >= 12 ? 4 : 0);
+            const bool sat = pure >= hotWant && cap >= kBombsRule(level) && freeH >= needFree && crunchOk;
+            const int score = (pure >= hotWant ? 100 : 0) + cap + (freeH >= needFree ? 50 : 0) + (crunchOk ? 50 : 0);
+            cands.push_back({sat, score, novel, salt, walk, sigs});
+            if (sat && ++satFound >= 120) break;   // plenty to choose from (and to fall back on)
+            continue;
+        }
+        if (pure >= hotWant) { cands.push_back({true, 0, 0, salt, walk, {}}); break; }
+        if (pure > bestPure) { bestPure = pure; bestOld = walk; }
     }
-    return best.empty() ? walk : best;
+    }
+    if (cands.empty()) cands.push_back({true, 0, 0, 0, bestOld.empty() ? walk : bestOld, {}});
+    // layouts that meet the target first, fewest NEW shapes first (the shape library has 126 slots), then salt;
+    // when none meets it, the best score. Only the first 24 are kept.
+    std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) {
+        if (a.sat != b.sat) return a.sat;
+        if (!a.sat && a.score != b.score) return a.score > b.score;
+        return a.novel < b.novel;
+    });
+    if (cands.size() > 24) cands.resize(24);
+    if (level >= 6) usedSigs.insert(cands[0].sigs.begin(), cands[0].sigs.end());
+    auto& slot = cache[{level, rooms}];
+    slot = cands;
+    return pickFrom(slot);
 }
 
 bool HasRoomAt(const std::vector<GridPos>& walk, int x, int y) {
@@ -1675,10 +1773,33 @@ Role RoleForRoom(int roomIndex, int roomCount, const LevelPlan& p) {
 // Exit mask a room's SHAPE must carry (see the layout notes above).
 int RoomShapeMask(int levelNumber, const std::vector<GridPos>& walk,
                   const GridPos& pos, int roomIndex, Role role,
-                  bool twogap, bool goal = false) {
+                  bool twogap, bool goal = false, int gateKind = 0,
+                  const std::map<std::pair<int, int>, int>* links = nullptr) {
     int mask = 0;
+    if (gateKind == 1) mask |= SHAPE_GATEWALL | SHAPE_S1;   // narrow bottom exit: the cells beside the pocket wall stay solid
+    if (gateKind == 2) mask |= SHAPE_GATEH;
     if (goal) mask |= SHAPE_MINER;
-    if (twogap) mask |= SHAPE_2GAP;
+    // Level 6+ (user rule 2026-12-08): the link flavour alternates with the grid
+    // row, and a through room's bottom takes the OTHER flavour than its top
+    // (SHAPE_FLIP), so no room is a straight fall. VerticalAperture pairing
+    // repairs whatever hazard / start rooms break.
+    const bool offsetLevel = levelNumber >= 6;
+    const bool linkN = HasRoomAt(walk, pos.x, pos.y - 1), linkS = HasRoomAt(walk, pos.x, pos.y + 1);
+    // Stage A: the plan may fix the flavour of single links (plain where a gate needs it, two-gap to
+    // enclose a pocket); every other link keeps the row-parity default.
+    auto defGap = [&](int yUp) { return ((yUp + 1 + (twogap ? 1 : 0)) & 1) != 0; };
+    auto gapOf = [&](int yUp) {
+        if (links) {
+            const auto it = links->find({pos.x, yUp});
+            if (it != links->end()) return it->second != 0;
+        }
+        return defGap(yUp);
+    };
+    bool gTop = offsetLevel ? (linkN ? gapOf(pos.y - 1) : defGap(pos.y - 1)) : twogap;
+    // a room with no link above (the start room) follows a flavour the plan fixed below it
+    if (offsetLevel && !linkN && linkS && links && links->count({pos.x, pos.y})) gTop = gapOf(pos.y);
+    const bool gBot = offsetLevel && linkS ? gapOf(pos.y) : gTop;
+    if (gTop) mask |= SHAPE_2GAP;
     if (HasRoomAt(walk, pos.x, pos.y - 1)) mask |= SHAPE_N;
     if (HasRoomAt(walk, pos.x, pos.y + 1)) mask |= SHAPE_S;
     // Link `i` joins walk[i] -> walk[i+1]; a room's TOP uses link i-1 and its
@@ -1705,6 +1826,7 @@ int RoomShapeMask(int levelNumber, const std::vector<GridPos>& walk,
         mask |= SHAPE_H;
     }
     if (roomIndex == 0) mask |= SHAPE_START;   // the level's spawn room
+    if (roomIndex == 0 && levelNumber < 6) mask |= SHAPE_LOWTOP;
     if (IsChannelRoom(levelNumber, walk, pos)) {
         mask |= SHAPE_CHANNEL;
     } else {
@@ -1713,6 +1835,10 @@ int RoomShapeMask(int levelNumber, const std::vector<GridPos>& walk,
         if (role == Role::Gate) mask |= SHAPE_GATE;
         if (role == Role::WaterGoal) mask |= SHAPE_WATER;
     }
+    if (offsetLevel && (mask & SHAPE_S) && gBot != gTop
+            && !(mask & (SHAPE_START | SHAPE_GATE | SHAPE_CHANNEL | SHAPE_WATER | SHAPE_GATEH)))
+        mask |= SHAPE_FLIP;
+    if (mask & SHAPE_GATEH) mask &= ~(SHAPE_2GAP | SHAPE_FLIP);   // plain exits only: the lobby is clean
     return mask;
 }
 
@@ -1922,6 +2048,23 @@ int RaftCell(const ModelData& m) {
 // plank top 131), so author it there - the editor and the stage then show it
 // where the game draws it, not a tile inside the water band.
 constexpr float kRaftY = 131.0f / 12.0f;
+
+// An object (cell, bomb pack) stands ON the ground: the cell (full column f) of band b+1
+// is solid (and not the water band). User report 2026-12-08: power cells floated.
+bool HasFloor(const ModelData& m, const RoomData& room, int band, int f) {
+    if (m.width <= 0) return false;
+    const int h = (int)m.tiles.size() / m.width;
+    if (band + 1 >= h) return false;
+    if (room.bottom_band && band + 1 == h - 1) return false;       // water, not ground
+    const int mc = f < 10 ? f : 19 - f;
+    return m.tiles[(band + 1) * m.width + mc] != 0;
+}
+
+// Top y (stage units) of a sprite of `rows` pixel rows that rests on the floor of `band`:
+// its last row is the band's last scanline (the extra miner's 8.25 is the same rule).
+float GroundY(const ModelData& m, int band, int rows) {
+    return (float)((band + 1) * BandUnits(m)) - (float)rows / 12.0f;
+}
 
 float BandY(const ModelData& m, int band) {
     const int u = BandUnits(m);
@@ -2295,10 +2438,35 @@ const ModelData* ShapeOf(const std::vector<ModelData>& models, int id) {
 // needs 3 free columns there (user report 2026-12-08, level 7 room 1: a strip at full
 // column 18 left one). The wanted cell is the mirror of the M1 block; when that is past
 // pt[1] = 6 the strip moves left to the nearest cell whose band 1 is open. -1: none.
+// USER RULE 2026-12-08: EVERY thin wall has solid ground on BOTH sides, so it can be blasted from
+// either side with room to get clear (flying or not). Band-1 strip at patch `cell` of `side`
+// (1 = M1, full col = cell; 0 = ball, full col = 10 + cell): the 3 columns on its OUTER side
+// (toward the map edge) and the 2 on its CENTRE side must be air in band 1 with a wall under them
+// (band 2) - no hole, no exit shaft, no other opening beside the wall.
+bool ThinWallOk(const ModelData& m, int side, int cell) {
+    if (m.width != kRoomWidth || (int)m.tiles.size() / m.width < 3) return false;
+    const int col = side == 1 ? cell : 10 + cell;
+    auto cellOf = [](int f) { return f <= 9 ? f : 19 - f; };
+    auto stand = [&](int f) {
+        if (f < 0 || f > 19) return false;
+        const int c = cellOf(f);
+        return m.tiles[1 * kRoomWidth + c] == 0 && m.tiles[2 * kRoomWidth + c] != 0;
+    };
+    const int out = side == 1 ? -1 : 1;
+    for (int d = 1; d <= 3; ++d) if (!stand(col + out * d)) return false;
+    for (int d = 1; d <= 2; ++d) if (!stand(col - out * d)) return false;
+    return true;
+}
+
 int BallStripCell(const ModelData& sm, int want) {
     if (want < 0 || want > 9) return -1;
-    for (int c = std::min(want, 6); c >= 1; --c)
-        if (sm.tiles[1 * kRoomWidth + c] == 0) return c;
+    // p is the patch cell; the model cell it hides is 9 - p. User 2026-12-08: the bands above AND
+    // below the strip must be walls there, or the player flies round it and the wall is useless.
+    for (int c = std::min(want, 6); c >= 0; --c) {
+        const int mc = 9 - c;
+        if (sm.tiles[1 * kRoomWidth + mc] == 0 && sm.tiles[0 * kRoomWidth + mc] != 0
+                && sm.tiles[2 * kRoomWidth + mc] != 0 && ThinWallOk(sm, 0, c)) return c;
+    }
     return -1;
 }
 
@@ -2483,7 +2651,17 @@ int PlaceMothsAndSnakes(LevelData& lv, const std::vector<ModelData>& models, int
                 if (i >= n) continue;
                 RoomData& room = lv.rooms[i];
                 const ModelData* m = ShapeOf(models, room.model_id);
-                if (!m || !CreatureRoomOk(room, *m, i)) continue;
+                if (std::getenv("SAVIOR_GEN_DEBUG2") && pass == 0) std::fprintf(stderr, "creaturewhy L%d kind %d room %d ok %d gate %d objs %d\n", l, kind, i + 1, (int)(m && CreatureRoomOk(room, *m, i)), (int)g_gateRoomSet.count({l, i}), ObjectCount(room));
+                // Variety fallback (level 12+ needs 4 creature types): when the level has none of this kind and no
+                // ordinary room can host it, a HOT room may swap a bat / spider for it, outside the hot band.
+                bool hotHost = false;
+                if (m && pass >= 1 && l >= 12 && CountType(lv, type) == 0 && ProtoRoomHot(*m) && !CreatureRoomOk(room, *m, i)) {
+                    hotHost = i != 0 && room.feature_cells.empty();
+                    for (const auto& p : room.asym_patches)
+                        if (p.size() >= 3 && p[2] == (int)TileType::LOCKED_DOOR) hotHost = false;
+                }
+                if (!m || (!CreatureRoomOk(room, *m, i) && !hotHost)) continue;
+                if (g_gateRoomSet.count({l, i})) continue;   // a planned mandatory-wall room stays creature-free
                 // Frame budget (2026-11-14, test_frame_all_rooms): a moth walk AND a snake patrol in a room that
                 // also carries two async strips (M1 + ball overlay tests every collision walk) leave no
                 // overscan slack - the laser-kill frame wobbles. Never both creatures in a two-strip room.
@@ -2535,8 +2713,15 @@ int PlaceMothsAndSnakes(LevelData& lv, const std::vector<ModelData>& models, int
                     EnemyData saved = room.enemies[vi];
                     room.enemies.erase(room.enemies.begin() + vi);
                     int dir = 1, band = 1;
+                    if (hotHost) {   // a stand-in object holds the hot band (and its columns) free of the new creature
+                        EnemyData block = saved;
+                        block.y = BandY(*m, 1);
+                        room.enemies.push_back(block);
+                    }
                     const int spot = kind == 0 ? MothSpot(room, *m, &dir, &band, lv.miner_room == i ? lv.miner_y : -1.0f)
                                                : SnakeSpot(room, *m, &dir, &band, lv.miner_room == i ? lv.miner_y : -1.0f, path);
+                    if (hotHost) room.enemies.pop_back();
+                    if (std::getenv("SAVIOR_GEN_DEBUG2")) std::fprintf(stderr, "hothost L%d kind %d room %d pass %d spot %d\n", l, kind, i + 1, pass, spot);
                     if (spot < 0) { room.enemies.insert(room.enemies.begin() + vi, saved); continue; }
                     if (kind == 0) AddEnemy(room, type, (float)(spot * 2), BandY(*m, band), 1.0f + 0.25f * (l % 4), 13.0f, dir);
                     else AddEnemy(room, type, (float)spot, BandY(*m, band), 1.0f, 0.0f, dir);
@@ -2597,7 +2782,17 @@ constexpr int kMaxBombsPerLevel = 1;    // the player carries BOMBS_MAX (5); the
 // The route search charges kDangerCost per such cell so it avoids them when
 // it can and reports the rooms it had to cross.
 constexpr int kDangerCost = 1000;
+// Items stand where the player can go with the bombs the level asks for (past its mandatory walls),
+// not only where no bomb is needed: set around the item planners.
+static int g_reachBombs = 0;
+struct ReachBombScope {
+    int saved;
+    explicit ReachBombScope(int b) : saved(g_reachBombs) { g_reachBombs = b; }
+    ~ReachBombScope() { g_reachBombs = saved; }
+};
 
+static bool g_dbgPath = false;
+static bool g_dbgStrips = std::getenv("SAVIOR_GEN_DEBUG3") != nullptr;
 struct ReachResult {
     int bombs = -1;
     std::vector<int> dangerRooms;   // room INDEXES whose spider the route crosses
@@ -2614,7 +2809,13 @@ struct ReachResult {
     // Rooms whose SOLID strip cannot be bombed (nowhere to stand on its centre
     // side, see the strip loop): the grid treats it as a wall.
     std::vector<int> deadStrips;
+    // Every strip the player CAN bomb (room, band, full col): the bomb demand of the level.
+    std::vector<std::array<int, 3>> liveStrips;
+    // Worst stretch between timer refills when a power cell is TAKEN the first time the route touches it
+    // (the player cannot decline a pickup; tools/stage_reach.py route_segments CELLS_FORCED), or -1.
+    long forcedWorst = -1;
 };
+static bool g_wantForced = false;
 
 // Route time model (heuristic - the timer is 120 steps of 60 frames = 120 s and
 // nothing in the generator can play the level, so it estimates). One full-map
@@ -2626,7 +2827,7 @@ constexpr int kRouteHuman = 3;
 constexpr int kRouteStepH = 8 * kRouteHuman;
 constexpr int kRouteStepV = 30 * kRouteHuman;
 constexpr int kRouteRoom = 240;             // 4 s per room entered
-constexpr int kCellBudget = 90 * 60;        // refill before a segment passes 90 s
+constexpr int kCellBudget = 85 * 60;        // refill before a segment passes 85 s (tools/stage_reach.py guards 90 s; PlanPowerCells verifies it with the first-touch rule)
 constexpr int kCellLead = 80 * 60;          // ... aiming for ~80 s after the last (latest host keeps cells few)
 constexpr int kBarSeconds = 120;
 // An extra miner stands with his feet exactly on the ground: his 9 art rows end
@@ -2769,18 +2970,41 @@ ReachResult AnalyseReach(const LevelData& lv,
         }
         return seen;
         };
-        const auto seen = flood();
-        for (const Strip& st : strips) {
+        auto seen = flood();
+        std::vector<char> accepted(strips.size(), 0);
+        // Fixpoint: a strip behind another bombable strip is bombable too (the player blasts the
+        // first, walks on, blasts the next), so each accepted strip opens more of the level.
+        for (bool changed = true; changed;) {
+        changed = false;
+        for (size_t si = 0; si < strips.size(); ++si) {
+            if (accepted[si]) continue;
+            const Strip& st = strips[si];
             const Grid& g = grids[st.room];
             bool ok = false;
-            for (int d = 1; d <= 2 && !ok; ++d) {
+            // USER RULE 2026-12-08: ground on BOTH sides (3 outer columns, 2 centre columns, no hole)
+            bool geo = true;
+            {
+                const int outDir = st.side == 1 ? -1 : 1;
+                auto groundAt = [&](int f) {
+                    return f >= 0 && f <= 19 && st.band + 1 < g.bands
+                        && g.air[st.band][f] && !g.air[st.band + 1][f];
+                };
+                for (int d = 1; d <= 3; ++d) geo = geo && groundAt(st.col + outDir * d);
+                for (int d = 1; d <= 2; ++d) geo = geo && groundAt(st.col - outDir * d);
+            }
+            // centre side: 1-2 columns from the strip. OUTER side (user 2026-12-08: "3 free columns
+            // to put the bomb and get clear of the kill area"): exactly 3 columns from it.
+            for (int d = -3; d <= 2 && !ok; ++d) {
+                if (d == 0 || d == -1 || d == -2) continue;
                 const int f = st.side == 1 ? st.col + d : st.col - d;
                 if (f < 0 || f > 19) continue;
-                for (int b = 0; b + 1 < g.bands && !ok; ++b) {
-                    if (g.air[b][f] && !g.air[b + 1][f]
-                            && seen.count({st.room, b, f})) ok = true;
-                }
+                // the player stands in the STRIP'S OWN band, on ground (user 2026-12-08, level 12 room 2: a
+                // wall with no ground beside it in its band was accepted because band 2 had floor there)
+                const int b = st.band;
+                if (b + 1 < g.bands && g.air[b][f] && !g.air[b + 1][f]
+                        && seen.count({st.room, b, f})) ok = true;
             }
+            if (!geo) ok = false;
             // Return trip (user report 2026-12-08, level 7 room 1): the rooms behind a
             // strip are a dead end when no other route reaches them, and the player must
             // come back through the SAME strip from its outer side. A bomb there needs 3
@@ -2810,12 +3034,44 @@ ReachResult AnalyseReach(const LevelData& lv,
                 if (!alt && outerFree < 3) ok = false;
             }
             if (ok) {
+                accepted[si] = 1;
+                changed = true;
                 grids[st.room].air[st.band][st.col] = 1;
                 grids[st.room].bomb.insert({st.band, st.col});
-            } else {
-                out.deadStrips.push_back(st.room);
+                out.liveStrips.push_back({st.room, st.band, st.col});
+                seen = flood();
             }
         }
+        }
+        if (g_dbgStrips && std::any_of(accepted.begin(), accepted.end(), [](char a) { return !a; })) {
+            std::set<int> rr;
+            for (const auto& t : seen) rr.insert(std::get<0>(t));
+            std::fprintf(stderr, "reached rooms:");
+            for (int r : rr) std::fprintf(stderr, " %d", r + 1);
+            std::fprintf(stderr, "\n");
+            for (int r = 0; r < n; ++r) {
+                std::fprintf(stderr, "danger room %d:", r + 1);
+                for (const auto& d : grids[r].danger) std::fprintf(stderr, " (%d,%d)", d.first, d.second);
+                std::fprintf(stderr, "\n");
+            }
+        }
+        for (size_t si = 0; si < strips.size(); ++si)
+            if (!accepted[si]) {
+                out.deadStrips.push_back(strips[si].room);
+                if (g_dbgStrips) {
+                    const Strip& st = strips[si];
+                    const Grid& g = grids[st.room];
+                    std::fprintf(stderr, "deadstrip room %d band %d col %d side %d outerFree %d:", st.room + 1, st.band, st.col, st.side, st.side == 1 ? st.col : 19 - st.col);
+                    for (int d = -3; d <= 2; ++d) {
+                        if (d == 0 || d == -1 || d == -2) continue;
+                        const int f = st.side == 1 ? st.col + d : st.col - d;
+                        if (f < 0 || f > 19) continue;
+                        const int b = st.band;
+                        std::fprintf(stderr, " [d%d f%d air%d floor%d seen%d]", d, f, (int)g.air[b][f], b + 1 < g.bands ? (int)!g.air[b + 1][f] : -1, (int)seen.count({st.room, b, f}));
+                    }
+                    std::fprintf(stderr, "\n");
+                }
+            }
     }
     // Dijkstra over (room, band, full col); crossing a patch cell costs 1.
     using Node = std::tuple<int, int, int>;
@@ -2832,6 +3088,19 @@ ReachResult AnalyseReach(const LevelData& lv,
     pq.push({0, {s, 0, sf}});
     std::vector<char> seenRoom(n, 0);
     int goal = std::max(0, std::min(n - 1, lv.miner_room));
+    // The route ends at the MINER, not at his room's door (user 2026-12-08: a thin wall in the
+    // miner room, between the entrance and him, is a gate): band + full column of his cell.
+    int goalBand = -1, goalCol = -1;
+    {
+        const int gb = grids[goal].bands;
+        const int mb = std::max(0, std::min(gb - 1, (int)std::lround(lv.miner_y * 12.0f) / 36));
+        const int mc = std::max(0, std::min(19, (int)std::lround(lv.miner_x)));
+        if (grids[goal].air[mb][mc]) { goalBand = mb; goalCol = mc; }
+    }
+    auto atGoal = [&](int ri, int b, int f) {
+        if (ri != goal) return false;
+        return goalBand < 0 || (b == goalBand && std::abs(f - goalCol) <= 1);
+    };
     while (!pq.empty()) {
         const auto [cost, node] = pq.top();
         pq.pop();
@@ -2839,13 +3108,14 @@ ReachResult AnalyseReach(const LevelData& lv,
         if (it == best.end() || it->second < cost) continue;
         const auto [ri, b, f] = node;
         if (!seenRoom[ri]) { seenRoom[ri] = 1; out.order.push_back(ri); }
-        if (cost == 0) out.reach.insert(node);
-        if (ri == goal && out.bombs < 0) {
+        if (cost < kDangerCost && cost <= g_reachBombs) out.reach.insert(node);
+        if (atGoal(ri, b, f) && out.bombs < 0) {
             out.bombs = cost % kDangerCost;
             Node cur = node;
             while (true) {
                 const auto [cr, cb, cf] = cur;
                 if (grids[cr].bomb.count({cb, cf})) out.crossed.push_back(cr);
+                if (g_dbgPath) std::fprintf(stderr, " <r%d b%d c%d%s>", cr + 1, cb, cf, grids[cr].bomb.count({cb, cf}) ? "*" : "");
                 if (grids[cr].danger.count({cb, cf})) out.dangerRooms.push_back(cr);
                 const auto pi = parent.find(cur);
                 if (pi == parent.end()) break;
@@ -2921,7 +3191,7 @@ ReachResult AnalyseReach(const LevelData& lv,
                 const auto ti = tbest.find(node);
                 if (ti == tbest.end() || ti->second < cost) continue;
                 const auto [ri, b, f] = node;
-                if (finalLeg ? ri == goal
+                if (finalLeg ? atGoal(ri, b, f)
                              : std::find(pending.begin(), pending.end(), node)
                                    != pending.end()) {
                     reached = node;
@@ -2979,7 +3249,398 @@ ReachResult AnalyseReach(const LevelData& lv,
         }
         if (ok) out.route = route;
     }
+    if (g_wantForced && out.bombs >= 0) {
+        // port of tools/stage_reach.py route_segments(): label-correcting search on (node, miners taken,
+        // cells used) minimising (worst stretch, current stretch, total)
+        using FNode = std::tuple<int, int, int, int, int>;   // room, band, col, miners taken, cells used
+        std::map<std::tuple<int, int, int>, int> cellIx, extraIx;
+        for (int i = 0; i < n; ++i) {
+            const ModelData* mm = nullptr;
+            for (const auto& m : models) if (m.id == lv.rooms[i].model_id) mm = &m;
+            const int u = std::max(1, mm ? BandUnits(*mm) : 3);
+            for (const EnemyData& e : lv.rooms[i].enemies) {
+                if (e.type == (int)EnemyType::POWER_CELL && e.dir >= 0) {
+                    const int b = std::min(grids[i].bands - 1, (int)e.y / u);
+                    const int k = (int)cellIx.size();
+                    cellIx[{i, b, (int)std::lround(e.x) / 2}] = k;
+                } else if (e.type == (int)EnemyType::EXTRA_MINER) {
+                    const int vis = (int)std::lround(e.x) * 4;
+                    const int band = std::max(0, std::min(grids[i].bands - 1, (int)std::lround(e.y * 12.0f) / 36));
+                    const int k = (int)extraIx.size();
+                    extraIx[{i, band, std::min(19, (vis + 3) / 8)}] = k;
+                }
+            }
+        }
+        const int goalRoom = std::max(0, std::min(n - 1, lv.miner_room));
+        const int full = (1 << extraIx.size()) - 1;
+        const int s0 = std::max(0, std::min(n - 1, lv.start_room));
+        int sf0 = 4;
+        for (int f : {4, 3, 5, 2, 6, 7, 8, 9}) if (grids[s0].air[0][f]) { sf0 = f; break; }
+        using Lab = std::array<long, 3>;   // worst, stretch, total
+        std::map<FNode, std::vector<Lab>> best;
+        using QItem = std::tuple<long, long, long, FNode>;   // worst, total, stretch, node
+        std::priority_queue<QItem, std::vector<QItem>, std::greater<QItem>> q;
+        const FNode start{s0, 0, sf0, 0, 0};
+        best[start] = {Lab{0, 0, 0}};
+        q.push({0, 0, 0, start});
+        long result = -1;
+        long guardSteps = 0;
+        while (!q.empty() && ++guardSteps < 4000000) {
+            const auto [worst, total, stretch, node] = q.top();
+            q.pop();
+            const auto& have0 = best[node];
+            if (std::find(have0.begin(), have0.end(), Lab{worst, stretch, total}) == have0.end()) continue;
+            const auto [ri, b, f, got, used] = node;
+            if (ri == goalRoom && got == full) { result = worst; break; }   // pops in (worst, total): the first goal state is the minimum
+            const RoomData& r = lv.rooms[ri];
+            const Grid& g = grids[ri];
+            struct Out { int nr, nb, nf, w; };
+            std::vector<Out> outs{{ri, b + 1, f, kRouteStepV}, {ri, b - 1, f, kRouteStepV}, {ri, b, f + 1, kRouteStepH}, {ri, b, f - 1, kRouteStepH}};
+            if (b == g.bands - 1) { const auto o = at.find({r.room_x, r.room_y + 1}); if (o != at.end()) outs.push_back({o->second, 0, f, kRouteRoom}); }
+            if (b == 0) { const auto o = at.find({r.room_x, r.room_y - 1}); if (o != at.end()) outs.push_back({o->second, grids[o->second].bands - 1, f, kRouteRoom}); }
+            if (b == 1 || b == 2) {
+                if (f == 19) { const auto o = at.find({r.room_x + 1, r.room_y}); if (o != at.end()) outs.push_back({o->second, b, 0, kRouteRoom}); }
+                if (f == 0) { const auto o = at.find({r.room_x - 1, r.room_y}); if (o != at.end()) outs.push_back({o->second, b, 19, kRouteRoom}); }
+            }
+            for (const Out& ot : outs) {
+                const Grid& ng = grids[ot.nr];
+                if (ot.nb < 0 || ot.nb >= ng.bands || ot.nf < 0 || ot.nf > 19 || !ng.air[ot.nb][ot.nf]) continue;
+                if (ng.danger.count({ot.nb, ot.nf})) continue;
+                const long w = ot.w + (ng.bomb.count({ot.nb, ot.nf}) ? 600 : 0);
+                const long nw = std::max(worst, stretch + w), ns = stretch + w, nt = total + w;
+                const auto ei = extraIx.find({ot.nr, ot.nb, ot.nf});
+                const int ng2 = got | (ei != extraIx.end() ? 1 << ei->second : 0);
+                long ow = nw, os = ns, ou = used;
+                const auto ci = cellIx.find({ot.nr, ot.nb, ot.nf});
+                if (ci != cellIx.end() && !((used >> ci->second) & 1)) { os = 0; ou = used | (1 << ci->second); }
+                const FNode nn{ot.nr, ot.nb, ot.nf, ng2, (int)ou};
+                auto& have = best[nn];
+                bool dominated = false;
+                for (const Lab& h : have) if (h[0] <= ow && h[1] <= os && h[2] <= nt) { dominated = true; break; }
+                if (dominated) continue;
+                have.erase(std::remove_if(have.begin(), have.end(), [&](const Lab& h) { return ow <= h[0] && os <= h[1] && nt <= h[2]; }), have.end());
+                have.push_back(Lab{ow, os, nt});
+                q.push({ow, nt, os, nn});
+            }
+        }
+        out.forcedWorst = result;
+    }
     return out;
+}
+
+// ---- BOMB GATES + BOMB PACKS (user rules 2026-12-08) --------------------------------------
+// Level n needs exactly kBombsRequired(n) bombs on its cheapest route: 1 from level 1, one
+// more every 5 levels. Level 1's gate sits in the START room (the HERO-style lesson). The
+// player carries BOMBS_MAX (5), so levels that need more, and the optional strips, are
+// restocked by BOMB PACKS (+2, capped at 5): a power-cell record with its dir bit set.
+inline int kBombsRule(int level) { return 1 + (level - 1) / 5; }
+// USER DECISION 2026-12-08: a level needs the rule's count, capped by what its layout can hold
+// (the planner's best cut count, at least 1): shallow levels cannot hold one mandatory wall per bomb.
+static int g_bombCap[64];
+inline int kBombsRequired(int level) {
+    const int cap = (level >= 0 && level < 64 && g_bombCap[level] > 0) ? g_bombCap[level] : 99;
+    return std::min(kBombsRule(level), cap);
+}
+constexpr int kBombCarry = 5;
+
+// A new home for a PHASE wall that made way for a thin wall (user 2026-12-08: thin walls have
+// priority over phase / crush walls; the phase wall need not sit on the route). The host is a
+// room with a side link, a plain band-1 corridor, no feature of its own and no strip on the
+// blink's column; the cell is the first of 4, 3, 2 with wall above and below (as at generation).
+bool FindPhaseHost(const LevelData& lv, const std::vector<ModelData>& models, int skip,
+                   const std::set<int>& avoid, int* hostRoom, int* hostCol) {
+    std::set<std::pair<int, int>> at;
+    for (const RoomData& r : lv.rooms) at.insert({r.room_x, r.room_y});
+    for (int i = 0; i < (int)lv.rooms.size(); ++i) {
+        if (i == skip || i == lv.start_room || i == lv.miner_room || avoid.count(i)) continue;
+        const RoomData& r = lv.rooms[i];
+        if (!r.feature_cells.empty() || r.bottom_band) continue;
+        if (!at.count({r.room_x - 1, r.room_y}) && !at.count({r.room_x + 1, r.room_y})) continue;
+        const ModelData* m = nullptr;
+        for (const auto& mm : models) if (mm.id == r.model_id) { m = &mm; break; }
+        if (!m || m->width != kRoomWidth || (int)m->tiles.size() / m->width != 4 || m->mid_band_type == 1) continue;
+        bool corridor = true;
+        for (int c = 0; c < kRoomWidth; ++c) if (m->tiles[1 * kRoomWidth + c] != 0) corridor = false;
+        if (!corridor) continue;
+        bool door = false;
+        for (const auto& pt : r.asym_patches)
+            if ((int)pt.size() >= 3 && pt[2] == (int)TileType::LOCKED_DOOR) door = true;
+        if (door) continue;
+        bool thin = false;      // a thin wall's ground rule: no phase wall in the same room
+        for (const auto& pt : r.asym_patches)
+            if ((int)pt.size() >= 3 && pt[2] == (int)TileType::SOLID_WALL && pt[1] != 0 && pt[1] != 9) thin = true;
+        if (thin) continue;
+        for (int c : {4, 3, 2}) {
+            if (m->tiles[0 * kRoomWidth + c] == 0 || m->tiles[2 * kRoomWidth + c] == 0) continue;
+            bool clash = false;
+            for (const auto& pt : r.asym_patches) {
+                const int side = (int)pt.size() > 3 ? pt[3] : 0;
+                const int pc = side == 1 ? pt[1] : 9 - pt[1];     // the model cell the strip hides
+                if (pc == c) clash = true;
+            }
+            if (clash) continue;
+            // an enemy already standing beyond the blinking wall would sit in air the flood never reaches
+            for (const EnemyData& e : r.enemies) {
+                const int eb = (int)e.y * 4 / 12;
+                if (e.type != (int)EnemyType::KEY && e.type != (int)EnemyType::POWER_CELL && (eb == 1 || eb == 2)) clash = true;   // a phase room keeps bands 1 and 2 clear
+                const int ec = (int)e.x / 2;
+                if ((ec < 10 ? ec : 19 - ec) >= c) clash = true;
+            }
+            if (clash) continue;
+            *hostRoom = i; *hostCol = c;
+            return true;
+        }
+    }
+    return false;
+}
+
+// PRIORITY RULE (user 2026-12-08): power cells, bomb packs, doors and keys come before phase walls
+// and crunches. A room whose only features are those two may be taken: its phase wall moves to
+// another corridor room (FindPhaseHost) or is dropped, its crunch is dropped.
+bool FeaturesYield(const RoomData& r) {
+    if (r.feature_cells.empty()) return false;
+    for (const auto& ft : r.feature_cells)
+        if ((int)ft.size() < 3 || (ft[2] != (int)TileType::PHASE && ft[2] != (int)TileType::HCRUNCH)) return false;
+    return true;
+}
+void YieldFeatures(LevelData& lv, const std::vector<ModelData>& models, int ri) {
+    RoomData& r = lv.rooms[ri];
+    bool phase = false;
+    for (const auto& ft : r.feature_cells) if ((int)ft.size() >= 3 && ft[2] == (int)TileType::PHASE) phase = true;
+    r.feature_cells.clear();
+    int hostRoom = -1, hostCol = -1;
+    if (phase && FindPhaseHost(lv, models, ri, {}, &hostRoom, &hostCol))
+        lv.rooms[hostRoom].feature_cells.push_back({1, hostCol, (int)TileType::PHASE});
+}
+
+// Gates: strips ACROSS the cheapest route (an M1 strip needs the other bands walled at its column, a
+// ball strip only band 1 open). A level with loops has parallel corridors, so one strip only
+// diverts the route: strips go on the route again and again (the route moves to the next-cheapest
+// way round) until EVERY way is cut and the cheapest route costs one bomb more. The extra strips are
+// optional side bombing; the packs (below) cover their demand.
+int PlanBombGates(LevelData& lv, const std::vector<ModelData>& models, int level) {
+    const int req = kBombsRequired(level);
+    auto modelOf = [&](int id) -> const ModelData* {
+        for (const auto& m : models) if (m.id == id) return &m;
+        return nullptr;
+    };
+    int strips = 0, prep = 0;
+    for (int iter = 0; iter < 60; ++iter) {
+        const ReachResult rr = AnalyseReach(lv, models);
+        if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "gateiter L%d iter %d bombs %d req %d\n", level, iter, rr.bombs, req);
+        if (rr.bombs < 0) return -1;
+        if (rr.bombs == req) return strips;
+        if (rr.bombs > req) return -1;
+        // route nodes in band 1, in route order (level 1: the start room first)
+        std::vector<std::array<int, 3>> nodes;
+        for (const auto& nd : rr.route)
+            if (nd.band == 1) nodes.push_back({nd.room, nd.band, nd.col});
+        if (level == 1)
+            std::stable_partition(nodes.begin(), nodes.end(), [&](const std::array<int, 3>& n) { return n[0] == lv.start_room; });
+        // User 2026-12-08: a wall on an ALTERNATE route to the miner counts too (a level-12 room
+        // 4 / 5 case). After the cheapest route's own cells, every reachable room is a candidate
+        // (centre columns first); such a preparatory wall may not raise the cheapest cost yet
+        // (the other route is still open), so a few are allowed per level.
+        const size_t nRoute = nodes.size();
+        for (int ri : rr.order) {
+            if (ri == lv.start_room) continue;
+            for (int c : {7, 12, 6, 13, 5, 14, 4, 15, 3, 16, 2, 1, 10, 11})
+                nodes.push_back({ri, 1, c});
+        }
+        bool done = false;
+        for (size_t ni = 0; ni < nodes.size(); ++ni) {
+            const auto& n = nodes[ni];
+            const bool extra = ni >= nRoute;
+            if (done) break;
+            const int ri = n[0], col = n[2];
+            RoomData& room = lv.rooms[ri];
+            const ModelData* m = modelOf(room.model_id);
+            if (!m || m->width <= 0 || (int)m->tiles.size() / m->width != 4) continue;
+            if (m->mid_band_type == 1 || room.bottom_band) continue;
+            // a phase corridor may carry a wall too (user 2026-12-08), never on the blink's column
+            bool phaseCol[kRoomWidth] = {};
+            bool otherFeature = false, hasPhase = false;
+            for (const auto& ft : room.feature_cells) {
+                if ((int)ft.size() >= 3 && ft[2] == (int)TileType::PHASE) hasPhase = true;
+                else otherFeature = true;
+            }
+            if (otherFeature) continue;
+            int hostRoom = -1, hostCol = -1;
+            if (hasPhase) {
+                // the thin wall wins the room: the phase wall moves to another room first
+                if (!FindPhaseHost(lv, models, ri, {}, &hostRoom, &hostCol)) continue;
+            }
+            const int w = kRoomWidth;
+            int side = -1, cell = -1;
+            bool busyM1 = false, busyBall = false;
+            // a side's decorative block (not the dead-side plug, not a door) makes way for a gate
+            for (const auto& pt : room.asym_patches) {
+                const bool m1 = (int)pt.size() > 3 && pt[3] == 1;
+                const bool movable = (int)pt.size() >= 3 && pt[2] == (int)TileType::SOLID_WALL
+                                     && pt[1] != (m1 ? 0 : 9);
+                if (m1 && !movable) busyM1 = true;
+                if (!m1 && !movable) busyBall = true;
+            }
+            if (col >= 1 && col <= 7 && !busyM1 && !phaseCol[col] && m->tiles[1 * w + col] == 0 && m->tiles[0 * w + col] != 0
+                    && m->tiles[2 * w + col] != 0 && m->tiles[3 * w + col] != 0) { side = 1; cell = col; }
+            else if (col >= 10 && col <= 16 && !busyBall && !phaseCol[19 - col] && m->tiles[1 * w + (19 - col)] == 0
+                     && m->tiles[0 * w + (19 - col)] != 0 && m->tiles[2 * w + (19 - col)] != 0) { side = 0; cell = col - 10; }
+            if (side < 0) {
+                if (std::getenv("SAVIOR_GEN_DEBUG2")) { std::fprintf(stderr, "gatepatches L%d room %d:", level, ri); for (const auto& pt : room.asym_patches) { std::fprintf(stderr, " ["); for (int v : pt) std::fprintf(stderr, "%d ", v); std::fprintf(stderr, "]"); } std::fprintf(stderr, "\n"); }
+                if (std::getenv("SAVIOR_GEN_DEBUG2")) { std::fprintf(stderr, "gatepatches L%d room %d:", level, ri); for (const auto& pt : room.asym_patches) { std::fprintf(stderr, " ["); for (int v : pt) std::fprintf(stderr, "%d ", v); std::fprintf(stderr, "]"); } std::fprintf(stderr, "\n"); }
+                if (std::getenv("SAVIOR_GEN_DEBUG2")) std::fprintf(stderr, "gateskip L%d room %d col %d model %s busyM1 %d busyBall %d t0 %d t1 %d t2 %d t3 %d\n", level, ri, col, m->name.c_str(), busyM1, busyBall, col<=9?m->tiles[0*w+col]:m->tiles[0*w+19-col], col<=9?m->tiles[1*w+col]:m->tiles[1*w+19-col], col<=9?m->tiles[2*w+col]:m->tiles[2*w+19-col], col<=9?m->tiles[3*w+col]:m->tiles[3*w+19-col]);
+                continue;
+            }
+            const auto savedPatches = room.asym_patches;
+            const auto savedFeatures = room.feature_cells;
+            room.feature_cells.clear();
+            {
+                std::vector<std::vector<int>> keep;
+                for (const auto& pt : room.asym_patches) {
+                    const int ps = (int)pt.size() > 3 ? pt[3] : 0;
+                    const bool movable = (int)pt.size() >= 3 && pt[2] == (int)TileType::SOLID_WALL
+                                         && pt[1] != (ps == 1 ? 0 : 9);
+                    if (!(movable && ps == side)) keep.push_back(pt);
+                }
+                room.asym_patches = keep;
+            }
+            room.asym_patches.push_back({1, cell, (int)TileType::SOLID_WALL, side});
+            const ReachResult r2 = AnalyseReach(lv, models);
+            const bool dead = std::find(r2.deadStrips.begin(), r2.deadStrips.end(), ri) != r2.deadStrips.end();
+            if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "gate L%d room %d side %d cell %d: bombs %d->%d dead %d danger %zu\n", level, ri, side, cell, rr.bombs, r2.bombs, (int)dead, r2.dangerRooms.size());
+            if (!dead && r2.dangerRooms.empty() && r2.bombs >= rr.bombs && r2.bombs <= req
+                    && (!extra || r2.bombs > rr.bombs || prep < 6)) {
+                if (extra && r2.bombs == rr.bombs) ++prep;
+                if (hasPhase) lv.rooms[hostRoom].feature_cells.push_back({1, hostCol, (int)TileType::PHASE});
+                done = true; ++strips; break;
+            }
+            room.asym_patches = savedPatches;
+            room.feature_cells = savedFeatures;
+        }
+        if (!done) {
+            if (std::getenv("SAVIOR_GEN_DEBUG")) {
+                std::fprintf(stderr, "gatefail L%d bombs %d req %d nodes %zu:", level, rr.bombs, req, nodes.size());
+                std::set<int> seenRooms;
+                for (const auto& n : nodes) {
+                    if (!seenRooms.insert(n[0]).second) continue;
+                    const RoomData& rm = lv.rooms[n[0]];
+                    const ModelData* mm = modelOf(rm.model_id);
+                    std::fprintf(stderr, " [r%d h%d hot%d bot%d feat%zu patches%zu]", n[0], mm ? mm->height : -1, mm ? mm->mid_band_type : -1, (int)rm.bottom_band, rm.feature_cells.size(), rm.asym_patches.size());
+                }
+                std::fprintf(stderr, "\n");
+            }
+            return -1;
+        }
+    }
+    return -1;
+}
+
+// Packs: the bomb DEMAND is every strip the player can bomb (he may explore all of them); the
+// supply is kBombCarry plus 2 per pack. Packs stand in the FREE-reach region (no bomb needed), so a
+// player who ran dry walks back and takes one when it helps (the cap is 5, never waste one). A pack
+// shares the cells' latch bits (room index mod 4), so a level holds at most 4 cells + packs.
+// When the bits or the hosts run out, OPTIONAL strips (not on the route) are dropped instead.
+int PlanBombPacks(LevelData& lv, const std::vector<ModelData>& models, int level) {
+    ReachBombScope reachScope(kBombsRequired(level));
+    auto modelOf = [&](int id) -> const ModelData* {
+        for (const auto& m : models) if (m.id == id) return &m;
+        return nullptr;
+    };
+    for (int guard = 0; guard < 40; ++guard) {
+        const ReachResult rr = AnalyseReach(lv, models);
+        if (rr.bombs < 0) return -1;
+        std::set<int> bits;
+        int packs = 0;
+        for (int i = 0; i < (int)lv.rooms.size(); ++i)
+            for (const EnemyData& e : lv.rooms[i].enemies)
+                if (e.type == (int)EnemyType::POWER_CELL && e.dir < 0) ++packs;   // a pack uses no latch bit
+        const int demand = (int)rr.liveStrips.size();
+        // a pack shows again whenever the player holds <= 2 bombs (no latch), so a few are plenty
+        if (kBombCarry + 2 * packs >= demand || packs >= 3) return packs;
+        // one more pack: a free-reach room on (or near) the route, nearest the start first
+        bool placed = false;
+        std::vector<int> hosts;
+        for (const auto& nd : rr.route)
+            if (rr.reach.count({nd.room, nd.band, nd.col})
+                    && std::find(hosts.begin(), hosts.end(), nd.room) == hosts.end()) hosts.push_back(nd.room);
+        for (const auto& t : rr.reach) {
+            const int r0 = std::get<0>(t);
+            if (std::find(hosts.begin(), hosts.end(), r0) == hosts.end()) hosts.push_back(r0);
+        }
+        for (int ri : hosts) {
+            if (placed) break;
+            if (ri == lv.start_room || ri == lv.miner_room) continue;
+            RoomData& room = lv.rooms[ri];
+            const ModelData* m = modelOf(room.model_id);
+            if (!m || m->width <= 0 || (int)m->tiles.size() / m->width != 4) continue;
+            bool bad = false;
+            for (const auto& pt : room.asym_patches)
+                if ((int)pt.size() >= 3 && pt[2] == (int)TileType::LOCKED_DOOR) bad = true;
+            if (!room.feature_cells.empty() && !FeaturesYield(room)) bad = true;
+            if (bad) continue;
+            // cells and packs have PRIORITY over other objects (user 2026-12-08): a full room, or one
+            // whose enemy blocks the cell, gives up a plain bat / spider / snake / moth for the pack
+            for (int pass = 0; pass < 2 && !placed; ++pass) {
+                for (const auto& t : rr.reach) {
+                    const auto [r0, b, f] = t;
+                    if (r0 != ri) continue;
+                    if (m->mid_band_type == 1 && b == 1) continue;
+                    if (!HasFloor(*m, room, b, f)) continue;
+                    int evict = -1;
+                    auto blocks = [&](int skip) {
+                        int cnt = 0;
+                        for (int k = 0; k < (int)room.enemies.size(); ++k) {
+                            if (k == skip) continue;
+                            const EnemyData& e = room.enemies[k];
+                            ++cnt;
+                            if ((int)e.y / 3 == b || std::abs((int)std::lround(e.x) - f * 2) < 3) return true;
+                        }
+                        for (const LampData& l : room.lamps) {
+                            ++cnt;
+                            if ((int)l.y / 3 == b || std::abs((int)std::lround(l.x) - f * 2) < 3) return true;
+                        }
+                        return cnt >= 2;
+                    };
+                    if (blocks(-1)) {
+                        if (pass == 0) continue;
+                        for (int k = 0; k < (int)room.enemies.size() && evict < 0; ++k) {
+                            const int ty = room.enemies[k].type;
+                            if ((ty == (int)EnemyType::BAT || ty == (int)EnemyType::SPIDER
+                                 || ty == (int)EnemyType::SNAKE || ty == (int)EnemyType::GIANT_MOTH)
+                                    && !blocks(k)) evict = k;
+                        }
+                        if (evict < 0) continue;
+                        room.enemies.erase(room.enemies.begin() + evict);
+                    }
+                    if (!room.feature_cells.empty()) YieldFeatures(lv, models, ri);   // packs outrank phase / crunch
+                    AddEnemy(room, EnemyType::POWER_CELL, (float)(f * 2), GroundY(*m, b, 8), 0.0f, 0.0f, -1);
+                    placed = true;
+                    break;
+                }
+            }
+        }
+        if (placed) continue;
+        // no host / no latch bit left: drop one OPTIONAL strip (a room the route does not cross)
+        std::set<int> gateRooms(rr.crossed.begin(), rr.crossed.end());
+        bool dropped = false;
+        for (auto it = rr.liveStrips.rbegin(); it != rr.liveStrips.rend() && !dropped; ++it) {
+            const int ri = (*it)[0];
+            if (gateRooms.count(ri)) continue;
+            auto& pts = lv.rooms[ri].asym_patches;
+            for (size_t k = 0; k < pts.size(); ++k) {
+                const auto& pt = pts[k];
+                if ((int)pt.size() < 3 || pt[2] != (int)TileType::SOLID_WALL) continue;
+                const int side = (int)pt.size() > 3 ? pt[3] : 0;
+                const int col = side == 1 ? pt[1] : 10 + pt[1];
+                if (col != (*it)[2]) continue;
+                pts.erase(pts.begin() + k);
+                dropped = true;
+                break;
+            }
+        }
+        if (!dropped) return -1;
+    }
+    return -1;
 }
 
 // ---- LOCKED DOORS + the KEY, placed with the real reach analysis -----------
@@ -3040,6 +3701,7 @@ int ScanStep(int step, int n, int level) {
 // Returns the number of doors placed (<0 when the level got none or no key host).
 int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l, int want) {
     if (l < 15) return 0;
+    const ReachBombScope bombScope(kBombsRequired(l));   // the key may stand past the mandatory walls: the player bombs them
     const int n = (int)lv.rooms.size();
     std::set<std::pair<int, int>> at;
     for (const RoomData& r : lv.rooms) at.insert({r.room_x, r.room_y});
@@ -3050,8 +3712,8 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
         const int i = (k * ScanStep(7, n, l) + l) % n;
         RoomData& r = lv.rooms[i];
         const ModelData* m = ShapeOf(models, r.model_id);
-        if (i == 0 || !m || m->height < 4 || ProtoRoomHot(*m)) { ++rej[0]; continue; }
-        if (!r.feature_cells.empty() || r.bottom_band || HasPatch(r, (int)TileType::LOCKED_DOOR) || HasM1Plug(r)) { ++rej[1]; continue; }
+        if (i == 0 || !m || m->height < 4 || ProtoRoomHot(*m) || g_gateRoomSet.count({l, i})) { ++rej[0]; continue; }
+        if ((!r.feature_cells.empty() && !FeaturesYield(r)) || r.bottom_band || HasPatch(r, (int)TileType::LOCKED_DOOR) || HasM1Plug(r)) { ++rej[1]; continue; }
         // convert: a door room has at most ONE enemy, no key / power cell / extra miner, no lamp, no miner
         // (surplus lamps / bats / spiders are trimmed when the door is placed)
         if (lv.miner_room == i) { ++rej[2]; continue; }
@@ -3091,7 +3753,7 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
             RoomData& r = lv.rooms[i];
             const ModelData* m = ShapeOf(models, r.model_id);
             if (i == 0 || !m || m->height < 4 || ProtoRoomHot(*m) || !r.feature_cells.empty()
-                    || r.bottom_band || lv.miner_room == i) continue;
+                    || r.bottom_band || lv.miner_room == i || g_gateRoomSet.count({l, i})) continue;
             if (!at.count({r.room_x - 1, r.room_y}) && !at.count({r.room_x + 1, r.room_y})) continue;
             bool pickup = false;
             for (const EnemyData& e : r.enemies)
@@ -3131,6 +3793,7 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
     for (int i : doors) {
         RoomData& r = lv.rooms[i];
         if (swappedRooms.count(i)) continue;       // the pillar already became the door
+        if (!r.feature_cells.empty()) YieldFeatures(lv, models, i);   // doors outrank phase / crunch (user 2026-12-08)
         r.lamps.clear();                           // a door room: <= 1 enemy, no lamp
         {   // the door is in band 1: its one enemy keeps to the outer bands (never band 1 / 2)
             const int u = std::max(1, BandUnits(*ShapeOf(models, r.model_id)));
@@ -3160,7 +3823,7 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
         if (jj == 0) continue;                // the start room is the clean spawn (test_generator: no objects there) - never a key host
         RoomData& r = lv.rooms[jj];
         const ModelData* m = ShapeOf(models, r.model_id);
-        if (!m || !r.feature_cells.empty() || HasPatch(r, (int)TileType::LOCKED_DOOR)) continue;
+        if (!m || (!r.feature_cells.empty() && !FeaturesYield(r)) || HasPatch(r, (int)TileType::LOCKED_DOOR)) continue;
         if (ProtoRoomHot(*m)) continue;                        // no objects in a hot middle band
         EnemyData victim;
         int victimAt = -1;
@@ -3179,6 +3842,11 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
             continue;
         }
         const size_t keyBefore = r.enemies.size();
+        std::vector<std::vector<std::vector<int>>> featSnap;   // priority rule: the key room's phase / crunch yields
+        if (!r.feature_cells.empty()) {
+            for (const RoomData& rm : lv.rooms) featSnap.push_back(rm.feature_cells);
+            YieldFeatures(lv, models, jj);
+        }
         if (std::getenv("SAVIOR_GEN_DEBUG") && l == 18)
             std::fprintf(stderr, "  key try room %d pass %s objs %d\n", jj + 1, swapPass ? "swap" : "free", (int)ObjectCount(r));
         // never band 0 (the arrival band); a cell with GROUND under it first (the key rests
@@ -3207,6 +3875,8 @@ int PlaceDoorsAndKeyN(LevelData& lv, const std::vector<ModelData>& models, int l
             AddEnemy(r, EnemyType::KEY, (float)(c * 2), y, 1.0f, 0.0f);
             return (int)doors.size();
         }
+        if (!featSnap.empty())
+            for (size_t q = 0; q < lv.rooms.size(); ++q) lv.rooms[q].feature_cells = featSnap[q];
         if (victimAt >= 0 && r.enemies.size() == keyBefore) r.enemies.insert(r.enemies.begin() + victimAt, victim);
     }
     if (std::getenv("SAVIOR_GEN_DEBUG")) {
@@ -3266,6 +3936,7 @@ int MinerFaceDir(const LevelData& lv, int roomIdx, int dcol) {
 
 int PlaceExtraMiners(LevelData& lv, const std::vector<ModelData>& models,
                      int levelNumber) {
+    ReachBombScope reachScope(kBombsRequired(levelNumber));
     const int want = levelNumber >= 14 ? 2 : (levelNumber >= 7 ? 1 : 0);
     if (want == 0) return 0;
     const ReachResult rr = AnalyseReach(lv, models);
@@ -3337,6 +4008,14 @@ int PlaceExtraMiners(LevelData& lv, const std::vector<ModelData>& models,
         }
         return {-1, 0, -1};
     };
+    if (std::getenv("SAVIOR_GEN_DEBUG2")) {
+        std::fprintf(stderr, "xminer L%d bombs %d reach nodes %zu order", levelNumber, rr.bombs, rr.reach.size());
+        for (int ri : rr.order) std::fprintf(stderr, " %d", ri + 1);
+        std::fprintf(stderr, " | band2 reach rooms:");
+        std::set<int> b2; for (const auto& t : rr.reach) if (std::get<1>(t) == 2) b2.insert(std::get<0>(t));
+        for (int r : b2) std::fprintf(stderr, " %d", r + 1);
+        std::fprintf(stderr, "\n");
+    }
     // The order the search first visits the rooms spreads the miners out.
     std::vector<int> order;
     for (int ri : rr.order) {
@@ -3396,9 +4075,15 @@ int PlaceExtraMiners(LevelData& lv, const std::vector<ModelData>& models,
 // plan keeps every stretch between refills under kCellBudget, aiming for
 // kCellLead after the previous one. Returns the cells placed, or -1 when no
 // eligible route cell exists for a stretch (test_generator then fails loudly).
+static std::vector<int> g_cellOrder;   // when set: the j-th cell of a level must take latch slot g_cellOrder[j]
 static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models, int level, int frac20) {
+    ReachBombScope reachScope(kBombsRequired(level));
     const ReachResult rr = AnalyseReach(lv, models);
     if (rr.route.empty()) return 0;
+    if (const char* dbg = std::getenv("SAVIOR_GEN_ROUTE"); dbg && std::atoi(dbg) == level) {
+        int lr = -1;
+        for (const auto& q : rr.route) { if (q.room != lr) { lr = q.room; std::fprintf(stderr, "route L%d: room %d at %d band %d col %d\n", level, q.room + 1, q.cost, q.band, q.col); } }
+    }
     // Levels 21+ (user 2026-11-13: "2+ power cells per level"): the budget shrinks with the route so the
     // level always carries at least two cells (four is the cap: one latch bit per room index mod 4).
     int budget = kCellBudget;
@@ -3416,7 +4101,7 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
     std::set<int> bits;
     for (int i = 0; i < (int)lv.rooms.size(); ++i) {
         for (const EnemyData& e : lv.rooms[i].enemies) {
-            if (e.type == (int)EnemyType::POWER_CELL) bits.insert(i & 3);
+            if (e.type == (int)EnemyType::POWER_CELL && e.dir >= 0) bits.insert(i & 3);   // packs have no latch bit
         }
     }
     // Cells compete with the generator's own objects for the 2 slots per room
@@ -3430,37 +4115,53 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
     // favour of the cell (evict >= 0 on return). Keys, rafts, tentacles and
     // miners are never evicted.
     int cBand = 0, cCol = 0;
-    auto eligible = [&](size_t k, bool replace, int& evict) {
+    int why = 0;
+    int placedSoFar = 0;
+    int lastCost = 0;   // the previous cell's route cost
+    // A cell is taken the FIRST time the route touches it (tools/stage_reach.py CELLS_FORCED): one the route
+    // already crossed before the previous cell would be used up early, so it is no host.
+    int cTouch = 0;     // the cost of that first touch (set by firstTouchOk)
+    auto firstTouchOk = [&](int room, int band, int col, int offRouteFrom = -1) {
+        if (offRouteFrom >= 0) { cTouch = rr.route[offRouteFrom].cost + 600; return true; }   // a detour to a neighbour room: ~10 s
+        for (const auto& q : rr.route)
+            if (q.room == room && q.band == band && q.col == col) { cTouch = q.cost; return q.cost > lastCost; }
+        cTouch = -1;      // off the route: the planned node's cost applies
+        return true;
+    };
+    auto eligible = [&](size_t k, bool replace, int& evict, int hostOverride = -1) {
         evict = -1;
         const auto& nd = rr.route[k];
-        if (k < 1 || k + 1 >= rr.route.size()) return false;
-        if (rr.route[k - 1].room != nd.room || rr.route[k + 1].room != nd.room)
-            return false;                   // not a room's arrival/exit cell
-        if (nd.room == lv.start_room || nd.room == lv.miner_room) return false;
-        if (bits.count(nd.room & 3)) return false;
-        RoomData& room = lv.rooms[nd.room];
+        if (k < 1 || k + 1 >= rr.route.size()) { why = 1; return false; }
+        // hostOverride: an OFF-route room next to the route (user 2026-12-08), reached by a short detour
+        const int hr = hostOverride >= 0 ? hostOverride : nd.room;
+        if (hostOverride < 0 && (rr.route[k - 1].room != nd.room || rr.route[k + 1].room != nd.room))
+            { why = 2; return false; }                   // not a room's arrival/exit cell
+        if (hr == lv.start_room || hr == lv.miner_room) { why = 3; return false; }
+        if (bits.count(hr & 3) || (placedSoFar < (int)g_cellOrder.size() && (hr & 3) != g_cellOrder[placedSoFar])) { why = 4; return false; }
+        RoomData& room = lv.rooms[hr];
         const ModelData* m = modelOf(room.model_id);
-        if (!m || m->width <= 0) return false;
+        if (!m || m->width <= 0) { why = 5; return false; }
         const int h = (int)m->tiles.size() / m->width;
-        if (h != 4) return false;           // legacy 3-row shapes: skip
+        if (h != 4) { why = 6; return false; }           // legacy 3-row shapes: skip
         for (const auto& pt : room.asym_patches) {
             if ((int)pt.size() >= 3 && pt[2] == (int)TileType::LOCKED_DOOR)
-                return false;               // door rooms allow one non-key enemy
+                { why = 7; return false; }               // door rooms allow one non-key enemy
         }
-        for (const auto& ft : room.feature_cells) {
-            if ((int)ft.size() >= 3 && (ft[2] == (int)TileType::HCRUNCH
-                                        || ft[2] == (int)TileType::PHASE))
-                return false;               // crunch owns the slot; a phase
-                                            // room's row 1 is the gate itself
-        }
+        // a crunch / phase room is NOT a reason to refuse (user 2026-12-08: cells outrank them);
+        // it yields when the cell is placed. Other features still refuse.
+        if (!room.feature_cells.empty() && !FeaturesYield(room)) { why = 8; return false; }
         auto bandOf = [&](float y) { return std::min(h - 1, (int)y / (12 / h)); };
         // free air cells of the room, nearest to the route node first
         std::vector<std::tuple<int, int, int>> cand;       // (dist, band, col)
         for (const auto& nodeT : rr.reach) {
             const auto [rr_, b, f] = nodeT;
-            if (rr_ != nd.room) continue;
+            if (rr_ != hr) continue;
             if (m->mid_band_type == 1 && b == 1) continue; // hot band: no objects
             if (room.bottom_band && b == h - 1) continue;  // the water
+            if (!HasFloor(*m, room, b, f)) continue;       // the cell stands ON the ground
+            if (room.feature_cells.size() == 1 && room.feature_cells[0].size() >= 3 && room.feature_cells[0][2] == (int)TileType::PHASE
+                    && (b == 1 || (f < 10 ? f : 19 - f) >= room.feature_cells[0][1]))
+                continue;   // (band 1 of a phase room holds no object)   // beyond the blinking wall: it would have to move (a level keeps one phase wall)
             cand.push_back({std::abs(b - nd.band) * 4 + std::abs(f - nd.col), b, f});
         }
         std::sort(cand.begin(), cand.end());
@@ -3482,9 +4183,9 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
         };
         for (const auto& [dist, b, f] : cand) {
             (void)dist;
-            if (clear(-1, b, f * 2)) { cBand = b; cCol = f; return true; }
+            if (firstTouchOk(hr, b, f, hostOverride >= 0 ? (int)k : -1) && clear(-1, b, f * 2)) { cBand = b; cCol = f; return true; }
         }
-        if (!replace) return false;
+        if (!replace) { why = 9; return false; }
         for (const auto& [dist, b, f] : cand) {
             (void)dist;
             for (int i = 0; i < (int)room.enemies.size(); ++i) {
@@ -3492,16 +4193,17 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
                 if (t != (int)EnemyType::BAT && t != (int)EnemyType::SPIDER
                         && t != (int)EnemyType::SNAKE
                         && t != (int)EnemyType::GIANT_MOTH) continue;
-                if (clear(i, b, f * 2)) { evict = i; cBand = b; cCol = f; return true; }
+                if (firstTouchOk(hr, b, f, hostOverride >= 0 ? (int)k : -1) && clear(i, b, f * 2)) { evict = i; cBand = b; cCol = f; return true; }
             }
         }
-        return false;
+        why = 91; return false;
     };
     int placed = 0;
     int last = 0;
     const int total = rr.route.back().cost;
     while (total - last > budget) {
         int pick = -1, pickEvict = -1, ev = -1, pickBand = 0, pickCol = 0;
+        int pickTouch = 0;
         // Preference: a free host in the lead window, then a free host anywhere
         // that leaves 10 s of slack, then the same two windows with eviction.
         for (int pass = 0; pass < 6 && pick < 0; ++pass) {
@@ -3511,8 +4213,32 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
             for (size_t k = 0; k < rr.route.size(); ++k) {
                 if (rr.route[k].cost <= last) continue;
                 if (rr.route[k].cost > limit) break;
-                if (eligible(k, evict, ev)) {
-                    pick = (int)k; pickEvict = ev; pickBand = cBand; pickCol = cCol;
+                if (eligible(k, evict, ev) && (cTouch < 0 || cTouch <= limit)) {
+                    pick = (int)k; pickEvict = ev; pickBand = cBand; pickCol = cCol; pickTouch = cTouch < 0 ? rr.route[k].cost : cTouch;
+                }
+            }
+        }
+        int hostRoom = -1;
+        if (pick < 0) {
+            // fallback: a room ONE STEP off the route (grid neighbour of a route room), tried in route order
+            for (int pass = 0; pass < 6 && pick < 0; ++pass) {
+                const int limit = last + (pass < 4 ? lead : budget);
+                const bool evict = pass == 2 || pass == 3 || pass == 5;
+                // like the route planner: the LATEST eligible spot in the window wins, so a cell is
+                // never placed right after the previous one (it would refill a full timer)
+                for (size_t k = 1; k + 1 < rr.route.size(); ++k) {
+                    if (rr.route[k].cost <= last) continue;
+                    if (rr.route[k].cost > limit) break;
+                    const RoomData& here = lv.rooms[rr.route[k].room];
+                    for (int ri = 0; ri < (int)lv.rooms.size(); ++ri) {
+                        const RoomData& o = lv.rooms[ri];
+                        if (std::abs(o.room_x - here.room_x) + std::abs(o.room_y - here.room_y) != 1) continue;
+                        if (eligible(k, evict, ev, ri) && (cTouch < 0 || cTouch <= limit)) {
+                            pick = (int)k; pickEvict = ev; pickBand = cBand; pickCol = cCol; hostRoom = ri;
+                            pickTouch = cTouch < 0 ? rr.route[k].cost : cTouch;
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -3520,22 +4246,44 @@ static int PlanPowerCellsAt(LevelData& lv, const std::vector<ModelData>& models,
             if (std::getenv("SAVIOR_GEN_DEBUG")) {
                 std::fprintf(stderr, "cells: level %d no host: last=%d total=%d budget=%d bits=%zu placed=%d\n",
                              level, last, total, budget, bits.size(), placed);
+                if (std::getenv("SAVIOR_GEN_DEBUG2")) {
+                    std::string bs; for (int b : bits) bs += std::to_string(b) + " ";
+                    std::fprintf(stderr, "cellwhy L%d bits used: %s\n", level, bs.c_str());
+                    std::set<int> seenR;
+                    for (size_t k = 0; k < rr.route.size(); ++k) {
+                        const auto& q = rr.route[k];
+                        if (q.cost <= last || q.cost > last + budget || !seenR.insert(q.room).second) continue;
+                        { std::set<int> ws; for (size_t kk = 1; kk + 1 < rr.route.size(); ++kk) { if (rr.route[kk].room != q.room) continue; int ev2 = -1; const bool e1 = eligible(kk, true, ev2); ws.insert(e1 ? 0 : why); }
+                          std::string wsS; for (int w : ws) wsS += std::to_string(w) + " ";
+                          std::fprintf(stderr, "cellwhy L%d room %d whys: %s\n", level, q.room + 1, wsS.c_str()); }
+                        const RoomData& hr0 = lv.rooms[q.room];
+                        std::fprintf(stderr, "cellwhy L%d window room %d slot %d cost %d objs %d feat %zu\n", level, q.room + 1, q.room & 3, q.cost, ObjectCount(hr0), hr0.feature_cells.size());
+                    }
+                }
             }
             return -1;
         }
         const auto& nd = rr.route[pick];
-        RoomData& room = lv.rooms[nd.room];
+        const int hostIdx = hostRoom >= 0 ? hostRoom : nd.room;
+        RoomData& room = lv.rooms[hostIdx];
         const ModelData* m = modelOf(room.model_id);
         if (pickEvict >= 0) room.enemies.erase(room.enemies.begin() + pickEvict);
         AddEnemy(room, EnemyType::POWER_CELL, (float)(pickCol * 2),
-                 BandY(*m, pickBand), 0.0f, 0.0f);
+                 GroundY(*m, pickBand, 4), 0.0f, 0.0f);
         if (std::getenv("SAVIOR_GEN_DEBUG")) {
             std::fprintf(stderr, "cell: level %d room %d band %d col %d at cost %d of %d (budget %d)\n",
                          level, nd.room, pickBand, pickCol, nd.cost, total, budget);
         }
-        bits.insert(nd.room & 3);
-        last = nd.cost;
+        // a blinking wall BEYOND the cell's column stays: the cell is reached before it (the flood starts at column 0)
+        bool keepPhase = false;
+        if (room.feature_cells.size() == 1 && room.feature_cells[0].size() >= 3 && room.feature_cells[0][2] == (int)TileType::PHASE)
+            keepPhase = (pickCol < 10 ? pickCol : 19 - pickCol) < room.feature_cells[0][1];
+        if (!room.feature_cells.empty() && !keepPhase) YieldFeatures(lv, models, hostIdx);
+        bits.insert(hostIdx & 3);
+        last = pickTouch;
+        lastCost = pickTouch;
         ++placed;
+        ++placedSoFar;
     }
     return placed;
 }
@@ -3587,7 +4335,6 @@ void RelocateLamps(LevelData& lv, const std::vector<ModelData>& models, int leve
 }
 
 int PlanPowerCells(LevelData& lv, const std::vector<ModelData>& models, int level) {
-    if (level < 21) return PlanPowerCellsAt(lv, models, level, 0);
     auto cellsIn = [](const LevelData& d) {
         int n = 0;
         for (const RoomData& r : d.rooms)
@@ -3595,11 +4342,29 @@ int PlanPowerCells(LevelData& lv, const std::vector<ModelData>& models, int leve
                 if (e.type == (int)EnemyType::POWER_CELL) ++n;
         return n;
     };
+    struct OrderReset { ~OrderReset() { g_cellOrder.clear(); } } orderReset;
     const LevelData saved = lv;
-    for (int frac : {9, 10, 11, 12}) {
-        lv = saved;
-        const int r = PlanPowerCellsAt(lv, models, level, frac);
-        if (r >= 0 && cellsIn(lv) >= 2) return r;
+    const std::vector<int> fracs = level < 21 ? std::vector<int>{0} : std::vector<int>{9, 10, 11, 12};
+    // The first try is free; when a stretch finds no host because the latch slots (room index mod 4) went
+    // to earlier cells, every ORDER of the four slots is tried (the j-th cell takes the j-th slot).
+    std::vector<std::vector<int>> orders{{}};
+    {
+        std::vector<int> perm{0, 1, 2, 3};
+        do orders.push_back(perm); while (std::next_permutation(perm.begin(), perm.end()));
+    }
+    for (const auto& order : orders) {
+        g_cellOrder = order;
+        for (int frac : fracs) {
+            lv = saved;
+            const int r = PlanPowerCellsAt(lv, models, level, frac);
+            if (r >= 0 && (level < 21 || cellsIn(lv) >= 2)) {
+                // the independent guard (tools/stage_reach.py) takes a cell the first time the route touches it
+                g_wantForced = true;
+                const long worst = AnalyseReach(lv, models).forcedWorst;
+                g_wantForced = false;
+                if (worst < 0 || worst <= 90 * 60) return r;
+            }
+        }
     }
     lv = saved;
     return -1;
@@ -3838,7 +4603,7 @@ struct ElementRule { const char* name; int level; bool exact; };
 
 void AuditStage(const std::vector<LevelData>& levels,
                 const std::vector<ModelData>& models,
-                std::vector<std::string>& problems) {
+                std::vector<std::string>& problems, bool print = true) {
     static const ElementRule rules[] = {
         {"giant moth", 1, true},  {"bat", 2, false},       {"snake", 4, true},
         {"lamp", 4, false},       {"water room", 4, false}, {"spider", 5, false},
@@ -3896,10 +4661,11 @@ void AuditStage(const std::vector<LevelData>& levels,
         if ((int)kinds.size() < need) {
             problems.push_back("level " + std::to_string(l) + " has only "
                                + std::to_string(kinds.size()) + " enemy types (needs "
-                               + std::to_string(need) + ")");
+                               + std::to_string(need) + "; has " + [&]{ std::string k; for (int t : kinds) k += std::to_string(t) + " "; return k; }() + ")");
         }
     }
     // The usage table: what the stage really contains, printed on every generation.
+    if (print) {
     std::fprintf(stdout, "\nSTAGE AUDIT (generator): element usage\n"
                          "  %-14s %6s %9s %8s %s\n", "element", "total", "must be", "first", "levels using it");
     for (int i = 0; i < kN; ++i) {
@@ -3912,6 +4678,7 @@ void AuditStage(const std::vector<LevelData>& levels,
     std::fprintf(stdout, "  enemy types per level:");
     for (int t : typesPerLevel) std::fprintf(stdout, " %d", t);
     std::fprintf(stdout, "   (>=2 from L4, >=3 from L8, >=4 from L12)\n");
+    }
     for (int i = 0; i < kN; ++i) {
         if (!first[i]) {
             problems.push_back(std::string("audit: ") + rules[i].name + " is UNUSED in the stage");
@@ -3926,6 +4693,242 @@ void AuditStage(const std::vector<LevelData>& levels,
         }
     }
 }
+
+// STAGE A (docs/agents/generator_items_first.md): plan the bomb gates from the LAYOUT, before any shape
+// exists. Every start->goal path crosses every BFS depth layer, so gating ALL the links between layers
+// c and c+1 puts one bomb on every route. A link is gated INSIDE one of its two rooms:
+//   * vertical link (plain flavour only): a POCKET gate - thin walls at col 7 and col 12 enclose the
+//     plain exit cells 8..11, so everything through that exit crosses a wall (kind V, bit 1);
+//   * side link: a LOBBY gate - one strip at cell 4 on the side facing the link (M1 on the west
+//     edge, ball on the east edge), in a room with plain exits only (kind H, bits 2 = west, 4 = east).
+// Returns room -> flag bits. The narrowest cuts win; chosen cuts are at least two apart when possible.
+struct GatePlanData {
+    std::map<int, int> rooms;                       // room -> flag bits (1 V, 2 HW, 4 HE)
+    std::map<std::pair<int, int>, int> link;        // (x, upper y) of a vertical link -> 0 plain, 1 two-gap
+    int bombs = 0;                                  // planned mandatory walls (one per chosen cut)
+};
+GatePlanData PlanGates(int level, const std::vector<GridPos>& walk, bool twogap) {
+    GatePlanData result;
+    std::map<int, int>& out = result.rooms;
+    const int n = (int)walk.size();
+    if (level < 6 || n < 4) return result;
+    auto adjacent = [&](int a, int b) {
+        return std::abs(walk[a].x - walk[b].x) + std::abs(walk[a].y - walk[b].y) == 1;
+    };
+    std::vector<char> alive(n, 1);
+    for (bool ch = true; ch;) {
+        ch = false;
+        for (int i = 1; i + 1 < n; ++i) {
+            if (!alive[i]) continue;
+            int deg = 0;
+            for (int j = 0; j < n; ++j) if (j != i && alive[j] && adjacent(i, j)) ++deg;
+            if (deg <= 1) { alive[i] = 0; ch = true; }
+        }
+    }
+    std::vector<int> dist(n, -1);
+    std::vector<int> queue{0};
+    dist[0] = 0;
+    for (size_t h = 0; h < queue.size(); ++h) {
+        const int u = queue[h];
+        for (int v = 0; v < n; ++v)
+            if (alive[v] && dist[v] < 0 && adjacent(u, v)) { dist[v] = dist[u] + 1; queue.push_back(v); }
+    }
+    const int D = dist[n - 1];
+    if (D < 2) return result;
+    auto defaultGap = [&](int xUp, int yUp) { (void)xUp; return ((yUp + 1 + (twogap ? 1 : 0)) & 1) != 0; };
+    auto hasN = [&](int i) { return HasRoomAt(walk, walk[i].x, walk[i].y - 1); };
+    auto hasS = [&](int i) { return HasRoomAt(walk, walk[i].x, walk[i].y + 1); };
+    auto hasW = [&](int i) { return HasRoomAt(walk, walk[i].x - 1, walk[i].y); };
+    auto hasE = [&](int i) { return HasRoomAt(walk, walk[i].x + 1, walk[i].y); };
+    auto plain = [&](int i) {
+        return i > 0 && i < n - 1 && !IsChannelRoom(level, walk, walk[i]);
+    };
+    using LinkMap = std::map<std::pair<int, int>, int>;
+    struct Opt { int room, flag; std::vector<std::array<int, 3>> wants; };   // wants: (x, yUp, gap)
+    // every way ONE link can be gated: the lobby room (either end of a side link, or the dead-end drop above
+    // a vertical link), the flag it takes (2 strip west / 4 strip east) and the link flavours it needs
+    auto optionsOf = [&](int u, int v) {
+        std::vector<Opt> res;
+        const bool horiz = walk[u].y == walk[v].y;
+        if (horiz) {
+            const int west = walk[u].x < walk[v].x ? u : v, east = west == u ? v : u;
+            for (int r : {east, west}) {
+                if (!plain(r)) { if (std::getenv("SAVIOR_GEN_DEBUG2")) std::fprintf(stderr, "gatewhy L%d link %d-%d room %d not plain (start/goal/channel)\n", level, u, v, r); continue; }
+                Opt o{r, r == east ? 2 : 4, {}};
+                if (hasN(r)) o.wants.push_back({walk[r].x, walk[r].y - 1, 0});   // plain exits only
+                if (hasS(r)) o.wants.push_back({walk[r].x, walk[r].y, 0});
+                res.push_back(o);
+            }
+            return res;
+        }
+        const int up = walk[u].y < walk[v].y ? u : v;
+        const int x = walk[up].x, yUp = walk[up].y;
+        // A vertical link is gated from the room ABOVE it when that room is a dead-end drop: entered from
+        // one side only (no link above, one side link), so every path to the drop crosses the side
+        // lobby's wall (the same lobby as a side-link gate: plain exits, strip at cell 4/5).
+        // (A pocket wall at the TOP of the lower room cannot have ground on both sides - the exit holes sit
+        // beside it - so vertical links take no other mandatory wall.)
+        if (plain(up) && !hasN(up) && (hasW(up) != hasE(up)))
+            res.push_back({up, hasW(up) ? 2 : 4, {{x, yUp, 0}}});
+        return res;
+    };
+    struct Cut { int width, c; std::map<int, int> rooms; LinkMap link; };
+    std::vector<Cut> cuts;
+    std::string info;
+    for (int c = 0; c < D; ++c) {
+        int width = 0;
+        bool ok = true;
+        std::vector<Cut> variants{Cut{0, c, {}, {}}};
+        for (int u = 0; u < n && ok; ++u) {
+            if (!alive[u] || dist[u] != c) continue;
+            for (int v = 0; v < n && ok; ++v) {
+                if (!alive[v] || dist[v] != c + 1 || !adjacent(u, v)) continue;
+                ++width;
+                const std::vector<Opt> opts = optionsOf(u, v);
+                std::vector<Cut> next;
+                for (const Cut& base : variants) {
+                    for (const Opt& o : opts) {
+                        Cut t = base;
+                        bool good = true;
+                        for (const auto& w : o.wants) {
+                            const auto it = t.link.find({w[0], w[1]});
+                            if (it != t.link.end()) { if (it->second != w[2]) good = false; }
+                            else t.link[{w[0], w[1]}] = w[2];
+                        }
+                        int& cur = t.rooms[o.room];
+                        if ((cur & o.flag) || (cur & 1)) good = false;   // one wall per side of a room
+                        if (!good) continue;
+                        cur |= o.flag;
+                        next.push_back(t);
+                        if (next.size() >= 8) break;
+                    }
+                    if (next.size() >= 8) break;
+                }
+                variants = next;
+                if (variants.empty()) {
+                    if (std::getenv("SAVIOR_GEN_DEBUG2")) std::fprintf(stderr, "gatewhy L%d cut %d link %d(%d,%d)-%d(%d,%d): no gate room\n", level, c, u, walk[u].x, walk[u].y, v, walk[v].x, walk[v].y);
+                    ok = false;
+                }
+            }
+        }
+        info += "c" + std::to_string(c) + ":" + std::to_string(width) + (ok ? "ok " : "x ");
+        if (ok && width > 0) for (Cut& t : variants) { t.width = width; cuts.push_back(t); }
+    }
+    std::stable_sort(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) {
+        return a.width != b.width ? a.width < b.width : a.c < b.c;
+    });
+    // Pick the largest set of cuts whose wall rooms and link flavours do not clash (one wall per room),
+    // up to the rule; ties prefer cuts that are not adjacent, then the narrower cuts. (A greedy pass left
+    // levels 26-32 one or two walls short of what their layouts hold.)
+    std::vector<int> chosen;
+    {
+        const int want = kBombsRule(level);
+        const int nc = (int)cuts.size();
+        std::vector<int> bestSet;
+        long bestKey = -1;
+        std::vector<int> cur;
+        long steps = 0;
+        std::function<void(int)> dfs = [&](int from) {
+            if (++steps > 3000) return;   // the layout search calls this thousands of times
+            long adj = 0, width = 0;
+            for (size_t a = 0; a < cur.size(); ++a) {
+                width += cuts[cur[a]].width;
+                for (size_t b = a + 1; b < cur.size(); ++b)
+                    if (std::abs(cuts[cur[a]].c - cuts[cur[b]].c) < 2) ++adj;
+            }
+            const long key = (long)cur.size() * 1000000 - adj * 1000 - width;
+            if (key > bestKey) { bestKey = key; bestSet = cur; }
+            if ((int)cur.size() >= want) return;
+            for (int k = from; k < nc; ++k) {
+                bool clash = false;
+                for (int q : cur) {
+                    if (cuts[q].c == cuts[k].c) clash = true;
+                    // a lobby room holds its west M1 wall and its east ball wall at once (flags 2 and 4)
+                    for (const auto& [r, f] : cuts[k].rooms) {
+                        const auto it = cuts[q].rooms.find(r);
+                        if (it != cuts[q].rooms.end() && ((it->second & f) || ((it->second | f) & 1))) clash = true;
+                    }
+                    for (const auto& [lk, g] : cuts[k].link) {
+                        const auto it = cuts[q].link.find(lk);
+                        if (it != cuts[q].link.end() && it->second != g) clash = true;
+                    }
+                }
+                if (clash) continue;
+                cur.push_back(k);
+                dfs(k + 1);
+                cur.pop_back();
+            }
+        };
+        std::stable_sort(cuts.begin(), cuts.end(), [](const Cut& a, const Cut& b) { return a.c < b.c; });
+        dfs(0);
+        if (std::getenv("SAVIOR_GEN_DEBUG2")) for (const Cut& ct : cuts) {
+            std::string rs;
+            for (const auto& [r, f] : ct.rooms) rs += std::to_string(r + 1) + ":" + std::to_string(f) + " ";
+            std::string ls;
+            for (const auto& [k, g] : ct.link) ls += "(" + std::to_string(k.first) + "," + std::to_string(k.second) + ")=" + std::to_string(g) + " ";
+            std::fprintf(stderr, "cutinfo L%d c%d w%d rooms %s links %s\n", level, ct.c, ct.width, rs.c_str(), ls.c_str());
+        }
+        for (int k : bestSet) {
+            for (const auto& [r, f] : cuts[k].rooms) out[r] |= f;
+            for (const auto& [lk, g] : cuts[k].link) result.link[lk] = g;
+            chosen.push_back(cuts[k].c);
+        }
+    }
+    result.bombs = (int)chosen.size();
+    if (std::getenv("SAVIOR_GEN_DEBUG")) {
+        std::string cs, rs;
+        for (int c : chosen) cs += std::to_string(c) + " ";
+        for (const auto& [r, f] : out) rs += std::to_string(r + 1) + (f & 1 ? "V " : (f & 6 ? "H " : "? "));
+        std::fprintf(stderr, "gateplan L%d: D=%d need %d cuts %s| chosen [%s] rooms [%s]\n", level, D, kBombsRequired(level), info.c_str(), cs.c_str(), rs.c_str());
+    }
+    return result;
+}
+
+namespace {
+int GateCapacity(int level, const std::vector<GridPos>& walk, int* freeCorridors, int* crunchHosts,
+                 std::vector<int>* sigs) {
+    const GatePlanData g = PlanGates(level, walk, PlanFor(level).twogap);
+    if (freeCorridors) {
+        int f = 0;
+        const int n = (int)walk.size();
+        for (int i = 1; i + 1 < n; ++i) {
+            if (g.rooms.count(i) || IsChannelRoom(level, walk, walk[i])) continue;
+            if (HasRoomAt(walk, walk[i].x - 1, walk[i].y) || HasRoomAt(walk, walk[i].x + 1, walk[i].y)) ++f;
+        }
+        *freeCorridors = f;
+    }
+    if (sigs) {
+        // a room's rough SHAPE signature (links, flavour parity, gate kind): the shape library is shared by
+        // every level and is nearly full, so the layout search prefers shapes earlier levels already use
+        const int n = (int)walk.size();
+        for (int i = 0; i < n; ++i) {
+            const GridPos& p = walk[i];
+            const auto gi = g.rooms.find(i);
+            sigs->push_back((HasRoomAt(walk, p.x, p.y - 1) ? 1 : 0) | (HasRoomAt(walk, p.x, p.y + 1) ? 2 : 0)
+                | ((HasRoomAt(walk, p.x - 1, p.y) || HasRoomAt(walk, p.x + 1, p.y)) ? 4 : 0)
+                | ((p.y & 1) << 3) | (i == 0 ? 16 : 0) | (i == n - 1 ? 32 : 0)
+                | (gi != g.rooms.end() ? (gi->second & 7) << 6 : 0)
+                | (IsChannelRoom(level, walk, p) ? 512 : 0));
+        }
+    }
+    if (crunchHosts) {
+        // a crunch room (user rule 2026-10-25): exits above AND below, not a planned gate room, the room
+        // under it neither the goal nor a channel
+        int c = 0;
+        const int n = (int)walk.size();
+        for (int i = 1; i + 1 < n; ++i) {
+            if (g.rooms.count(i) || IsChannelRoom(level, walk, walk[i])) continue;
+            if (FirstEntry(walk, i) == 0) continue;
+            if (!HasRoomAt(walk, walk[i].x, walk[i].y - 1)) continue;
+            for (int j = 0; j < n; ++j)
+                if (walk[j].x == walk[i].x && walk[j].y == walk[i].y + 1 && j != n - 1
+                        && !g.rooms.count(j) && !IsChannelRoom(level, walk, walk[j])) { ++c; break; }
+        }
+        *crunchHosts = c;
+    }
+    return g.bombs;
+}
+}  // namespace
 
 void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                                        std::vector<ModelData>& models) {
@@ -3955,8 +4958,30 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             Build20LevelStage(levels, models);
             if (rep.next.empty() && rep.nextChan.empty()
                     && rep.nextNoPatch.empty()
-                    && rep.nextNoSpider.empty()) break;
+                    && rep.nextNoSpider.empty()) {
+                // A level whose finished stage still has a layout-bound problem (no host for a cell, too few
+                // enemy kinds, no door / key host...) takes the NEXT best layout and the stage is built again.
+                std::vector<std::string> probs = rep.problems;
+                AuditStage(levels, models, probs, false);
+                bool retried = false;
+                for (const auto& pr : probs) {
+                    int lvNo = 0;
+                    if (std::sscanf(pr.c_str(), "level %d", &lvNo) != 1 || lvNo < 6 || lvNo > kStageLevels) continue;
+                    if (g_layoutPick[lvNo] >= 20) continue;
+                    ++g_layoutPick[lvNo];
+                    retried = true;
+                    for (auto* st : {&rep.flat, &rep.noPatch, &rep.noSpider})
+                        for (auto it = st->begin(); it != st->end();) it = it->first == lvNo ? st->erase(it) : std::next(it);
+                    for (auto it = rep.chanOff.begin(); it != rep.chanOff.end();) it = std::get<0>(*it) == lvNo ? rep.chanOff.erase(it) : std::next(it);
+                    if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "layout retry: level %d -> candidate %d (%s)\n", lvNo, g_layoutPick[lvNo], pr.c_str());
+                }
+                if (retried) continue;
+                break;
+            }
             bool grew = false;
+            if (std::getenv("SAVIOR_GEN_DEBUG"))
+                std::fprintf(stderr, "repair pass %d: flat %zu chan %zu noPatch %zu noSpider %zu\n", pass, rep.next.size(),
+                             rep.nextChan.size(), rep.nextNoPatch.size(), rep.nextNoSpider.size());
             for (const auto& q : rep.next) grew = rep.flat.insert(q).second || grew;
             for (const auto& q : rep.nextChan)
                 grew = rep.chanOff.insert(q).second || grew;
@@ -3988,6 +5013,9 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
     std::vector<std::vector<GridPos>> walks(kStageLevels);
     std::vector<std::vector<int>> masks(kStageLevels);
     std::vector<std::vector<Role>> roles(kStageLevels);
+    std::vector<int> lostPhase;   // levels whose phase room had no cell with wall above and below
+    std::vector<std::map<int, int>> gatePlan(kStageLevels);   // Stage A: planned bomb-gate rooms per level (room -> flags)
+    std::vector<std::map<std::pair<int, int>, int>> linkPlan(kStageLevels);   // Stage A: explicit vertical link flavours
     std::set<int> used;
     // `variety` = how many ARCHETYPES each room type may use. With the maze
     // layout the exit combinations multiply (7 combos x 2Gap x role bits), so
@@ -4028,8 +5056,21 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                 rl[i] = RoleForRoom(i, count, plan);
                 if (IsChannelRoom(l, walks[l - 1], p)) rl[i] = Role::Normal;
             }
+            {
+                const GatePlanData gpd = PlanGates(l, walks[l - 1], plan.twogap);
+                gatePlan[l - 1] = gpd.rooms;
+                g_bombCap[l] = std::max(1, gpd.bombs);
+                for (const auto& gr : gpd.rooms) g_gateRoomSet.insert({l, gr.first});
+                linkPlan[l - 1] = gpd.link;
+            }
+            std::vector<Role> displaced;   // roles a planned gate room had: they move to another room
+            for (const auto& g : gatePlan[l - 1]) {
+                if (rl[g.first] != Role::Normal) displaced.push_back(rl[g.first]);
+                rl[g.first] = Role::Normal;
+            }
             auto canHost = [&](int i, Role r) {
                 if (i <= 0 || i >= count - 1) return false;
+                if (gatePlan[l - 1].count(i)) return false;     // a planned gate room hosts no hazard
                 // user rule 2026-11-16: a hot room has NO side exit. The side aisle (and the
                 // corridor span) is cut through band 1, which erased the hot walls of 120 of the
                 // 130 hot rooms (HotSplit kept 1.0 of 7 hot cells, 23 rooms had none).
@@ -4116,6 +5157,10 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     rl[host] = want;
                 }
             }
+            for (const Role dr : displaced) {
+                for (int j = 1; j < count - 1; ++j)
+                    if (rl[j] == Role::Normal && canHost(j, dr)) { rl[j] = dr; break; }
+            }
             // Pass 2: the shape mask (arch keyed by the room's role + the exit
             // combination; corridor rooms stay plain, see below).
             for (int i = 0; i < count; ++i) {
@@ -4156,9 +5201,12 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     }
                 }
                 if (repair.flat.count({l, i})) arch = 0;   // reach repair
+                const auto gp = gatePlan[l - 1].find(i);
+                const int gateKind = gp == gatePlan[l - 1].end() ? 0 : ((gp->second & 1) ? 1 : 2);
+                if (gateKind) arch = 0;                    // a gate room is a clean offset corridor
                 const int mask = RoomShapeMask(l, walks[l - 1], walks[l - 1][i],
                                                i, role, plan.twogap,
-                                               i == count - 1)
+                                               i == count - 1, gateKind, &linkPlan[l - 1])
                                  | (arch << kArchShift);
                 masks[l - 1].push_back(mask);
             }
@@ -4169,13 +5217,14 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             for (int i = 0; i < count; ++i) {
                 const GridPos& pi = walks[l - 1][i];
                 if ((pi.y + l) % 2 != 0) continue;
+                if (i == 0) continue;     // the start room keeps a 1-cell exit: its band 3 stays walled for the start gate
                 for (int j = 0; j < count; ++j) {
                     const GridPos& pj = walks[l - 1][j];
                     if (pj.x != pi.x || pj.y != pi.y + 1) continue;
                     auto plain = [&](int k) {
                         return (roles[l - 1][k] == Role::Normal
                                 || roles[l - 1][k] == Role::Hot)
-                            && !(masks[l - 1][k] & (SHAPE_CHANNEL | SHAPE_WATER));
+                            && !(masks[l - 1][k] & (SHAPE_CHANNEL | SHAPE_WATER | SHAPE_GATEWALL | SHAPE_GATEH));   // a planned gate room keeps its gate cell walled
                     };
                     if (!plain(i) || !plain(j)) continue;
                     if (!(masks[l - 1][i] & SHAPE_S)
@@ -4278,8 +5327,21 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     for (int a2 = 0; a2 < 2; ++a2)
                     for (int s1 = 0; s1 < 3; ++s1)
                     for (int b2 = 0; b2 < 2; ++b2)
-                    for (int n1 = 0; n1 < 3; ++n1) {
+                    for (int n1 = 0; n1 < 3; ++n1)
+                    for (int fa = 0; fa < 2; ++fa)
+                    for (int fb = 0; fb < 2; ++fb) {
                         int ma = aBase, mb = bBase;
+                        if (fa) ma ^= SHAPE_FLIP;
+                        if (fb) mb ^= SHAPE_FLIP;
+                        const int noFlip = SHAPE_START | SHAPE_GATE | SHAPE_CHANNEL | SHAPE_WATER;
+                        auto flippable = [&](int base) {
+                            return !(base & noFlip)
+                                && (base & (SHAPE_N | SHAPE_S)) == (SHAPE_N | SHAPE_S);
+                        };
+                        if ((fa && !flippable(aBase)) || (fb && !flippable(bBase))) continue;
+                        // planned gate rooms keep their flavours (a pocket needs a plain top, a lobby plain exits)
+                        const int frozen = SHAPE_GATEWALL | SHAPE_GATEH;
+                        if (((aBase & frozen) && (a2 || fa || s1)) || ((bBase & frozen) && (b2 || fb || n1))) continue;
                         if (a2) ma |= SHAPE_2GAP;
                         if (s1 == 1) ma &= ~SHAPE_S1;
                         if (s1 == 2) ma |= SHAPE_S1;
@@ -4320,6 +5382,24 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             }
             if (!changed) break;
         }
+        // USER RULE 2026-12-08: in a vertical stack only ONE room may have the same entry and exit points
+        // (a straight fall); every other room of the stack must vary (count or position).
+        for (int l = 6; l <= kStageLevels; ++l) {
+            std::map<int, int> straightIn;      // column x -> straight rooms in that column's stacks
+            const auto& wk = walks[l - 1];
+            for (int i = 1; i + 1 < (int)wk.size(); ++i) {
+                const int m = masks[l - 1][i];
+                if (!(m & SHAPE_N) || !(m & SHAPE_S)) continue;
+                if (vertCells(m, true) != vertCells(m, false)) continue;
+                ++straightIn[wk[i].x * 64 + 0];
+            }
+            for (const auto& [k, cnt] : straightIn) {
+                if (cnt > 1 && std::getenv("SAVIOR_GEN_DEBUG"))
+                    std::fprintf(stderr, "stack: level %d column %d has %d straight rooms (rule: one per stack)\n", l, k / 64, cnt);
+                if (cnt > 1) repair.problems.push_back("level " + std::to_string(l) + ": column " + std::to_string(k / 64)
+                        + " has " + std::to_string(cnt) + " straight-fall rooms (only one per vertical stack)");
+            }
+        }
         // HCRUNCH GAPS (user rule 2026-10-25): the player survives a crunch
         // only by leaving band 1, so its ceiling AND floor need a contiguous
         // gap of >= 4 tiles (user rule 2026-10-26: `###....###`, a 1-2 cell
@@ -4335,6 +5415,36 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             }
             return best;
         };
+        // SHAPE BUDGET: the library holds kCrunchShapeCap shapes and the crunch rooms need room to widen.
+        // When the plain masks already come close, the rarest archetype of ORDINARY rooms is dropped (a plain
+        // room is cleaner and shared) until the budget is met.
+        {
+            auto countShapes = [&]() {
+                std::set<int> live;
+                for (const auto& row : masks) for (int m : row) live.insert(m);
+                return (int)live.size();
+            };
+            const int budget = kCrunchShapeCap - 20;
+            while (countShapes() > budget) {
+                std::map<int, int> uses;
+                for (const auto& row : masks) for (int m : row) ++uses[m];
+                int pick = -1, pickUses = 1 << 20;
+                for (const auto& [m, u] : uses) {
+                    if (!((m >> kArchShift) & kArchMask)) continue;
+                    if (m & (SHAPE_START | SHAPE_GATE | SHAPE_GATEH | SHAPE_GATEWALL | SHAPE_CHANNEL | SHAPE_WATER | SHAPE_HOT | SHAPE_PROFILE)) continue;
+                    bool allNormal = true;
+                    for (int l = 1; l <= kStageLevels; ++l)
+                        for (int i = 0; i < (int)masks[l - 1].size(); ++i)
+                            if (masks[l - 1][i] == m && roles[l - 1][i] != Role::Normal) allNormal = false;
+                    if (!allNormal) continue;
+                    if (u < pickUses) { pickUses = u; pick = m; }
+                }
+                if (pick < 0) break;
+                const int plain = pick & ~(kArchMask << kArchShift);
+                for (auto& row : masks) for (int& m : row) if (m == pick) m = plain;
+            }
+            if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "shape budget: %d shapes\n", countShapes());
+        }
         const std::vector<std::vector<int>> plainMasks = masks;
         std::vector<std::pair<int, int>> crunchRooms;   // (level, room)
         for (int l = 1; l <= kStageLevels; ++l) {
@@ -4381,6 +5491,23 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                 }
             }
         };
+        // A thin wall beats a crunch (user 2026-12-08): a crunch room whose widened floor would
+        // reshape a planned gate room below it (plain exits, clean lobby) becomes an ordinary room.
+        {
+            std::vector<std::pair<int, int>> keep;
+            for (const auto& c : crunchRooms) {
+                const auto& wk = walks[c.first - 1];
+                int below = -1;
+                for (int j = 0; j < (int)wk.size(); ++j)
+                    if (wk[j].x == wk[c.second].x && wk[j].y == wk[c.second].y + 1) below = j;
+                const bool clash = below >= 0 && (masks[c.first - 1][below] & (SHAPE_GATEH | SHAPE_GATEWALL))
+                                   && longestRun(vertCells(masks[c.first - 1][c.second], false)) < 4;
+                if (clash) roles[c.first - 1][c.second] = Role::Normal;
+                else keep.push_back(c);
+            }
+            if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "crunch rooms %zu -> %zu after the gate clash filter\n", crunchRooms.size(), keep.size());
+            crunchRooms = keep;
+        }
         // Every widened room (and the one under it) is a NEW shape; the bank3
         // shape window holds only so many, so the LAST crunch rooms go back to
         // ordinary rooms until the library fits kCrunchShapeCap.
@@ -4401,6 +5528,7 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             crunchRooms.insert(crunchRooms.end(), extra.begin(), extra.end());
         }
         size_t kept = crunchRooms.size();
+        if (std::getenv("SAVIOR_GEN_DEBUG")) { masks = plainMasks; std::fprintf(stderr, "shapes without crunch %d\n", liveShapes()); for (const auto& c : crunchRooms) widen(c.first, c.second); std::fprintf(stderr, "shapes with all crunch %d (cap %d)\n", liveShapes(), kCrunchShapeCap); masks = plainMasks; }
         for (const auto& c : crunchRooms) widen(c.first, c.second);
         while (kept > 0 && liveShapes() > kCrunchShapeCap) {
             --kept;
@@ -4439,7 +5567,7 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             if (i == 0 || i + 1 == (int)walks[l - 1].size()) continue;
             if ((m & (SHAPE_N | SHAPE_S)) != (SHAPE_N | SHAPE_S)) continue;
             if (m & (SHAPE_H | SHAPE_START | SHAPE_GATE | SHAPE_WATER
-                     | SHAPE_CHANNEL)) continue;
+                     | SHAPE_CHANNEL | SHAPE_GATEWALL | SHAPE_GATEH)) continue;
             if (repair.flat.count({l, i}) && role != Role::Hot) continue;
             const int base = m & ~(kArchMask << kArchShift);
             const ModelData plain = MakeShapeModel(0, base);
@@ -4554,8 +5682,16 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                 // on band 2 of a straight corridor room with WALL above and
                 // below it (cell 2: the floor holes are cells 4/5/8/9), so it
                 // is only ever crossed sideways (user rule 2026-10-27).
-                room.feature_cells.push_back(
-                    {1, kPhaseCell, (int)TileType::PHASE});
+                // User 2026-12-08: the wall sat too near the room edge to stop once you notice
+                // it: it takes the first cell of 4, 3, 2 (towards the centre) with wall above/below.
+                const ModelData& pm = models[shapeId[masks[l - 1][i]]];
+                int pc = -1;
+                for (int c : {4, 3, 2})
+                    if (pm.tiles[0 * kRoomWidth + c] != 0 && pm.tiles[2 * kRoomWidth + c] != 0) { pc = c; break; }
+                // no cell with wall above AND below: the wall moves to another corridor room after the build
+                if (pc < 0) lostPhase.push_back(l);
+                else room.feature_cells.push_back(
+                    {1, pc, (int)TileType::PHASE});
             }
             if (roles[l - 1][i] == Role::Hcrunch) {
                 // Fixed 10-cell prefix on the middle band (live stage form).
@@ -4584,7 +5720,8 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                             && sm.tiles[0 * kRoomWidth + c] != 0
                             && sm.tiles[2 * kRoomWidth + c] != 0
                             && (sm.height <= 3
-                                || sm.tiles[3 * kRoomWidth + c] != 0)) {
+                                || sm.tiles[3 * kRoomWidth + c] != 0)
+                            && ThinWallOk(sm, 1, c)) {
                         room.asym_patches.push_back(
                             {1, c, (int)TileType::SOLID_WALL, 1});
                         break;
@@ -4606,7 +5743,8 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                             && sm0.tiles[0 * kRoomWidth + c] != 0
                             && sm0.tiles[2 * kRoomWidth + c] != 0
                             && (sm0.height <= 3
-                                || sm0.tiles[3 * kRoomWidth + c] != 0)) {
+                                || sm0.tiles[3 * kRoomWidth + c] != 0)
+                            && ThinWallOk(sm0, 1, c)) {
                         room.asym_patches.push_back(
                             {1, c, (int)TileType::SOLID_WALL, 1});
                         break;
@@ -4622,8 +5760,25 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             // patched band OPEN and the other two bands WALLED at that column.
             // The optional second block is the BALL (side 0, additive) on the
             // mirrored cell — it only needs band 1 open there.
+            // Stage A: a PLANNED gate room. V (pocket): both strips, M1 at col 7 and ball at col 12 (model
+            // cell 7 mirrored). H (lobby): M1 at cell 4 for a west link, ball at col 15 (cell 5) for an east one.
+            {
+                const auto gp = gatePlan[l - 1].find(i);
+                if (gp != gatePlan[l - 1].end()) {
+                    const int f = gp->second;
+                    if ((f & 1) && (masks[l - 1][i] & SHAPE_GATEWALL)) {
+                        room.asym_patches.push_back({1, 7, (int)TileType::SOLID_WALL, 1});
+                        room.asym_patches.push_back({1, 2, (int)TileType::SOLID_WALL, 0});
+                    }
+                    if ((f & 6) && (masks[l - 1][i] & SHAPE_GATEH)) {
+                        if (f & 2) room.asym_patches.push_back({1, 4, (int)TileType::SOLID_WALL, 1});
+                        if (f & 4) room.asym_patches.push_back({1, 5, (int)TileType::SOLID_WALL, 0});
+                    }
+                }
+            }
             if (roles[l - 1][i] == Role::Normal && i > 0
                     && i < roomCount - 1 && plan.patch && i % 3 == 2
+                    && !gatePlan[l - 1].count(i)
                     && !repair.noPatch.count({l, i})) {
                 const ModelData& sm = models[shapeId[masks[l - 1][i]]];
                 int col = -1;
@@ -4638,7 +5793,8 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                             && sm.tiles[0 * kRoomWidth + c] != 0
                             && sm.tiles[2 * kRoomWidth + c] != 0
                             && (sm.height <= 3
-                                || sm.tiles[3 * kRoomWidth + c] != 0)) {
+                                || sm.tiles[3 * kRoomWidth + c] != 0)
+                            && ThinWallOk(sm, 1, c)) {
                         col = c;
                         break;
                     }
@@ -4720,7 +5876,8 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                                     && sm.tiles[0 * kRoomWidth + other] != 0
                                     && sm.tiles[2 * kRoomWidth + other] != 0
                                     && (sm.height <= 3
-                                        || sm.tiles[3 * kRoomWidth + other] != 0))
+                                        || sm.tiles[3 * kRoomWidth + other] != 0)
+                                    && ThinWallOk(sm, 1, other))
                                 room.asym_patches.push_back(
                                     {1, other, (int)TileType::SOLID_WALL, 1});
                         }
@@ -5300,6 +6457,37 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
                     }
                 }
             }
+            // no room has air for a second bat (corridor levels): a lamp is an object too
+            if (!have && std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "density L%d: lamp fallback\n", l);
+            for (int ri = 1; !have && ri < (int)lv.rooms.size(); ++ri) {
+                RoomData& room = lv.rooms[ri];
+                if (objs(room) != 1 || ri == lv.miner_room || room.bottom_band) continue;
+                bool door = false;
+                for (const auto& p : room.asym_patches)
+                    door = door || (p.size() >= 3 && p[2] == 9);
+                if (door || roles[l - 1][ri] == Role::Gate || roles[l - 1][ri] == Role::Phase) continue;
+                const ModelData* sm = nullptr;
+                for (const ModelData& m : models) if (m.id == room.model_id) { sm = &m; break; }
+                if (!sm || sm->mid_band_type == 1) continue;
+                const int units = BandUnits(*sm);
+                const int firstRow = room.enemies.empty() ? (int)room.lamps[0].y : (int)room.enemies[0].y;
+                const int nb = (int)sm->tiles.size() / std::max(1, sm->width);
+                for (int b = 0; b < nb && !have; ++b) {
+                    if ((int)BandY(*sm, b) == firstRow || (int)BandY(*sm, b) / std::max(1, units) == firstRow / std::max(1, units)) continue;
+                    int cell = LampCell(*sm, b, 8);
+                    for (int c = 0; cell < 0 && c < kRoomWidth; ++c) {   // any air cell with a wall beside it
+                        const auto wall = [&](int x) { return x < 0 || x >= kRoomWidth || sm->tiles[b * sm->width + x] != 0; };
+                        if (!wall(c) && (wall(c - 1) || wall(c + 1)) && c > 0 && c < kRoomWidth - 1) cell = c;
+                    }
+                    if (cell < 0) continue;
+                    LampData lamp;
+                    lamp.x = (float)(cell * 2);
+                    lamp.y = BandY(*sm, b);
+                    lamp.lit = true;
+                    room.lamps.push_back(lamp);
+                    have = true;
+                }
+            }
         }
     }
     for (int l = 1; l <= kStageLevels; ++l) {
@@ -5340,9 +6528,12 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             if (dropped) continue;
         }
         bool onlyStartBlock = true;     // the one block a route may cross
-        for (int ri : rr.crossed) onlyStartBlock = onlyStartBlock && ri == 0;
-        if (rr.bombs >= 0 && rr.bombs <= kMaxBombsPerLevel && onlyStartBlock)
+        for (int ri : rr.crossed)
+            onlyStartBlock = onlyStartBlock && (ri == 0 || gatePlan[l - 1].count(ri));   // + the planned mandatory walls
+        if (rr.bombs >= 0 && rr.bombs <= std::max(kMaxBombsPerLevel, kBombsRequired(l)) && onlyStartBlock)
             continue;
+        // creatures in the way of a planned mandatory wall are cleared after the build (below), not by flattening rooms
+        if (rr.bombs < 0 && !gatePlan[l - 1].empty()) continue;
         bool queued = false;
         if (rr.bombs > 0) {
             // Reachable only through ledge blocks (a level may ask for the
@@ -5385,6 +6576,71 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
         }
     }
 
+    // Stage A: a planned gate room is clean (HERO-like): no creature may stand in the lobby / pocket
+    // where the player has to plant the bomb (a spider zone there made the strip unbombable).
+    for (int l : lostPhase) {
+        int hostRoom = -1, hostCol = -1;
+        if (FindPhaseHost(levels[l - 1], models, -1, {}, &hostRoom, &hostCol))   // never seals an enemy off (see FindPhaseHost)
+            levels[l - 1].rooms[hostRoom].feature_cells.push_back({1, hostCol, (int)TileType::PHASE});
+        else if (std::getenv("SAVIOR_GEN_DEBUG")) std::fprintf(stderr, "level %d: the phase wall found no corridor room\n", l);
+    }
+    auto clearGateRooms = [&]() {
+        for (int l = 1; l <= kStageLevels; ++l)
+            for (const auto& g : gatePlan[l - 1]) {
+                auto& en = levels[l - 1].rooms[g.first].enemies;
+                en.erase(std::remove_if(en.begin(), en.end(), [](const EnemyData& e) {
+                    return e.type == (int)EnemyType::SPIDER   // bats are dodgeable (user): they may stay
+                        || e.type == (int)EnemyType::SNAKE || e.type == (int)EnemyType::GIANT_MOTH;
+                }), en.end());
+            }
+    };
+    clearGateRooms();
+    // A creature zone the route is forced through (a one-band corridor with a spider / moth) is removed
+    // before any item is placed: items and the route planner need a creature-free way.
+    for (int l = 6; l <= kStageLevels; ++l) {
+        for (int pass = 0; pass < 4; ++pass) {
+            const ReachResult rg = AnalyseReach(levels[l - 1], models);
+            if (rg.dangerRooms.empty() && rg.deadStrips.empty()) break;
+            bool removed = false;
+            std::vector<int> clearRooms = rg.dangerRooms;
+            for (int ds : rg.deadStrips) {      // a mandatory wall nobody can reach: the creature in the room before it goes
+                const RoomData& dead = levels[l - 1].rooms[ds];
+                for (int q = 0; q < (int)levels[l - 1].rooms.size(); ++q)
+                    if (std::abs(levels[l - 1].rooms[q].room_x - dead.room_x) + std::abs(levels[l - 1].rooms[q].room_y - dead.room_y) <= 1)
+                        clearRooms.push_back(q);
+            }
+            for (int dr : clearRooms) {
+                auto& en = levels[l - 1].rooms[dr].enemies;
+                const size_t before = en.size();
+                en.erase(std::remove_if(en.begin(), en.end(), [](const EnemyData& e) {
+                    return e.type == (int)EnemyType::SPIDER || e.type == (int)EnemyType::SNAKE
+                        || e.type == (int)EnemyType::GIANT_MOTH;
+                }), en.end());
+                removed = removed || en.size() != before;
+            }
+            if (!removed) break;
+        }
+    }
+    // Bomb gates: the cheapest route needs exactly kBombsRequired(level) bombs.
+    for (int l = 1; l <= kStageLevels; ++l) {
+        // SAVIOR_SKIP_BOMB_PLAN=1: no bomb gates / packs (their reachability search is slow);
+        // the user runs that step later (2026-12-08).
+        if (std::getenv("SAVIOR_SKIP_BOMB_PLAN") && std::getenv("SAVIOR_GEN_DEBUG")) {
+            g_dbgStrips = true;
+            std::fprintf(stderr, "-- level %d\n", l);
+            const ReachResult rg = AnalyseReach(levels[l - 1], models);
+            g_dbgStrips = false;
+            std::string ds;
+            for (int dr : rg.deadStrips) ds += std::to_string(dr + 1) + " ";
+            std::fprintf(stderr, "stageA: level %d needs %d bomb(s), the planned gates give %d; dead strips in rooms [%s]\n", l, kBombsRequired(l), rg.bombs, ds.c_str());
+        }
+        if (!std::getenv("SAVIOR_SKIP_BOMB_PLAN") && PlanBombGates(levels[l - 1], models, l) < 0) {
+            // best effort for now: report how many bombs the cheapest route really needs
+            const ReachResult rg = AnalyseReach(levels[l - 1], models);
+            std::fprintf(stderr, "bomb gates: level %d needs %d bomb(s) on its route but only %d could be placed\n",
+                         l, kBombsRequired(l), rg.bombs);
+        }
+    }
     // Extra miners next, then the power cells: the cells' route has to include
     // the miners the player must walk to.
     for (int l = 1; l <= kStageLevels; ++l) fixDirs(levels[l - 1]);   // last word on spider placement
@@ -5401,6 +6657,13 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             repair.problems.push_back(
                 "level " + std::to_string(l) + ": the route is longer than the "
                 "timer but no room can host a power cell");
+        }
+    }
+    // Bomb packs: enough supply for every strip the player may explore.
+    for (int l = 1; l <= kStageLevels; ++l) {
+        if (!std::getenv("SAVIOR_SKIP_BOMB_PLAN") && PlanBombPacks(levels[l - 1], models, l) < 0) {
+            repair.problems.push_back(
+                "level " + std::to_string(l) + ": no room can host the bomb packs its strips need");
         }
     }
     // Doors + the key (level 15+) take their slots before the moths and snakes.
@@ -5428,6 +6691,80 @@ void DataSerializer::Build20LevelStage(std::vector<LevelData>& levels,
             repair.problems.push_back(
                 "level " + std::to_string(l) + ": no room can host its giant "
                 "moth / snake");
+        }
+    }
+    clearGateRooms();
+    // A planned mandatory wall that the player cannot reach is cut off by a spider / moth / snake zone
+    // in the room before it (a one-band corridor): the creature goes, the wall stays reachable.
+    for (int l = 6; l <= kStageLevels; ++l) {
+        if (gatePlan[l - 1].empty()) continue;
+        for (int pass = 0; pass < 4; ++pass) {
+            const ReachResult rg = AnalyseReach(levels[l - 1], models);
+            if (rg.deadStrips.empty()) break;
+            bool removed = false;
+            for (int dr : rg.deadStrips) {
+                const RoomData& dead = levels[l - 1].rooms[dr];
+                for (auto& nb : levels[l - 1].rooms) {
+                    if (std::abs(nb.room_x - dead.room_x) + std::abs(nb.room_y - dead.room_y) > 1) continue;
+                    auto& en = nb.enemies;
+                    const size_t before = en.size();
+                    en.erase(std::remove_if(en.begin(), en.end(), [](const EnemyData& e) {
+                        return e.type == (int)EnemyType::SPIDER || e.type == (int)EnemyType::SNAKE
+                            || e.type == (int)EnemyType::GIANT_MOTH;
+                    }), en.end());
+                    removed = removed || en.size() != before;
+                }
+            }
+            if (!removed) break;
+        }
+    }
+    // Density rule, last word (from level 5 a level needs a room with two objects): the placements above
+    // strip creatures from the gate corridors, so a level may be left without a pair. A lamp is harmless
+    // (it lights, it never hurts and blocks nothing): it goes next to a wall in a one-object room.
+    for (int l = 5; l <= kStageLevels; ++l) {
+        LevelData& lv = levels[l - 1];
+        auto objs = [](const RoomData& r) { return (int)(r.enemies.size() + r.lamps.size()); };
+        bool have = false;
+        for (const RoomData& r : lv.rooms) have = have || objs(r) >= 2;
+        for (int ri = 1; !have && ri < (int)lv.rooms.size(); ++ri) {
+            RoomData& room = lv.rooms[ri];
+            if (objs(room) != 1 || ri == lv.miner_room || room.bottom_band || !room.feature_cells.empty()) continue;
+            bool door = false;
+            for (const auto& pt : room.asym_patches) door = door || (pt.size() >= 3 && pt[2] == 9);
+            if (door) continue;
+            const ModelData* sm = nullptr;
+            for (const ModelData& m : models) if (m.id == room.model_id) { sm = &m; break; }
+            if (!sm || sm->mid_band_type == 1 || sm->width != kRoomWidth) continue;
+            const int units = std::max(1, BandUnits(*sm));
+            const int nb = (int)sm->tiles.size() / sm->width;
+            const int firstRow = room.enemies.empty() ? (int)room.lamps[0].y : (int)room.enemies[0].y;
+            for (int b = 0; b < nb && !have; ++b) {
+                if ((int)BandY(*sm, b) == firstRow || (int)BandY(*sm, b) / units == firstRow / units) continue;
+                const auto wall = [&](int x) { return sm->tiles[b * sm->width + x] != 0; };
+                for (int c = 1; c < kRoomWidth - 1 && !have; ++c) {
+                    if (wall(c) || !(wall(c - 1) || wall(c + 1)) || (wall(c - 1) && wall(c + 1) && false)) continue;
+                    LampData lamp;
+                    lamp.x = (float)(c * 2);
+                    lamp.y = BandY(*sm, b);
+                    lamp.lit = true;
+                    room.lamps.push_back(lamp);
+                    have = true;
+                }
+            }
+        }
+    }
+    if (std::getenv("SAVIOR_GEN_DEBUG")) {
+        for (int l = 6; l <= kStageLevels; ++l) {
+            g_dbgStrips = true;
+            std::fprintf(stderr, "-- final level %d\n", l);
+            const ReachResult rg = AnalyseReach(levels[l - 1], models);
+            g_dbgStrips = false;
+            std::string ds;
+            for (int dr : rg.deadStrips) ds += std::to_string(dr + 1) + " ";
+            std::string cr, gp;
+            for (int c : rg.crossed) cr += std::to_string(c + 1) + " ";
+            for (const auto& g : gatePlan[l - 1]) gp += std::to_string(g.first + 1) + " ";
+            std::fprintf(stderr, "stageAfinal: level %d needs %d, gates give %d; dead [%s] crossed [%s] planned rooms [%s]\n", l, kBombsRequired(l), rg.bombs, ds.c_str(), cr.c_str(), gp.c_str());
         }
     }
 }

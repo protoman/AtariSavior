@@ -27,9 +27,12 @@ the same search and repairs a failing level; this is the independent guard):
     2026-10-25: level 8 room 3, "the only way I can continue is dying by the
     enemy below the path"). Costed like a wall: a route through one is a
     failure.
-Rule: a level must be finishable with at most ONE bomb and that bomb may only
-be the START room's designed block (user rule 2026-10-21); every other route
-must be open.
+Rule (user 2026-12-08, replaces the 2026-10-21 "one bomb, the start block" rule): the cheapest
+route to the miner needs EXACTLY bombs_rule(level) = 1 + (level - 1) // 5 bombs (a layout that cannot hold
+that many mandatory walls is listed in KNOWN_CAP with what it does hold). Every thin wall has solid
+ground on both sides (3 outer columns, 2 centre columns, no hole). Items (extra miners, packs) may stand
+past the mandatory walls: the player bombs them. The carry is 5 bombs; a route that asks for more
+needs bomb packs (+2) in the bomb-free region.
 
   stage_reach.py [stage.json]        report; exit 1 on any failing level
 """
@@ -41,6 +44,19 @@ SOLID_WALL = 1
 
 
 DANGER = 1000
+BOMB_CARRY = 5                 # BOMBS_MAX: the player starts a level with 5
+PACK_BOMBS = 2
+# Levels whose layout cannot hold the rule's walls (DataSerializer.cpp, PlanGates: one wall per lobby side,
+# lobbies only on side links): level -> the bombs the generator really places.
+KNOWN_CAP = {31: 6}
+
+
+def bombs_rule(level):
+    return 1 + (level - 1) // 5
+
+
+def bombs_expected(level):
+    return KNOWN_CAP.get(level, bombs_rule(level))
 
 
 def enemy_x_px(col):
@@ -87,8 +103,9 @@ def _grid(model, room, sides=(True, True)):
     return air, bomb, danger
 
 
-def _free_reach(level, grids, at):
-    """Cells reachable with no bomb and no spider zone (every strip is a wall)."""
+def _free_reach(level, grids, at, opened=()):
+    """Cells reachable with no bomb and no spider zone (every strip is a wall, except the `opened`
+    (room, band, col) strips, which are already bombable and so passable)."""
     rooms = level["rooms"]
     s = min(max(level["start_room"], 0), len(rooms) - 1)
     sf = next((f for f in (4, 3, 5, 2, 6, 7, 8, 9) if grids[s][0][0][f]), 4)
@@ -113,20 +130,33 @@ def _free_reach(level, grids, at):
             ga, gb, gd = grids[nr]
             if not (0 <= nb < len(ga) and 0 <= nf < 20 and ga[nb][nf]):
                 continue
-            if (nb, nf) in gb or (nb, nf) in gd or (nr, nb, nf) in seen:
+            if ((nb, nf) in gb and (nr, nb, nf) not in opened) or (nb, nf) in gd or (nr, nb, nf) in seen:
                 continue
             seen.add((nr, nb, nf))
             stack.append((nr, nb, nf))
     return seen
 
 
+def _ground_both_sides(air, b, c):
+    """User rule 2026-12-08: a thin wall at full column c (M1 strip c < 10, ball strip c >= 10) has
+    ground in ITS OWN band on both sides: 3 columns on the outer side, 2 on the centre side."""
+    out = -1 if c < 10 else 1
+    if b + 1 >= len(air):
+        return False
+
+    def stand(f):
+        return 0 <= f < 20 and air[b][f] and not air[b + 1][f]
+    return (all(stand(c + out * d) for d in (1, 2, 3))
+            and all(stand(c - out * d) for d in (1, 2)))
+
+
 def level_grids(level, models, at=None):
     """-> (grids, dead_rooms). The blast window is centred 7 px LEFT of the player
-    (BombX = RoomX, visible left = BombX - 7, +-2 display columns), so a strip can
-    only be bombed from its CENTRE side (measured on the real ROM, level 18: RoomX 49
-    left of the strip never sets its dead bit, RoomX 66 right of it does). A left
-    (M1) strip at cell l needs ground to stand on at l+1 / l+2, a right (ball) strip
-    at full column F at F-1 / F-2, in a cell reachable with every strip a wall.
+    (BombX = RoomX, visible left = BombX - 7, +-2 display columns): a left (M1) strip at cell l
+    is bombed from l+1 / l+2 (centre side) or from l-3 (outer side: plant, get clear); a right
+    (ball) strip at full column F from F-1 / F-2 or F+3. The player stands in the strip's OWN
+    band, on ground, in a cell reachable with every NOT-YET-bombable strip a wall: a strip behind
+    another bombable strip is bombable too (fixpoint, as DataSerializer.cpp AnalyseReach).
     Strips nobody can bomb become WALLS and their rooms are reported."""
     rooms = level["rooms"]
     if at is None:
@@ -134,25 +164,35 @@ def level_grids(level, models, at=None):
     grids = [_grid(models[r["model_id"]], r,
                    ((r["room_x"] - 1, r["room_y"]) in at,
                     (r["room_x"] + 1, r["room_y"]) in at)) for r in rooms]
-    seen = _free_reach(level, grids, at)
-    dead = []
-    for ri, (air, bomb, _d) in enumerate(grids):
-        for (b, c) in sorted(bomb):
-            ok = False
-            for d in (1, 2):
+    strips = [(ri, b, c) for ri, (air, bomb, _d) in enumerate(grids) for (b, c) in sorted(bomb)]
+    accepted = set()
+    changed = True
+    while changed:
+        changed = False
+        # bombable strips so far are OPEN: the flood passes through them
+        for (ri, b, c) in accepted:
+            grids[ri][0][b][c] = True
+        seen = _free_reach(level, grids, at, accepted)
+        for (ri, b, c) in strips:
+            if (ri, b, c) in accepted:
+                continue
+            air = grids[ri][0]
+            if not _ground_both_sides(air, b, c):
+                continue
+            for d in (-3, 1, 2):     # outer side exactly 3 columns, centre side 1-2
                 f = c + d if c < 10 else c - d
-                if not 0 <= f < 20:
-                    continue
-                for bb in range(len(air) - 1):
-                    if air[bb][f] and not air[bb + 1][f] and (ri, bb, f) in seen:
-                        ok = True
-            if not ok:
-                air[b][c] = False
-                dead.append(ri)
-    for ri, (air, bomb, _d) in enumerate(grids):
-        for (b, c) in list(bomb):
-            if not air[b][c]:
-                bomb.discard((b, c))
+                if 0 <= f < 20 and b + 1 < len(air) and air[b][f] and not air[b + 1][f] and (ri, b, f) in seen:
+                    accepted.add((ri, b, c))
+                    changed = True
+                    break
+    dead = []
+    for (ri, b, c) in strips:
+        if (ri, b, c) not in accepted:
+            grids[ri][0][b][c] = False
+            grids[ri][1].discard((b, c))
+            dead.append(ri)
+    for (ri, b, c) in accepted:
+        grids[ri][0][b][c] = True
     return grids, sorted(set(dead))
 
 
@@ -243,17 +283,20 @@ def extra_miner_nodes(level, models):
     return out
 
 
-def reach_cells(level, models):
-    """Every (room, band, col) reachable without a bomb or a spider zone."""
+def reach_cells(level, models, max_bombs=0):
+    """Every (room, band, col) reachable with at most `max_bombs` bombs and no spider zone."""
     rooms = level["rooms"]
     at = {(r["room_x"], r["room_y"]): i for i, r in enumerate(rooms)}
     grids, _dead = level_grids(level, models, at)
     s = min(max(level["start_room"], 0), len(rooms) - 1)
     sf = next((f for f in (4, 3, 5, 2, 6, 7, 8, 9) if grids[s][0][0][f]), 4)
-    seen = {(s, 0, sf)}
-    stack = [(s, 0, sf)]
-    while stack:
-        ri, b, f = stack.pop()
+    best = {(s, 0, sf): 0}
+    pq = [(0, (s, 0, sf))]
+    while pq:
+        cost, node = heapq.heappop(pq)
+        if best.get(node, 1 << 30) < cost:
+            continue
+        ri, b, f = node
         air = grids[ri][0]
         r = rooms[ri]
         outs = [(ri, b + 1, f), (ri, b - 1, f), (ri, b, f + 1), (ri, b, f - 1)]
@@ -269,13 +312,14 @@ def reach_cells(level, models):
                 outs.append((at[(r["room_x"] - 1, r["room_y"])], b, 19))
         for nr, nb, nf in outs:
             ga, gb, gd = grids[nr]
-            if not (0 <= nb < len(ga) and 0 <= nf < 20 and ga[nb][nf]):
+            if not (0 <= nb < len(ga) and 0 <= nf < 20 and ga[nb][nf]) or (nb, nf) in gd:
                 continue
-            if (nb, nf) in gb or (nb, nf) in gd or (nr, nb, nf) in seen:
-                continue
-            seen.add((nr, nb, nf))
-            stack.append((nr, nb, nf))
-    return seen
+            c = cost + (1 if (nb, nf) in gb else 0)
+            nn = (nr, nb, nf)
+            if c <= max_bombs and best.get(nn, 1 << 30) > c:
+                best[nn] = c
+                heapq.heappush(pq, (c, nn))
+    return set(best)
 
 
 def route_segments(level, models):
@@ -292,7 +336,7 @@ def route_segments(level, models):
     for i, r in enumerate(rooms):
         h = len(grids[i][0])
         for e in r.get("enemies") or []:
-            if e.get("type") == POWER_CELL:
+            if e.get("type") == POWER_CELL and float(e.get("dir", 0)) >= 0:   # a pack (dir < 0) is bombs, not time
                 f = int(round(e["x"])) // 2
                 u = 12 // max(1, len(models[r["model_id"]]["tiles"])
                               // models[r["model_id"]]["width"])
@@ -425,6 +469,20 @@ def return_trip_traps(level, models):
     return out
 
 
+def pack_nodes(level, models):
+    """-> [(room, band, full col)] of the BOMB PACKS (a power-cell record with dir < 0)."""
+    out = []
+    for i, r in enumerate(level["rooms"]):
+        m = models[r["model_id"]]
+        bands = len(m["tiles"]) // m["width"]
+        bands = 4 if bands == 3 else bands
+        for e in r.get("enemies") or []:
+            if e.get("type") == POWER_CELL and float(e.get("dir", 0)) < 0:
+                u = 12 // max(1, bands)
+                out.append((i, min(bands - 1, int(e["y"]) // max(1, u)), int(round(e["x"])) // 2))
+    return out
+
+
 def problems(stage):
     """stage = the parsed JSON's ['stage'] dict -> list of failure strings."""
     models = {m["id"]: m for m in stage["models"]}
@@ -443,18 +501,32 @@ def problems(stage):
             where = sorted({lv["rooms"][c]["room_id"] + 1 for c in hazard})
             out.append(f"level {n}: the only route passes a spider's column "
                        f"in room(s) {where}")
-        elif bombs > 1 or any(c != 0 for c in crossed):
+        elif bombs != bombs_expected(n):
             where = sorted({lv["rooms"][c]["room_id"] + 1 for c in crossed})
-            out.append(f"level {n}: the only route crosses {bombs} async "
-                       f"block(s) in room(s) {where} (only the start room's "
-                       "designed block may be on the route)")
+            out.append(f"level {n}: the cheapest route needs {bombs} bomb(s) in room(s) {where}, "
+                       f"the rule asks for exactly {bombs_expected(n)}")
         else:
-            reach = reach_cells(lv, models)
+            reach = reach_cells(lv, models, bombs)
             lost = [n for n in extra_miner_nodes(lv, models) if n not in reach]
             if lost:
                 where = sorted({lv["rooms"][n[0]]["room_id"] + 1 for n in lost})
                 out.append(f"level {n_}: extra miner(s) in room(s) {where} cannot "
-                           "be reached without a bomb or a spider zone")
+                           f"be reached with {bombs} bomb(s) or without a spider zone")
+                continue
+            # packs: the supply (carry + 2 per pack) covers every bombable strip, or the level has the
+            # three packs the planner stops at; every pack stands where no bomb is needed
+            packs = pack_nodes(lv, models)
+            strips = sum(len(g[1]) for g in level_grids(lv, models)[0])
+            if BOMB_CARRY + PACK_BOMBS * len(packs) < strips and len(packs) < 3:
+                out.append(f"level {n}: {strips} bombable strips but only {len(packs)} bomb pack(s)")
+                continue
+            # a route that asks for more than the carry needs packs the player can reach with the bombs he has
+            early = reach_cells(lv, models, BOMB_CARRY)
+            need = max(0, bombs - BOMB_CARRY + PACK_BOMBS - 1) // PACK_BOMBS
+            have = sum(1 for p in packs if p in early)
+            if have < need:
+                out.append(f"level {n}: the route needs {bombs} bombs (carry {BOMB_CARRY}) but only {have} of "
+                           f"the {need} bomb pack(s) it needs are reachable with {BOMB_CARRY} bombs")
                 continue
             seg = route_segments(lv, models)
             if seg is None:
@@ -464,6 +536,32 @@ def problems(stage):
                            f"between timer refills (budget "
                            f"{CELL_BUDGET // 60} s of the {BAR_FRAMES // 60} s "
                            "bar) - the route needs a power cell")
+    return out
+
+
+def thin_wall_problems(stage):
+    """USER RULE 2026-12-08: EVERY thin wall has solid ground on both sides (3 outer, 2 centre columns,
+    no hole) so it can be bombed from both sides with room to get away. The dead-side PLUG (edge cell
+    with no room behind it) is an indestructible marker, not a wall."""
+    models = {m["id"]: m for m in stage["models"]}
+    out = []
+    for n, lv in enumerate(stage["levels"], start=1):
+        at = {(r["room_x"], r["room_y"]): i for i, r in enumerate(lv["rooms"])}
+        for ri, r in enumerate(lv["rooms"]):
+            air, _bomb, _d = _grid(models[r["model_id"]], r)
+            for p in r.get("asym_patches") or []:
+                if len(p) < 3 or p[2] != SOLID_WALL:
+                    continue
+                side = p[3] if len(p) > 3 else 0
+                col = p[1] if side == 1 else 10 + p[1]
+                edge = p[1] == (0 if side == 1 else 9)
+                has_room = ((r["room_x"] - 1, r["room_y"]) in at) if side == 1 else ((r["room_x"] + 1, r["room_y"]) in at)
+                if edge and not has_room:
+                    continue
+                band = p[0] + (1 if len(air) == 4 and len(models[r["model_id"]]["tiles"]) // models[r["model_id"]]["width"] == 3 and p[0] >= 2 else 0)
+                if not _ground_both_sides(air, band, col):
+                    out.append(f"level {n} room {ri + 1}: thin wall at full column {col} (band {band}) "
+                               "has no solid ground on both sides")
     return out
 
 

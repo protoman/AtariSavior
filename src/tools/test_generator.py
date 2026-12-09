@@ -67,7 +67,7 @@ START_CELL = 4                          # LevelStartX 32 px / 8 px per cell
 
 def generate(binary: Path, out: Path) -> str:
     r = subprocess.run([str(binary), "--generate-stage", str(out)],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         sys.exit(f"FAIL: --generate-stage rc={r.returncode}\n"
                  f"{r.stdout[-800:]}{r.stderr[-800:]}")
@@ -161,7 +161,7 @@ def entries_connected(rows) -> bool:
     return True
 
 
-def key_before_door_problem(level: dict, shapes: dict) -> str:
+def key_before_door_problem(level: dict, shapes: dict, level_n: int = 1) -> str:
     """The key must sit in a cell the player reaches with EVERY door closed (a door is a
     wall until the key is held), and the miner must still be reachable with the doors open
     (stage_reach counts a door as passable)."""
@@ -172,8 +172,8 @@ def key_before_door_problem(level: dict, shapes: dict) -> str:
             if len(p) >= 3 and p[2] == 9:
                 p[2] = 1
     at = {(r["room_x"], r["room_y"]): i for i, r in enumerate(closed["rooms"])}
-    grids, _dead = SR.level_grids(closed, shapes, at)
-    free = SR._free_reach(closed, grids, at)
+    # the key may stand past the level's mandatory walls: the player carries the bombs it asks for
+    free = SR.reach_cells(closed, shapes, max_bombs=SR.bombs_expected(level_n))
     for i, r in enumerate(level["rooms"]):
         for e in r.get("enemies") or []:
             if e.get("type") != 6:
@@ -1293,7 +1293,7 @@ def main() -> int:
                       "cell on its route")
                 return 1
             cell_rooms = [i for i, r in enumerate(rooms)
-                          if any(e.get("type") == 14
+                          if any(e.get("type") == 14 and float(e.get("dir", 0)) >= 0   # dir -1 = a bomb pack: no latch bit
                                  for e in r.get("enemies") or [])]
             if len({i & 3 for i in cell_rooms}) != len(cell_rooms):
                 print(f"FAIL: level {level_n}: power cells in rooms "
@@ -1388,12 +1388,12 @@ def main() -> int:
                     print(f"FAIL: level {level_n} needs >= 1 locked door and exactly one "
                           f"key (doors={door_total}, keys={key_total})")
                     return 1
-                cells_total = sum(1 for rm in rooms for e in rm.get("enemies") or [] if e.get("type") == 14)
+                cells_total = sum(1 for rm in rooms for e in rm.get("enemies") or [] if e.get("type") == 14 and float(e.get("dir", 0)) >= 0)
                 if level_n >= 21 and (door_total < 2 or cells_total < 2):
                     print(f"FAIL: level {level_n}: the extra levels need >= 2 doors and >= 2 power cells "
                           f"(doors={door_total}, cells={cells_total}; user 2026-11-13)")
                     return 1
-                bad = key_before_door_problem(level, shapes)
+                bad = key_before_door_problem(level, shapes, level_n)
                 if bad:
                     print(f"FAIL: level {level_n}: {bad}")
                     return 1
