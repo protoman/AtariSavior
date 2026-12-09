@@ -9,3 +9,10 @@ sprites, so each scanline shows only HALF of the columns and the other half on t
 frame (`Counter&1`). Every column is therefore drawn on alternate scanlines per frame = 30 Hz vertical-interlace
 flicker. Result in tools/tia_render.py (union of 2 frames): "1 AAA 012345" clean, 8 px pitch.
 Not cycle-exact in our TIA model: confirm in Stella before building on it.
+
+## Variants (2026-12-09)
+- `board12.asm`: 8-line rows, alternating parity (flicker at 30 Hz on 1-line strokes).
+- `board12_doubled_alt.asm`: 14-line rows, glyph rows doubled, alternating (1-line jitter).
+- `board12_doubled_static.asm`: same, parity never flips (no `DEC Counter`) - **chosen by the user: no flicker at all**.
+  Each glyph pixel row is one lit scanline + one dark one (CRT-scanline look). Font stride 16 bytes/glyph
+  (Y=13..1 read downward, rows stored bottom-to-top), 3 pages for 38 glyphs.

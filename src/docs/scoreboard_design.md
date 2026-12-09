@@ -25,13 +25,12 @@ BoardBuf / NameBuf are scratch that is dead on the screens that use them; the ro
 (the demo's `DHabort` path already does that for the title preview). No key = no name entry and no
 scoreboard (the same as the high score today).
 
-## Open design problem: the text kernel (phase 2)
-The 48-pixel score kernel draws 6 glyph columns per line (P0 x3 + P1 x3). A board row is 3 letters + 6 digits
-= 9 columns. Options, cheapest first:
-1. Two text lines per entry ("1 ABC" / "012345"): 10 lines of glyphs, fits 192 scanlines, ugly but cheap.
-2. HERO's 13+2 technique (P0 x3 + P1 x3 + ball ... 13 columns) - what the AGENTS.md "not yet implemented" list asks for.
-3. Playfield text (3x5 font, one PF pixel = 4 px, 10 columns per half): needs a mid-line PF rewrite.
-The entry screen ("GAME OVER" + 3 slots) fits the 6-column kernel as is.
+## Text kernel (phase 2, decided 2026-12-09)
+One row per entry, 12 columns: rank, space, 3 letters, space, 6 digits ("1 ABC 012345"). The 12-column kernel of
+github.com/dadecoza/atari2600-text-kernel (MIT; credit line for credits.txt is the user's to add): NUSIZ %110 on both
+players + a mid-scanline HMOVE shift, so every scanline shows half the columns. Variant chosen by the user after
+trying all three in Stella: doubled glyph rows (14 scanlines per text row), parity never flips = no flicker at all
+(tools/proto_board12/, `board12_doubled_static.asm`). The GAME OVER entry screen uses the same kernel.
 
 ## Phases
 1. Storage ops + tests - DONE.
