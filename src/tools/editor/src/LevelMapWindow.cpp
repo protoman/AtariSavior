@@ -7,6 +7,9 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QWheelEvent>
+#include <cmath>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -79,15 +82,39 @@ public:
             maxX = std::max(maxX, r.x);
             maxY = std::max(maxY, r.y);
         }
-        setMinimumSize(2 * kMargin + (maxX + 1) * kRoomW,
-                       kHeader + 2 * kMargin + (maxY + 1) * kRoomH + 18);
+        m_baseW = 2 * kMargin + (maxX + 1) * kRoomW;
+        m_baseH = kHeader + 2 * kMargin + (maxY + 1) * kRoomH + 18;
+        ApplyZoom();
         update();
     }
 
 protected:
+    // Ctrl + mouse wheel zooms the map around the cursor; a plain wheel scrolls.
+    void wheelEvent(QWheelEvent* e) override {
+        if (!(e->modifiers() & Qt::ControlModifier)) { e->ignore(); return; }
+        const double steps = e->angleDelta().y() / 120.0;
+        if (steps == 0.0) { e->accept(); return; }
+        const double old = m_zoom;
+        m_zoom = std::clamp(m_zoom * std::pow(1.15, steps), 0.15, 4.0);
+        if (m_zoom == old) { e->accept(); return; }
+        QScrollArea* sa = nullptr;
+        for (QWidget* w = parentWidget(); w && !sa; w = w->parentWidget())
+            sa = qobject_cast<QScrollArea*>(w);
+        const QPointF pos = e->position();            // widget coords before the resize
+        const QPointF logical = pos / old;
+        ApplyZoom();
+        if (sa) {
+            const QPointF viewportPos = mapTo(sa->viewport(), pos.toPoint());
+            sa->horizontalScrollBar()->setValue((int)(logical.x() * m_zoom - viewportPos.x()));
+            sa->verticalScrollBar()->setValue((int)(logical.y() * m_zoom - viewportPos.y()));
+        }
+        e->accept();
+    }
+
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.fillRect(rect(), QColor(12, 12, 20));
+        p.scale(m_zoom, m_zoom);
 
         for (const RoomView& r : m_rooms) {
             const int ox = kMargin + r.x * kRoomW;
@@ -212,10 +239,11 @@ protected:
         // room-sized cells across the whole canvas. Drawn ON TOP of the rooms
         // so a passage keeps a visible seam at the room border.
         p.setPen(QPen(QColor(125, 125, 150), 1));
-        for (int x = kMargin; x <= width(); x += kRoomW)
-            p.drawLine(x, 0, x, height());
-        for (int y = kHeader + kMargin; y <= height(); y += kRoomH)
-            p.drawLine(0, y, width(), y);
+        const int lw = (int)(width() / m_zoom) + 1, lh = (int)(height() / m_zoom) + 1;
+        for (int x = kMargin; x <= lw; x += kRoomW)
+            p.drawLine(x, 0, x, lh);
+        for (int y = kHeader + kMargin; y <= lh; y += kRoomH)
+            p.drawLine(0, y, lw, y);
 
         p.setPen(QColor(220, 220, 230));
         QFont head = font();
@@ -227,6 +255,14 @@ protected:
     }
 
 private:
+    void ApplyZoom() {
+        setMinimumSize((int)(m_baseW * m_zoom), (int)(m_baseH * m_zoom));
+        resize(minimumSize().expandedTo(size()));
+        update();
+    }
+    double m_zoom = 1.0;
+    int m_baseW = 2 * kMargin + kGrid * kRoomW;
+    int m_baseH = kHeader + 2 * kMargin + kGrid * kRoomH;
     std::vector<RoomView> m_rooms;
     int m_level = 1;
     QColor m_wall1{160, 160, 170};
