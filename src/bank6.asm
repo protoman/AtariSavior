@@ -1284,7 +1284,11 @@ StageSlot1B2:
     txa
     pha                         ; keep the candidate index across the type read
     lda (FetchPtr),Y            ; A = type — DIRECT, the record is in THIS bank
-    and #%00001111              ; b3 keeps 13/14 (mirrored lamp, power cell); b7 = dir (the record packs type|dir): indexing
+    cmp #$80 | CELL             ; a cell with b7 set = the BOMB PACK: pseudo type 12
+    bne .S1noPack
+    lda #12
+.S1noPack:
+    and #%00011111              ; b3 keeps 13/14 (mirrored lamp, power cell); b7 = dir (the record packs type|dir): indexing
     tax                         ;   the tables with it read past their end, so
                                 ;   slot 1 got ObjBase1/ObjHeight1 = 0 and the
                                 ;   object never drew (2026-10-22 tentacle demo)
@@ -1308,6 +1312,11 @@ StageSlot1B2:
     adc #1
     sta ObjTop1
     jmp S1Fin
+.S1retPop:
+    pla
+.S1ret:
+    jmp S1Fin
+; (the miner stage + band helper sit AFTER the ret stub: the long `beq .S1ret` above must reach it)
 .S1stageMiner:
     lda #OBJ_MINER
     sta ObjBase1
@@ -1316,12 +1325,10 @@ StageSlot1B2:
     lda MinerX
     sta ObjX1
     lda MinerY
-    clc
-    adc #3
     sec
     sbc RoomY
     clc
-    adc #1
+    adc #4                      ; (+3 draw offset, +1 as the enemy path)
     sta ObjTop1
     jmp S1Fin
 .S1band:
@@ -1338,10 +1345,6 @@ StageSlot1B2:
 .S1bRet:
     tya
     rts
-.S1retPop:
-    pla
-.S1ret:
-    jmp S1Fin
 
 ; ------------------------------------------------------------------------------
 ; PinSlot0 — with TWO candidates spanning two bands, slot 1 owns the highest
@@ -1390,10 +1393,9 @@ PinSlot0:
     cmp #3
     bcs .PSout                  ; 3+ candidates: the pin cannot name the middle
                                 ;   one - leave the rotation alone
-    txa                         ; count is 2 (two bands = two candidates): the
-    clc                         ;   entry `inc` + modulo lands on `desired` when
-    adc #1                      ;   FlickerFrame = desired + count - 1 = desired + 1
-    sta FlickerFrame            ;   (the old guard tested desired + count - 1 >= 2,
+    inx                         ; count is 2 (two bands = two candidates): the
+                                ;   entry `inc` + modulo lands on `desired` when
+    stx FlickerFrame            ;   FlickerFrame = desired + count - 1 = desired + 1            ;   (the old guard tested desired + count - 1 >= 2,
                                 ;   which refused desired = 1: a higher-band
                                 ;   RECORD 0 left the lower object to the 1-of-2
                                 ;   rotation = flicker, user 2026-10-26)
@@ -1536,7 +1538,7 @@ ObjHeightTab:
     .byte 6,          OBJ_WINDOW
     .byte 14,         10
     .byte 12,         2
-    .byte 0,0,0,0,0,  10
+    .byte 0,0,0,0,8,  10       ; 12 = BOMB PACK (cell with b7): the bomb's 8 rows
     .byte 4,          OBJ_WINDOW
 
 ObjSpriteOffTable:
@@ -1548,7 +1550,7 @@ ObjSpriteOffTable:
     .byte OBJ_LAMP              ; 5 (LAMP)
     .byte OBJ_KEY               ; 6 (KEY — offset-0 slot)
     .byte OBJ_RAFT              ; 7 (RAFT — own 2-row white plank)
-    .byte 0, 0, 0, 0, 0         ; 8-12 unused
+    .byte 0, 0, 0, 0, OBJ_BOMB  ; 8-11 unused, 12 = BOMB PACK (cell with b7)
     .byte OBJ_LAMP_R            ; 13 (wall-mirrored lamp)
     .byte OBJ_CELL              ; 14 (power cell)
     .byte OBJ_MINER             ; 15 (extra miner)
@@ -1903,6 +1905,8 @@ EBLCellCheck:
     bne .EBLNoCell              ; still to rescue: alive
     beq .EBLDead
 .EBLCell:
+    lda Temp
+    bmi .EBLPack                ; b7 = the BOMB PACK: no latch bit, it shows only while bombs <= 2
     lda RoomNo
     and #3
     tay
@@ -1916,6 +1920,12 @@ EBLCellCheck:
 .EBLNoCell:
     inx
     jmp EBLER_Loop
+.EBLPack:
+    lda PlayerBombs             ; a pack restocks a low player: gone while he holds 3+ bombs
+    and #7
+    cmp #3
+    bcc .EBLNoCell              ; 0-2 bombs: alive
+    bcs .EBLDead
 
     .ds $FE96 - *, 0            ; S5.4 LHT tramp — byte-identical w/ kernel.asm
                                 ; (shifted +$10 with kernel's tables)

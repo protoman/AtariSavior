@@ -2394,6 +2394,10 @@ SelectActiveObject:
     lda EnemyDataHi
     sta FetchPtr+1
     jsr FoldIndirect            ; type, read ONCE (2026-10-25: was read again
+    cmp #$80 | CELL             ; a cell with b7 set = the BOMB PACK: pseudo type 12
+    bne .SOnoPack               ;   (ObjSpriteOffTable/ObjHeightTab[12] = the bomb art)
+    lda #PACK_TYPE
+.SOnoPack:
     and #%01111111              ;   after IsRoomDark = -25c/enemy frame). b7 = dir:
     sta Temp                    ;   the tables are indexed by the TYPE only (a
                                 ;   dir-left record read $80|type and drew past
@@ -2607,7 +2611,7 @@ ObjHeightTab:                                              ; by ENEMY type
     .byte 6,          OBJ_WINDOW                            ; 2 SNAKE  3 TENT
     .byte 14,         10                                    ; 4 MOTH   5 LAMP
     .byte 12,         2                                     ; 6 KEY (12 rows)  7 RAFT
-    .byte 0,0,0,0,0,          10                            ; 8-12 unused, 13 LAMP_R
+    .byte 0,0,0,0,OBJ_BOMB_H, 10                            ; 8-11 unused, 12 BOMB PACK, 13 LAMP_R
     .byte 4,          OBJ_WINDOW                            ; 14 CELL (4 rows)  15 MINER2
 
 ; CallPad_RaftBody — bank1 RaftBody entry. Pinned at $F8C0 with a
@@ -2781,7 +2785,7 @@ ObjSprites:
 ObjSpriteOffTable:
     .byte OBJ_SPIDER, OBJ_BAT, OBJ_SNAKE, OBJ_TENTACLE
     .byte OBJ_MOTH, OBJ_LAMP, OBJ_KEY, OBJ_RAFT
-    .byte 0, 0, 0, 0, 0, OBJ_LAMP_R, OBJ_CELL, OBJ_MINER
+    .byte 0, 0, 0, 0, OBJ_BOMB, OBJ_LAMP_R, OBJ_CELL, OBJ_MINER   ; 12 = BOMB PACK
 
     .ds $F8C0 - *, 0
 CallPad_RaftBody:
@@ -2810,6 +2814,7 @@ ENEMY_TENTACLE = 3
 ENEMY_MOTH     = 4
 LAMP           = 5             ; type-5 enemy record = editor lamp (white square)
 KEY            = 6             ; type-6 enemy record = editor key (Phase 5 pickup)
+PACK_TYPE      = 12            ; pseudo type the draw staging gives a BOMB PACK (a cell record with b7)
 CELL           = 14            ; type-14 record = the power cell (KEY|8: the `and #7` folds)
 MINER2         = 15            ; type-15 record = an extra miner to rescue (folds to 7 = RAFT)
 ENEMY_RAFT     = 7             ; type-7 enemy record = the moving, rideable raft
@@ -3041,6 +3046,41 @@ MinerRescued:
 .MRmore:
     jmp MinerMore
 
+; CellPickup - the power cell's body (moved out of CEH_KeyDisp's full hole) and the
+; BOMB PACK: a type-14 record with b7 (the dir bit, always 0 on a cell) set. Both vanish,
+; and latch bit (RoomNo & 3) of LevelStartRoom b3-0 so the room load keeps them dead
+; (the generator keeps cell + pack rooms distinct mod 4 per level). In: X = enemy slot,
+; Y = the raw record byte. A pack gives +2 bombs, capped at BOMBS_MAX (the count is
+; b2-0 of PlayerBombs, b7-3 are the raft's ramp state).
+CellPickup:
+    lda EnemyDeadMask
+    ora EnemyBitTable,X
+    sta EnemyDeadMask
+    tya
+    bmi .PackBombs              ; a PACK never latches (user 2026-12-08: the 4 latch bits are for cells)
+    lda RoomNo
+    and #3
+    tax
+    lda CellBitTab,X
+    ora LevelStartRoom
+    sta LevelStartRoom
+    jmp CellTail                ; refill + blip
+.PackBombs:
+    lda PlayerBombs
+    and #%00000111
+    clc
+    adc #2
+    cmp #BOMBS_MAX + 1
+    bcc .PackKeep
+    lda #BOMBS_MAX
+.PackKeep:
+    eor PlayerBombs             ; merge the new count into b2-0 only:
+    and #%00000111              ;   ((new ^ old) & 7) ^ old
+    eor PlayerBombs
+    sta PlayerBombs
+    lda #12                     ; pitch 12: the lowest blip
+    jmp PickupSnd
+
     .ds $F9B8 - *, 0            ; Phase 4 overlay tramp — shared address with
                                  ; bank2's twin image (40B bank2 hole before
                                  ; org $F9D9); F6-safe ($F9B1 & $1FFF ∉ hotspots)
@@ -3255,6 +3295,7 @@ ObjColorTab:
 CEH_KeyDisp:
     ldy EnemyOffTable,X
     jsr FoldIndirect            ; record type|dir
+    tay                         ; Y = the raw record: b7 set on a cell = BOMB PACK
     and #%00001111
     cmp #CELL
     beq .CEHCell
@@ -3264,16 +3305,7 @@ CEH_KeyDisp:
 .CKkey:
     jmp CEH_Key                 ; 6 = a plain key
 .CEHCell:
-    lda EnemyDeadMask
-    ora EnemyBitTable,X
-    sta EnemyDeadMask
-    lda RoomNo
-    and #3
-    tay
-    lda CellBitTab,Y
-    ora LevelStartRoom
-    sta LevelStartRoom
-    jmp CellTail                ; refill + blip (hole D: this hole is full)
+    jmp CellPickup              ; cell / bomb pack body: bank0 hole after MinerRescued
 
 
 ; ------------------------------------------------------------------------------

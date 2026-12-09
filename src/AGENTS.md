@@ -111,6 +111,33 @@ parent folder, failed, and the subsequent find/glob widened from the parent
 too, missing `src/screenshots/` entirely. The lesson: one wrong base path
 poisons every fallback search built on it.
 
+## Critical Rule: Cannot Place an Item? Write the Stage and ASK
+
+When the generator cannot find a place for an item (power cell, bomb pack, door,
+key, thin wall...), do NOT stall and do NOT refuse to write the rooms. Write the
+stage anyway (`SAVIOR_GEN_FORCE=1`, problems are logged as "FORCED past") and
+**ask the user** where it should go. The user sees the rooms in the editor and
+finds a solution (a replacement, a moved wall) far faster than a search can.
+Never hold the output back to "fix it first" (user 2026-12-08: "if you DID let
+it write the rooms, like I WANTED IN THE FIRST PLACE, I could tell you where to
+place the power cells").
+
+Priority rule (user 2026-12-08): the pickup latch only has 4 bits per level (room
+number mod 4), so power cells and bomb packs may only use a few rooms. The generator
+gives them PRIORITY over other objects: when a host room is full or an enemy is in
+the way, a plain bat/spider/snake/moth is evicted for the pickup (cells and packs).
+
+Item priority (user 2026-12-08): bomb packs, power cells, doors and keys have
+priority over phase walls and crunches (and thin walls beat them too). A room whose
+only features are phase / crunch yields to the item: the crunch is dropped, the
+phase wall moves to another corridor room (FindPhaseHost) or is dropped
+(`FeaturesYield` / `YieldFeatures` in DataSerializer.cpp).
+
+Related (same date): do not run the slow reachability search (bomb gates / packs)
+when the user says to postpone it (`SAVIOR_SKIP_BOMB_PLAN=1`); generate into
+`rooms/stage.json` (the live stage), never into the scratchpad, when asked to
+regenerate.
+
 ## Critical Rule: NEVER Delete Files Without User Permission
 
 **Deleting files (rm, git rm, moving files to /dev/null, or any operation that removes a tracked or untracked source file) is FORBIDDEN without explicit user approval.** This includes:

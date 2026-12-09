@@ -3,15 +3,20 @@ Strategic Aerial Vehicle Infiltration Operations Rescue
 #########################################################################################################################################################################
 Nome personagem: Eorley Savior.
 
++ highscore board
+
 
 - power cell should be put on ground (saw one up in the air)
-- levels 21-30 should have multiple doors and poder cells with multiple paths.
 
 #########################################################################################################################################################################
 Ideas:
 #########################################################################################################################################################################
 
 First, a correction to my wording. "Band" is already taken in this project: it means the horizontal strips inside a room (the 3–4 drawn bands). What I meant was a band of levels, such as levels 1–4, 5–8 and so on. That was confusing, and I should have said "per level group".
+
+
+
+
 
 The idea
 
