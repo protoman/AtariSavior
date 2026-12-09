@@ -1205,7 +1205,7 @@
     249  fddf		       28 11		      .byte.b	40, $11	; up + FIRE
     250  fde1		       1e 10		      .byte.b	30, $10
     251  fde3		       27 50		      .byte.b	39, $50	; up + left along the ceiling ...
-    252  fde5		       06 90		      .byte.b	6, $90	; ... and back right: ends at X=39, facing right, Y=0 --
+    252  fde5		       10 90		      .byte.b	16, $90	; ... and back right (the stage-1 pocket is 17 px wide now): ends at X=39, facing right, Y=0 --
     253  fde7		       0a 10		      .byte.b	10, $10	;   exactly where the next drop-in starts (a seamless loop)
     254  fde9		       00		      .byte.b	0	; end: restart the demo
     255  fdea

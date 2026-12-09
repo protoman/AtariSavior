@@ -249,7 +249,7 @@ DemoScript:
     .byte  40, $11             ; up + FIRE
     .byte  30, $10
     .byte  39, $50             ; up + left along the ceiling ...
-    .byte   6, $90             ; ... and back right: ends at X=39, facing right, Y=0 --
+    .byte  16, $90             ; ... and back right (the stage-1 pocket is 17 px wide now): ends at X=39, facing right, Y=0 --
     .byte  10, $10             ;   exactly where the next drop-in starts (a seamless loop)
     .byte   0                  ; end: restart the demo
 

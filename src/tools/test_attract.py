@@ -183,7 +183,7 @@ for _ in range(1600):
     check(R("DemoOn") & 0x40, "DemoOn dropped mid-demo")
 for k in ("bomb", "laser", "fly", "walk", "left"):
     check(seen[k], f"demo never showed: {k}")
-check(maxx - minx >= 25, f"demo moved only {maxx - minx} px")
+check(maxx - minx >= 15, f"demo moved only {maxx - minx} px")
 check(seen["loop"] >= 1, "demo script did not loop (no second drop-in)")
 
 # seamless loop: the frame before each restart the player is where the drop-in starts
