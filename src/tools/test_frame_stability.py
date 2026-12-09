@@ -65,7 +65,7 @@ def reach(level, room):
             raise Stop
     con.frame = fr
     try:
-        pilot.play(9000)
+        pilot.play(16000)
     except (Stop, P.Done):
         pass
     con.frame = orig

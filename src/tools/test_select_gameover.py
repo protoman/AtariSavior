@@ -31,7 +31,7 @@ def main() -> int:
         print(f"FAIL: SELECT during a game left BarLevel at {con.r('BarLevel')} (want 120)")
         return 1
     con.restore(base)
-    con.w("PlayerLives", 1)
+    con.w("PlayerLives", 0)                       # LoseLife does `dec PlayerLives; bpl`: 0 = the last life
     con.w("BarLevel", 1)                          # the time bar runs out within a few seconds
     for i in range(6000):
         con.frame(P.RIGHT if (i // 40) % 2 == 0 else P.LEFT)
