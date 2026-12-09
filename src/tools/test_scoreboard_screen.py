@@ -150,6 +150,14 @@ def main() -> int:
     for _ in range(4):
         rows = con.render(con.frame())
     shot(rows, "gameover.png")
+    check(0 < con.ram[0x97 & 0x7F] < 40, "the new-high-score jingle must be playing at the start of the name entry")
+    for _ in range(45):
+        con.frame()
+    check(con.ram[0x97 & 0x7F] == 40, "the jingle must run its 40 frames and stop")
+    con = Con()
+    con.start(10, score=4321)
+    for _ in range(4):
+        con.frame()
 
     def press(sw=0xFF, fire=False, frames=1):
         con.swcha = sw

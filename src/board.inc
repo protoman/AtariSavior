@@ -35,6 +35,7 @@ BoardMain:
     sta BDone
     sta BSel
     sta BCounter
+    sta BSnd
     sta BPrev
     sta PF0
     sta PF1
@@ -146,6 +147,7 @@ BoardFrameLoop:
     lda BDone
     beq BoardFrameLoop
     lda #0
+    sta AUDV0                   ; the jingle must not leak into the game
     sta GRP0
     sta GRP1
     sta VDELP0
@@ -311,6 +313,28 @@ BoardCopyText:
 ; overscan work: the countdown / the stick. BDone := 1 to leave.
 BoardLogic:
     inc BCounter
+    lda BScreen
+    beq .BlNoSnd                ; the scoreboard is silent; the name entry (a ranked score) gets a jingle
+    ldx BSnd
+    cpx #40
+    bcs .BlSndOff               ; 10 notes x 4 frames, then silence
+    txa
+    lsr
+    lsr
+    tay
+    lda JingleTab,y
+    sta AUDF0
+    lda #12
+    sta AUDC0
+    lda #8
+    sta AUDV0
+    inc BSnd
+    jmp .BlSndDone
+.BlSndOff:
+    lda #0
+    sta AUDV0
+.BlSndDone:
+.BlNoSnd:
     lda INPT4
     and #$80                    ; D7: 0 = pressed
     tax
@@ -402,3 +426,6 @@ BoardLogic:
     sta BDone
     rts
 
+; New-high-score jingle (user 2026-12-09): AUDF per 4-frame step, pitch rising (smaller = higher).
+JingleTab:
+    .byte 23,19,15,12,15,12,9,12,9,6

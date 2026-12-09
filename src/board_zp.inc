@@ -21,6 +21,7 @@ BRepeat     = $94               ; auto-repeat countdown
 BDone       = $95               ; 1 = leave the screen
 BTimerLo    = $96               ; scoreboard: frames left (16 bit)
 BTimerHi    = $98
+BSnd        = $97               ; name entry jingle: frame counter
 BFirePrev   = $99               ; previous INPT4 D7
 BColor      = $9A               ; colour of the row being drawn
 

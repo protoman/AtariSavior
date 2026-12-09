@@ -414,35 +414,36 @@
      21  f005		       00 95	   BDone      =	$95	; 1 = leave the screen
      22  f005		       00 96	   BTimerLo   =	$96	; scoreboard: frames left (16 bit)
      23  f005		       00 98	   BTimerHi   =	$98
-     24  f005		       00 99	   BFirePrev  =	$99	; previous INPT4 D7
-     25  f005		       00 9a	   BColor     =	$9A	; colour of the row being drawn
-     26  f005
-     27  f005		       00 a4	   BMode      =	$A4	; 0 = plain op (9/10), 1 = op 11: scoreboard on the title, then put the title back
-     28  f005		       00 07	   BOARD_ROWS =	7	; rows per screen (skipped rows are blank gaps)
-     29  f005		       01 68	   BOARD_FRAMES =	360	; the scoreboard stays 6 s unless FIRE is pressed
-     30  f005
-     31  f005				  -	      IFNCONST	VSYNC
-     32  f005				  -VSYNC      =	$00
-     33  f005					      ENDIF
-     34  f005				  -	      IFNCONST	HMCLR
-     35  f005				  -HMCLR      =	$2B
-     36  f005					      ENDIF
-     37  f005				  -	      IFNCONST	INTIM
-     38  f005				  -INTIM      =	$0284
-     39  f005					      ENDIF
-     40  f005				  -	      IFNCONST	TIM64T
-     41  f005				  -TIM64T     =	$0296
-     42  f005					      ENDIF
-     43  f005				  -	      IFNCONST	AUDV0
-     44  f005				  -AUDV0      =	$19
-     45  f005				  -AUDV1      =	$1A
-     46  f005					      ENDIF
-     47  f005				  -	      IFNCONST	SWCHA
-     48  f005				  -SWCHA      =	$0280
-     49  f005					      ENDIF
-     50  f005				  -	      IFNCONST	INPT4
-     51  f005				  -INPT4      =	$0C
-     52  f005					      ENDIF
+     24  f005		       00 97	   BSnd       =	$97	; name entry jingle: frame counter
+     25  f005		       00 99	   BFirePrev  =	$99	; previous INPT4 D7
+     26  f005		       00 9a	   BColor     =	$9A	; colour of the row being drawn
+     27  f005
+     28  f005		       00 a4	   BMode      =	$A4	; 0 = plain op (9/10), 1 = op 11: scoreboard on the title, then put the title back
+     29  f005		       00 07	   BOARD_ROWS =	7	; rows per screen (skipped rows are blank gaps)
+     30  f005		       01 68	   BOARD_FRAMES =	360	; the scoreboard stays 6 s unless FIRE is pressed
+     31  f005
+     32  f005				  -	      IFNCONST	VSYNC
+     33  f005				  -VSYNC      =	$00
+     34  f005					      ENDIF
+     35  f005				  -	      IFNCONST	HMCLR
+     36  f005				  -HMCLR      =	$2B
+     37  f005					      ENDIF
+     38  f005				  -	      IFNCONST	INTIM
+     39  f005				  -INTIM      =	$0284
+     40  f005					      ENDIF
+     41  f005				  -	      IFNCONST	TIM64T
+     42  f005				  -TIM64T     =	$0296
+     43  f005					      ENDIF
+     44  f005				  -	      IFNCONST	AUDV0
+     45  f005				  -AUDV0      =	$19
+     46  f005				  -AUDV1      =	$1A
+     47  f005					      ENDIF
+     48  f005				  -	      IFNCONST	SWCHA
+     49  f005				  -SWCHA      =	$0280
+     50  f005					      ENDIF
+     51  f005				  -	      IFNCONST	INPT4
+     52  f005				  -INPT4      =	$0C
+     53  f005					      ENDIF
 ------- FILE bank4.asm
      95  f005
      96  f005							; ------------------------------------------------------------------------------
