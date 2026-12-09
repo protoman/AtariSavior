@@ -151,3 +151,14 @@ objects, door rooms (no cell / key inside), no ground in the strip's own band.
   distance to the strip where the carry runs out (`crossed[carry-3+2*packs]`) instead of "nearest the start".
 - Open: `stage_reach.bomb_demand` still models a pack as +2 at any time; it should apply the <= 2 rule and charge
   the detour's strip crossings.
+
+## State 2026-12-09 (night run end)
+
+- Playbot (flies the real ROM): levels 1-31 reach the tally on the live stage; level 32 runs out of time (two
+  pack detours between rooms 4 and 10 on top of 7 strips; only one of its two cells is reached in time). The
+  open generator item is a bomb-pack/cell placement that accounts for the detour (see `bomb_demand` note above).
+- ROM bug found by `tools/test_async_wall.py` on level 24 room 3: with KeyHeld, touching ANY left (M1) strip removed
+  it (`OvM1Block` .OvM1unlock). Thin walls now stay solid; only a room whose MetaA b3 (door flag) is set unlocks.
+  The test walks every strip a second time with the key in hand.
+- `tools/test_attract.py` fails on the live stage (loop restart X 29, want 39; demo moves 17 px): the attract demo
+  script is tuned to the stage-1 layout of an older stage. Not touched; it needs a demo script / start-X retune.
