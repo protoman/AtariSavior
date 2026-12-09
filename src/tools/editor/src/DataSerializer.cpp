@@ -3571,6 +3571,20 @@ int PlanBombPacks(LevelData& lv, const std::vector<ModelData>& models, int level
             const int r0 = std::get<0>(t);
             if (std::find(hosts.begin(), hosts.end(), r0) == hosts.end()) hosts.push_back(r0);
         }
+        // A pack shows only while the player holds <= 2 bombs (EBLCellCheck), i.e. after the carry is
+        // spent on the route: the host nearest the strip where he runs dry (the (carry-2)th crossed strip,
+        // then every 2 more) keeps the detour short - a pack on the far side of the map cost a whole play
+        // 60 s of walking (playbot level 27, 2026-12-09).
+        if (!rr.crossed.empty()) {
+            const size_t k = std::min(rr.crossed.size() - 1,
+                                      (size_t)std::max(0, kBombCarry - 3 + 2 * packs));
+            const RoomData& an = lv.rooms[rr.crossed[k]];
+            auto dist = [&](int ri) {
+                return std::abs(lv.rooms[ri].room_x - an.room_x) + std::abs(lv.rooms[ri].room_y - an.room_y);
+            };
+            std::stable_sort(hosts.begin(), hosts.end(),
+                             [&](int x, int y) { return dist(x) < dist(y); });
+        }
         for (int ri : hosts) {
             if (placed) break;
             if (ri == lv.start_room || ri == lv.miner_room) continue;

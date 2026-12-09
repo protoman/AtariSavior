@@ -140,3 +140,14 @@ objects, door rooms (no cell / key inside), no ground in the strip's own band.
   `AnalyseReach` and the playbot use d = -1 now. The playbot crosses strips in both directions.
 - ROM sim test for the bomb pack: `tools/test_power_cell.py` (+2 bombs, cap 5, raft ramp bits kept, no latch, no
   refill, EBLER keeps a pack alive).
+
+## Playbot findings, 2026-12-09 (bomb packs)
+
+- **A pack only shows while the player holds <= 2 bombs when the room loads** (`EBLCellCheck`, bank6): with 3+ it
+  is loaded dead. The bot therefore spends down to 2 on the route first and fetches the pack from there
+  (`Pilot.fetch_pack`, "spend down" branch in `play`).
+- Packs far from the strip where the player runs dry make the detour cost a whole timer (level 27: ~60 s of
+  walking, and every strip crossed on the way re-closes). `PlanBombPacks` now sorts the hosts by room-grid
+  distance to the strip where the carry runs out (`crossed[carry-3+2*packs]`) instead of "nearest the start".
+- Open: `stage_reach.bomb_demand` still models a pack as +2 at any time; it should apply the <= 2 rule and charge
+  the detour's strip crossings.

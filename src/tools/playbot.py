@@ -24,6 +24,7 @@ How it plays
 Exit status 1 when any selected level was not finished.
 """
 import argparse
+import os
 import collections
 import heapq
 import json
@@ -480,7 +481,10 @@ class Pilot:
                [(c.ram[(c.lab["EnemyRamX"] & 0x7F) + i], c.ram[(c.lab["EnemyRamY"] & 0x7F) + i])
                 for i in range(min(3, c.r("EnemyCount")))])
         self.trace.append(self.snapshot_state(sw))
-        c.frame(sw, fire=True)
+        if os.environ.get('PB_ROOMS') and pre[0] != getattr(self, '_lr', -1):
+            self._lr = pre[0]
+            self.say('  >> room', pre[0], 'x', pre[1], 'y', pre[2], 'dead', hex(c.r('EnemyDeadMask')), 'bombs', c.r('PlayerBombs'), 'enemies', pre[3], 'f', c.frames)
+        c.frame(sw, fire=not getattr(self, 'hold_fire', False))
         if c.r("PlayerLives") < lives:
             self.deaths += 1
             rn, x_, y_, why = self.killer(pre)[0:4]
@@ -1145,8 +1149,21 @@ class Pilot:
                     break
                 self.lv.cell_cost = 25 if c.r("BarLevel") > 70 else 0
                 path = self.lv.route(here, tgt)
-                if path is not None and self.fetch_pack(here, path):
+                if path is not None and self.fetch_pack(here, path, targets[targets.index(tgt) + 1:], tgt):
                     continue                      # a pack was collected: plan again from where it left us
+                if path is not None and self.lv.packs and (c.r("PlayerBombs") & 7) > 2 \
+                        and self.strips_on(path) > (c.r("PlayerBombs") & 7):
+                    # a pack only shows while the player holds <= 2 bombs (EBLCellCheck): spend down to 2
+                    # on this route first, then plan again (the pack fetch fires from there)
+                    keep, n = [path[0]], 0
+                    spend = (c.r("PlayerBombs") & 7) - 2
+                    for cur_, nxt_ in zip(path, path[1:]):
+                        keep.append(nxt_)
+                        if cur_[0] == nxt_[0] and (nxt_[1], nxt_[2]) in self.lv.grids[nxt_[0]][1]:
+                            n += 1
+                            if n >= spend:
+                                break
+                    path = keep
                 if path is None:
                     raise GiveUp(f"no route {here} -> {tgt}")
                 self.say("route", len(path), "cells", here, "->", tgt)
@@ -1177,14 +1194,23 @@ class Pilot:
                 n += 1
         return n
 
-    def fetch_pack(self, here, path):
+    def fetch_pack(self, here, path, later=(), tgt=None):
         """The route needs more bombs than the player carries: detour to the nearest bomb pack (+2)
         that can be reached with the bombs in hand. True when it flew to one."""
         c = self.c
         need = self.strips_on(path)
         have = c.r("PlayerBombs") & 7
-        if need <= have or not self.lv.packs:
-            return False
+        total = need                      # the whole rest of the play, not just this leg
+        cur = tgt
+        for t in later:
+            leg2 = self.lv.route(cur, t) if cur is not None else None
+            if leg2 is None:
+                break
+            total += self.strips_on(leg2)
+            cur = t
+        # a pack adds 2 up to the carry cap of 5: fetch early while there is room for it
+        if not self.lv.packs or need <= have or have > 2:
+            return False   # (a pack only shows while the player holds <= 2 bombs)
         best = None
         for pk in sorted(self.lv.packs):
             leg = self.lv.route(here, pk)
@@ -1198,9 +1224,45 @@ class Pilot:
         self.say("bomb pack at", pk, "- carrying", have, "need", need)
         self.lv.packs.discard(pk)
         b0 = c.r("PlayerBombs") & 7
+        _st = self.step
+        def _tr(sw=NONE, _st=_st):
+            if c.r('RoomNo') == pk[0]:
+                self.say('   f', c.frames, 'x', c.r('RoomX'), 'y', c.r('RoomY'), 'dead', hex(c.r('EnemyDeadMask')), 'bombs', c.r('PlayerBombs'))
+            return _st(sw)
+        self.step = _tr
+        self.hold_fire = True
         self.fly(leg)
+        self.step = _st
+        self.grab_pack(pk)
+        self.hold_fire = False
         self.say("pack flight done: bombs", b0, "->", c.r("PlayerBombs") & 7, "room", c.r("RoomNo"), "x", c.r("RoomX"), "y", c.r("RoomY"))
         return True
+
+    def grab_pack(self, pk):
+        """The flight ends at the cell's centre in the band's flying altitude; a pack lies lower (or
+        higher) and 8 px wide: walk onto its X and drop/climb to its Y until the count rises."""
+        c = self.c
+        room, band, _col = pk
+        pe = [e for e in self.lv.rooms[room].get("enemies") or []
+              if e.get("type") == 14 and float(e.get("dir", 0)) < 0]
+        if not pe or c.r("RoomNo") != room:
+            return
+        px = int(pe[0]["x"] * 4) + 7
+        py = int(pe[0]["y"] * 12)
+        b0 = c.r("PlayerBombs") & 7
+        self.say("grab", pk, "px", px, "py", py, "at", c.r("RoomX"), c.r("RoomY"), "enemies", [(c.ram[(c.lab["EnemyRamX"] & 0x7F) + i], c.ram[(c.lab["EnemyRamY"] & 0x7F) + i]) for i in range(c.r("EnemyCount"))])
+        for _ in range(240):
+            if (c.r("PlayerBombs") & 7) != b0 or c.r("RoomNo") != room:
+                return
+            x, y = c.r("RoomX"), c.r("RoomY")
+            if _ % 40 == 0:
+                self.say("  grab frame", _, "x", x, "y", y, "dead", hex(c.r("EnemyDeadMask")), "bombs", c.r("PlayerBombs"))
+            sw = NONE
+            if x - px < -2:
+                sw = RIGHT
+            elif x - px > 2:
+                sw = LEFT
+            self.step(sw if y < py - 2 else sw & UP if y > py + 6 else sw)
 
     def touch(self, tgt, px=None):
         """Walk into the miner standing in cell `tgt` of the current room: the
