@@ -1363,7 +1363,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("levels", nargs="*", type=int)
     ap.add_argument("--mortal", action="store_true")
-    ap.add_argument("--frames", type=int, default=9000)
+    ap.add_argument("--frames", type=int, default=16000)   # longest level needs 12846 (1.5.0 stage)
     ap.add_argument("-v", action="store_true")
     ap.add_argument("--bar", action="store_true", help="print every time-bar refill (power cell)")
     ap.add_argument("--log", help="append one JSON line per death / give-up (last 48 frames, "
