@@ -16,7 +16,8 @@ NEW
 
 - Game over screen with a sad tune.
 
-- Bomb packs: pick one up to get two more bombs.
+- Bomb packs: pick one up to get two more bombs. A pack shows only
+  when you enter its room with two bombs or fewer.
 
 - New sounds: bomb fuse, laser beam, electric shock (phase walls and
   hot rock), splash (water and tentacle), a coin for each unit counted

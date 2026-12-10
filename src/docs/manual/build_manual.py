@@ -857,7 +857,7 @@ def story():
         "A wall that borders no other room cannot be blasted open: there is "
         "nothing on the other side.",
         "You carry <b>five bombs</b>. A new life does not give more, so save "
-        "them for the walls that matter."])
+        "them for the walls that matter. A <b>bomb pack</b> gives you more."])
     s.append(PageBreak())
 
     # ---- cave
@@ -933,6 +933,9 @@ def story():
                 "A glowing cyan cell. Touch it to <b>refill the power bar</b> "
                 "completely. Each cell can be used once per level. Long levels "
                 "hide a few of them.")]
+    s += [entry(sprite("bomb", 5.0), "Bomb pack",
+                "Touch it to get <b>two more bombs</b> (you can carry five). A pack "
+                "shows only when you enter its room with <b>two bombs or fewer</b>.")]
     s += [entry(sprite("lamp", 3.4), "Lamp",
                 "Touch it or shoot it and the whole room goes <b>dark</b>: only "
                 "the lamp and the creatures remain visible as grey shapes. It "
