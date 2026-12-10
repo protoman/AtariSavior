@@ -4661,7 +4661,9 @@ LaserInput:
     jsr CallPad_AddScore        ; A = $50 BCD (dead bit already set in body)
 .LaserContact:
     jsr .LaserEye               ; consumed -> restart at the eye THIS frame
-    inc LaserState              ; b0 rearm: next held frame re-tests the eye
+    lda LaserState              ; b0 rearm: next held frame re-tests the eye. ORA, not `inc`: b0 can still be
+    ora #LASER_REARM            ;   set from a contact before a release (a press edge goes to .LaserInit without
+    sta LaserState              ;   clearing it), and inc then CARRIED into b2-5 = the dark-room bits of rooms 5-8
                                 ; (b0 was 0: travel only runs with b0 clear,
                                 ; rearm dec'd it before this init) — flush
                                 ; hold otherwise steps +4 out of the tile
