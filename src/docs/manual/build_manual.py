@@ -545,7 +545,7 @@ def cover(c, doc):
                         "A game cartridge for the Atari 2600™ Video Computer System™")
     c.setFont("Helvetica", 8)
     c.drawCentredString(w / 2, 0.46 * inch, f"© 2026 Iuri Fiedoruk   ·   Version {VERSION}")
-    # the rescue pilot and the girl miner, where the user placed them (page 1 of the edited PDF)
+    # the cover painting (pilot carrying the miner), where the user placed it (page 1 of the edited PDF)
     draw_overlays(c, 1)
 
 
