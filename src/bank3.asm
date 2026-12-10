@@ -163,6 +163,7 @@ RAFTER_PINFIT = 22              ; PLAYER_SPRITE_H: pin = raft top - this
 ; ---- the cave kernel's PROLOGUE (from the old bank7) ----------------------------------------------
     include "generated/cave_luts.inc"
 CaveFrameLo:    .byte <PlayerSpriteA,<PlayerSpriteB,<PlayerWalkA,<PlayerWalkB
+    include "board_sound.inc"
 
 ; ---- the cave kernel's PROLOGUE (bank6 has no room for it) ------------------------------
 ; Entered from bank6: `sta $1FFB` at Kernel6Entry, then the byte at +3 is the jmp below.

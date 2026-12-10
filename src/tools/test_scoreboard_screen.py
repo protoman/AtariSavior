@@ -107,6 +107,9 @@ def main() -> int:
     # ---- the scoreboard ------------------------------------------------------------------
     con = Con()
     board(con, [("ABC", 12345), ("BOB", 300), ("CAT", 200), ("DOG", 100), ("---", 0)])
+    for i, stage in enumerate((32, 12, 7, 1)):
+        con.ram[(BOARD + 2 + 6 * i) & 0x7F] |= (stage & 7) << 5
+        con.ram[(BOARD + 3 + 6 * i) & 0x7F] |= (stage >> 3) << 5
     con.start(9)
     rows = []
     n = 0
@@ -125,6 +128,19 @@ def main() -> int:
     check(n == 361, f"the scoreboard must stay 360 frames (+1 for the entry), ran {n}")
     check(con.min_sp >= 0xF9, f"stack depth: SP reached ${con.min_sp:02X}")
     check(con.bank == 0, "must return to bank0")
+
+    # ---- the row "ABC012345 07": name, score, stage (0 = an old entry: blank) ----------------------
+    for stage, tail in ((0, [37, 37]), (7, [0, 7]), (32, [3, 2])):
+        con = Con()
+        board(con, [("BOB", 300)] * 5)
+        con.ram[(BOARD + 2 + 24) & 0x7F] |= (stage & 7) << 5      # the 5th entry = the last row built
+        con.ram[(BOARD + 3 + 24) & 0x7F] |= (stage >> 3) << 5
+        con.start(9)
+        con.frame()
+        con.frame()
+        row = [con.ram[k] for k in range(12)]
+        want = [11, 24, 11, 0, 0, 0, 3, 0, 0, 37] + tail
+        check(row == want, f"stage {stage}: row {row} want {want}")
 
     # ---- fire leaves the scoreboard, but not a fire that is already held ----------------------
     con = Con()
@@ -155,6 +171,7 @@ def main() -> int:
         con.frame()
     check(con.ram[0x97 & 0x7F] == 40, "the jingle must run its 40 frames and stop")
     con = Con()
+    con.ram[0xA3 & 0x7F] = 6               # Level (0-based): the game ended on stage 7
     con.start(10, score=4321)
     for _ in range(4):
         con.frame()
@@ -187,7 +204,10 @@ def main() -> int:
             break
     name = [con.ram[(NAME + k) & 0x7F] for k in range(3)]
     check(ended, "the name entry must end after the third FIRE")
-    check(name == [2, 25, 0], f"name entered {name} (want C Z A = [2, 25, 0])")
+    letters = [name[0] & 0x1F, name[1] & 0x1F, name[2]]
+    check(letters == [2, 25, 0], f"name entered {letters} (want C Z A = [2, 25, 0])")
+    stage = (name[0] >> 5) | ((name[1] >> 5) << 3)
+    check(stage == 7, f"stage packed in the name bytes: {stage} (want 7)")
     check(con.min_sp >= 0xF9, f"stack depth (name entry): SP reached ${con.min_sp:02X}")
 
     # ---- the GAME OVER screen (op 12 shows it first): 3 seconds, sad tune, FIRE does nothing -------------

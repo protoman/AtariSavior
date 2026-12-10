@@ -300,7 +300,7 @@ def main() -> int:
     g.inpt4 = 0x80
     assert g.board_frames >= 12, f"game over with a top-5 score must show the name entry ({g.board_frames} frames)"
     blk = bytes(g.chip.mem[0x7F80:0x7F80 + 33])
-    assert blk[:2] == b"\x42\x01" and blk[2:8] == bytes([0, 0, 0, 0x00, 0x19, 0x00]), (
+    assert blk[:2] == b"\x42\x01" and blk[2:8] == bytes([0x40, 0, 0, 0x00, 0x19, 0x00]), (  # name AAA; byte 0 b7-5 = stage 2
         f"the scoreboard must hold AAA 001900 first: {blk.hex()}")
     assert g.record() == make_record(0, 1, 3, 0, 1900), (
         f"game over must erase the save and keep the high score: {g.record().hex()}")

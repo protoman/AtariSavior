@@ -36,37 +36,55 @@ BoardBuildRow:
     adc BTmp
     asl
     tax                         ; X = 6 * entry
-    ldy #11
-    lda #37
-.BbBl:
-    sta RowBuf,y
-    dey
-    bpl .BbBl
-    lda BTmp
-    clc
-    adc #1
-    sta RowBuf                  ; the rank digit 1-5
+    ; "ABC012345 07": name, score, the stage reached (user 2026-12-10; the rank is the row order). The stage
+    ; (1-32, 0 = unknown: an entry saved before) sits in the name bytes' spare bits: byte 0 b7-5 = low 3 bits,
+    ; byte 1 b7-5 = high 3 bits (board_sound.inc BoardNameDone).
     lda BoardBuf+2,x
+    and #$1F
     clc
     adc #10
-    sta RowBuf+2
+    sta RowBuf
     lda BoardBuf+3,x
+    and #$1F
     clc
     adc #10
-    sta RowBuf+3
+    sta RowBuf+1
     lda BoardBuf+4,x
     clc
     adc #10
-    sta RowBuf+4
+    sta RowBuf+2
     lda BoardBuf+5,x
-    ldy #6
+    ldy #3
     jsr BoardPutBcd
     lda BoardBuf+6,x
-    ldy #8
+    ldy #5
     jsr BoardPutBcd
     lda BoardBuf+7,x
-    ldy #10
+    ldy #7
     jsr BoardPutBcd
+    lda BoardBuf+3,x
+    and #$E0
+    lsr
+    lsr
+    sta BTmp
+    lda BoardBuf+2,x
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    ora BTmp
+    beq .BbNoStage
+    ldx #$FF
+    sec
+.BbTens:
+    inx
+    sbc #10
+    bcs .BbTens
+    adc #10
+    stx RowBuf+10
+    sta RowBuf+11
+.BbNoStage:
     clc
     rts
     ; ---- name entry: GAME OVER, gap, SCORE n, gap, ENTER NAME, letters, cursor
@@ -158,48 +176,3 @@ BoardBuildRow:
     sec
     rts
 
-; Sound of the screens (user 2026-12-09): the name entry plays the new-high-score jingle (JingleTab, 4 frames
-; a note, rising), GAME OVER the sad tune (SadTab, 32 frames a note with a 4-frame gap, falling). Tables: board.inc.
-BoardSound:
-    lda BScreen
-    beq .BsRts                  ; the scoreboard is silent
-    ldx BSnd
-    cmp #2
-    beq .BsSad
-    cpx #40
-    bcs .BsOff                  ; 10 notes, then silence
-    txa
-    lsr
-    lsr
-    tay
-    lda JingleTab,y
-    ldy #8
-    bne .BsPlay
-.BsSad:
-    txa
-    and #$1F
-    cmp #28
-    ldy #8
-    bcc .BsNote
-    ldy #0                      ; the gap between two notes
-.BsNote:
-    txa
-    lsr
-    lsr
-    lsr
-    lsr
-    lsr
-    tax
-    lda SadTab,x
-.BsPlay:
-    sta AUDF0
-    lda #12
-    sta AUDC0
-    sty AUDV0
-    inc BSnd
-.BsRts:
-    rts
-.BsOff:
-    lda #0
-    sta AUDV0
-    rts

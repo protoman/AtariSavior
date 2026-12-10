@@ -1,6 +1,6 @@
 ; ==============================================================================
 ; SCOREBOARD SCREENS (bank3). Entered from bank4 (SkService ops 9 and 10, see bank4.asm):
-;   X = 0  the scoreboard (BoardBuf already loaded): 5 rows "1 ABC 012345", 6 s or FIRE
+;   X = 0  the scoreboard (BoardBuf already loaded): 5 rows "ABC012345 07" (name, score, stage), 6 s or FIRE
 ;   X = 1  GAME OVER name entry: "GAME OVER", "SCORE 012345", 3 letters picked with the stick
 ; Both run their OWN frame loop (VSYNC, VBLANK, kernel, overscan = 262 lines) and return
 ; through bank4 (`sta BK_SAVE` at $F9C8, `jmp BoardBack` at $F9CB). Stack: 4 bytes at most.
@@ -412,9 +412,7 @@ BoardLogic:
     lda BSel
     cmp #3
     bcc .BlRts
-    lda #1
-    sta BDone
-    rts
+    jmp BoardNameDone           ; (board_sound.inc: packs the stage into the name, BDone = 1)
 
 ; New-high-score jingle: AUDF per 4-frame step, pitch rising (smaller = higher).
 JingleTab:
