@@ -1063,6 +1063,9 @@ def story():
                     "from Rick Parrish's LORD2 repository for the fixed-point "
                     "physics model. The Atari 2600 community for the "
                     "48-pixel sprite text and the player-copy tricks.", BODY),
+          Paragraph("<b>Johannes le Roux</b>: the 12-column text kernel of the "
+                    "high score screens (github.com/dadecoza/"
+                    "atari2600-text-kernel, MIT licence, below).", BODY),
           Paragraph("Ideas and inspiration", H2),
           Paragraph("<b>Felipe Zacani</b>: the idea of multiple miners, doors "
                     "and keys, and his game <i>Spelunk Man</i>.", BODY),
@@ -1077,8 +1080,26 @@ def story():
           Spacer(1, 14),
           Paragraph("<i>Atari 2600 and Video Computer System are trademarks "
                     "of their respective owners. This manual is an independent "
-                    "document for a fan-made cartridge.</i>", SMALL)]
+                    "document for a fan-made cartridge.</i>", SMALL),
+          Spacer(1, 6),
+          # the MIT licence asks for its notice with every copy; narrow so it clears the art
+          Paragraph(TEXT_KERNEL_LICENCE, style("lic", fontSize=5.4, leading=6.3,
+                                               rightIndent=1.0 * inch, spaceAfter=0))]
     return s
+
+
+TEXT_KERNEL_LICENCE = (
+    "Text kernel: MIT License. Copyright (c) 2023 Johannes le Roux. Permission is hereby granted, free of "
+    "charge, to any person obtaining a copy of this software and associated documentation files (the "
+    "\"Software\"), to deal in the Software without restriction, including without limitation the rights "
+    "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and "
+    "to permit persons to whom the Software is furnished to do so, subject to the following conditions: "
+    "The above copyright notice and this permission notice shall be included in all copies or substantial "
+    "portions of the Software. THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS "
+    "OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR "
+    "PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY "
+    "CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, "
+    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.")
 
 
 def build():
