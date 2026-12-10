@@ -210,7 +210,7 @@ def run_exit(mem: Mem, handler: str, room: int, positions: list[int],
 
 
 def main() -> int:
-    tmp = Path(tempfile.mkdtemp(prefix="gridconn_", dir="/tmp/opencode"))
+    tmp = Path(tempfile.mkdtemp(prefix="gridconn_"))
     try:
         text = convert(build_level(tmp), tmp)
     finally:
