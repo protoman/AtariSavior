@@ -113,11 +113,14 @@ BoardFrameLoop:
     sta VBLANK                  ; A = 0: picture on
     lda #228
     sta TIM64T                  ; 192 lines
-    ldy #8
+    lda BScreen                 ; the scoreboard has 6 text rows: building them takes most of the 192 lines, so
+    beq .BmNoTop                ;   no top margin and a short blank row there (it ran 277-290 lines: the
+    ldy #8                      ;   picture slid and blinked, user 2026-12-10)
 .BmTop:
     sta WSYNC
     dey
     bne .BmTop
+.BmNoTop:
     lda #0
     sta BRow
 .BmRow:
@@ -131,6 +134,9 @@ BoardFrameLoop:
     jmp .BmNext
 .BmGap:
     ldy #14
+    lda BScreen
+    bne .BmG
+    ldy #2
 .BmG:
     sta WSYNC
     dey
@@ -146,14 +152,16 @@ BoardFrameLoop:
     lda #2
     sta WSYNC
     sta VBLANK
-    lda #35
+    lda #34
     sta TIM64T                  ; 30 lines of overscan
     jsr BoardLogic
 .BmOver:
     lda INTIM
     bne .BmOver
     lda BDone
-    beq BoardFrameLoop
+    bne .BmLeave
+    jmp BoardFrameLoop
+.BmLeave:
     lda #0
     sta AUDV0                   ; the jingle must not leak into the game
     sta GRP0

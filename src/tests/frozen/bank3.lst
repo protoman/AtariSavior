@@ -1313,347 +1313,355 @@
     113  f68e		       85 01		      sta	VBLANK	; A = 0: picture on
     114  f690		       a9 e4		      lda	#228
     115  f692		       8d 96 02 	      sta	TIM64T	; 192 lines
-    116  f695		       a0 08		      ldy	#8
-    117  f697				   .BmTop
-    118  f697		       85 02		      sta	WSYNC
-    119  f699		       88		      dey
-    120  f69a		       d0 fb		      bne	.BmTop
-    121  f69c		       a9 00		      lda	#0
-    122  f69e		       85 91		      sta	BRow
-    123  f6a0				   .BmRow
-    124  f6a0		       20 ce f9 	      jsr	BoardBuildRow
-    125  f6a3		       b0 0f		      bcs	.BmGap
-    126  f6a5		       20 aa f7 	      jsr	BoardSetPtrs
-    127  f6a8		       a5 9a		      lda	BColor
-    128  f6aa		       85 06		      sta	COLUP0
-    129  f6ac		       85 07		      sta	COLUP1
-    130  f6ae		       20 19 f7 	      jsr	BoardDrawRow
-    131  f6b1		       4c bb f6 	      jmp	.BmNext
-    132  f6b4				   .BmGap
-    133  f6b4		       a0 0e		      ldy	#14
-    134  f6b6				   .BmG
-    135  f6b6		       85 02		      sta	WSYNC
-    136  f6b8		       88		      dey
-    137  f6b9		       d0 fb		      bne	.BmG
-    138  f6bb				   .BmNext
-    139  f6bb		       e6 91		      inc	BRow
-    140  f6bd		       a5 91		      lda	BRow
-    141  f6bf		       c9 07		      cmp	#BOARD_ROWS
-    142  f6c1		       d0 dd		      bne	.BmRow
-    143  f6c3				   .BmEnd
-    144  f6c3		       ad 84 02 	      lda	INTIM
-    145  f6c6		       d0 fb		      bne	.BmEnd
-    146  f6c8		       a9 02		      lda	#2
-    147  f6ca		       85 02		      sta	WSYNC
-    148  f6cc		       85 01		      sta	VBLANK
-    149  f6ce		       a9 23		      lda	#35
-    150  f6d0		       8d 96 02 	      sta	TIM64T	; 30 lines of overscan
-    151  f6d3		       20 eb f7 	      jsr	BoardLogic
-    152  f6d6				   .BmOver
-    153  f6d6		       ad 84 02 	      lda	INTIM
-    154  f6d9		       d0 fb		      bne	.BmOver
-    155  f6db		       a5 95		      lda	BDone
-    156  f6dd		       f0 81		      beq	BoardFrameLoop
-    157  f6df		       a9 00		      lda	#0
-    158  f6e1		       85 19		      sta	AUDV0	; the jingle must not leak into the game
-    159  f6e3		       85 1b		      sta	GRP0
-    160  f6e5		       85 1c		      sta	GRP1
-    161  f6e7		       85 25		      sta	VDELP0
-    162  f6e9		       85 26		      sta	VDELP1
-    163  f6eb		       85 04		      sta	NUSIZ0
-    164  f6ed		       85 05		      sta	NUSIZ1
-    165  f6ef		       4c 48 ff 	      jmp	BoardLeave	; the `sta BK_SAVE` stub at $F9C8 (board_stubs.inc)
-    166  f6f2
-    167  f6f2
-    168  f6f2							; ---- code -------------------------------------------------------------------------------
-    169  f700					      org	$F700
-    170  f700							; HERO-style positioning (verbatim from the text kernel): A = $15 / $25 puts P0 / P1 16 px apart.
-    171  f700				   BoardPosition
-    172  f700		       38		      sec
-    173  f701		       85 2b		      sta	HMCLR
-    174  f703		       85 02		      sta	WSYNC
-    175  f705				   .BpDiv
-    176  f705		       e9 0f		      sbc	#15
-    177  f707		       b0 fc		      bcs	.BpDiv
-    178  f709		       49 07		      eor	#7
-    179  f70b		       0a		      asl
-    180  f70c		       0a		      asl
-    181  f70d		       0a		      asl
-    182  f70e		       0a		      asl
-    183  f70f		       9d 20 00 	      sta.wx	HMP0,X
-    184  f712		       95 10		      sta	RESP0,X
-    185  f714		       85 02		      sta	WSYNC
-    186  f716		       85 2a		      sta	HMOVE
-    187  f718		       60		      rts
-    188  f719
-    189  f719							; One text row: 14 scanlines, 12 columns (the kernel of the text kernel repo, cycle-exact).
-    190  f719							; Entered after the row's pointers are set; every path ends with GRP0/GRP1 cleared.
-    191  f719				   BoardDrawRow
-    192  f719		       85 2b		      sta	HMCLR
-    193  f71b		       85 02		      sta	WSYNC
-    194  f71d					      REPEAT	18
-    195  f71d		       ea		      nop
-    194  f71d					      REPEND		; +36
-    195  f71e		       ea		      nop
-    194  f71e					      REPEND		; +36
-    195  f71f		       ea		      nop
-    194  f71f					      REPEND		; +36
-    195  f720		       ea		      nop
-    194  f720					      REPEND		; +36
-    195  f721		       ea		      nop
-    194  f721					      REPEND		; +36
-    195  f722		       ea		      nop
-    194  f722					      REPEND		; +36
-    195  f723		       ea		      nop
-    194  f723					      REPEND		; +36
-    195  f724		       ea		      nop
-    194  f724					      REPEND		; +36
-    195  f725		       ea		      nop
-    194  f725					      REPEND		; +36
-    195  f726		       ea		      nop
-    194  f726					      REPEND		; +36
-    195  f727		       ea		      nop
-    194  f727					      REPEND		; +36
-    195  f728		       ea		      nop
-    194  f728					      REPEND		; +36
-    195  f729		       ea		      nop
-    194  f729					      REPEND		; +36
-    195  f72a		       ea		      nop
-    194  f72a					      REPEND		; +36
-    195  f72b		       ea		      nop
-    194  f72b					      REPEND		; +36
-    195  f72c		       ea		      nop
-    194  f72c					      REPEND		; +36
-    195  f72d		       ea		      nop
-    194  f72d					      REPEND		; +36
-    195  f72e		       ea		      nop
-    196  f72f					      REPEND		; +36
-    197  f72f		       a2 90		      ldx	#$90
-    198  f731		       a0 0e		      ldy	#14	; +4  40
-    199  f733		       a5 8f		      lda	BFlag
-    200  f735		       29 01		      and	#1	; +5  45
-    201  f737		       f0 43		      beq	.BdLeft	; +2  47
-    202  f739		       4c 54 f7 	      jmp	.BdRight	; +3  50
-    203  f73c				   .BdA
-    204  f73c		       85 1c		      sta	GRP1	; +3	9
-    205  f73e		       b1 b5		      lda	(BPtr+8),y	; Char5
-    206  f740		       85 1b		      sta	GRP0	; +8  17
-    207  f742		       b1 b9		      lda	(BPtr+12),y	; Char7   +5 22
-    208  f744		       86 20		      stx	HMP0
-    209  f746		       86 21		      stx	HMP1	; +6  28
-    210  f748		       85 1c		      sta	GRP1	; +3  31
-    211  f74a		       b1 bd		      lda	(BPtr+16),y	; Char9
-    212  f74c		       85 1b		      sta	GRP0	; +8  39
-    213  f74e		       b1 c1		      lda	(BPtr+20),y	; Char11
-    214  f750		       85 1c		      sta	GRP1	; +8  47
-    215  f752		       85 1b		      sta	GRP0	; +3  50
-    216  f754				   .BdRight
-    217  f754		       88		      dey
-    218  f755		       f0 3b		      beq	.BdEndR	; +4  54
-    219  f757		       b1 af		      lda	(BPtr+2),y	; Char2
-    220  f759		       4a		      lsr
-    221  f75a		       85 1b		      sta	GRP0	; +10 64
-    222  f75c		       b1 b3		      lda	(BPtr+6),y	; Char4
-    223  f75e		       4a		      lsr
-    224  f75f		       8d 1c 00 	      sta.w	GRP1	; +11 75
-    225  f762		       85 2a		      sta	HMOVE	; +3	2   sprites moved right
-    226  f764		       b1 b7		      lda	(BPtr+10),y	; Char6
-    227  f766		       4a		      lsr
-    228  f767		       85 1b		      sta	GRP0	; +10 12
-    229  f769		       b1 bf		      lda	(BPtr+18),y	; Char10
-    230  f76b		       4a		      lsr
-    231  f76c		       85 8c		      sta	BTmp	; +10 22
-    232  f76e		       b1 bb		      lda	(BPtr+14),y	; Char8
-    233  f770		       4a		      lsr
-    234  f771		       85 1c		      sta	GRP1	; +10 32
-    235  f773		       a5 8c		      lda	BTmp
-    236  f775		       85 1b		      sta	GRP0	; +6  38
-    237  f777		       b1 c3		      lda	(BPtr+22),y	; Char12
-    238  f779		       4a		      lsr
-    239  f77a		       85 1c		      sta	GRP1	; +10 48
-    240  f77c				   .BdLeft
-    241  f77c		       85 1b		      sta	GRP0	; +3  51
-    242  f77e		       a9 70		      lda	#$70
-    243  f780		       85 20		      sta	HMP0
-    244  f782		       85 21		      sta	HMP1	; +8  59
-    245  f784		       88		      dey
-    246  f785		       f0 15		      beq	.BdEndL	; +4  63
-    247  f787		       b1 ad		      lda	(BPtr+0),y	; Char1
-    248  f789		       85 1b		      sta	GRP0	; +8  71
-    249  f78b		       b1 b1		      lda	(BPtr+4),y	; Char3   +5 76
-    250  f78d		       85 2a		      sta	HMOVE	; +3	3   sprites moved left
-    251  f78f		       4c 3c f7 	      jmp	.BdA	; +3	6
-    252  f792				   .BdEndR
-    253  f792		       86 20		      stx	HMP0
-    254  f794		       86 21		      stx	HMP1
-    255  f796		       85 02		      sta	WSYNC
-    256  f798		       85 2a		      sta	HMOVE
-    257  f79a		       f0 05		      beq	.BdClear	; always taken (A = 0 here: HMOVE does not touch Z; Y = 0)
-    258  f79c				   .BdEndL
-    259  f79c		       85 02		      sta	WSYNC
-    260  f79e		       ea		      nop
-    261  f79f		       ea		      nop
-    262  f7a0		       ea		      nop
-    263  f7a1				   .BdClear
-    264  f7a1		       a9 00		      lda	#0
-    265  f7a3		       85 1b		      sta	GRP0
-    266  f7a5		       85 1c		      sta	GRP1
-    267  f7a7		       85 1b		      sta	GRP0
-    268  f7a9		       60		      rts
-    269  f7aa
-    270  f7aa							; RowBuf (12 glyph indexes) -> the 12 pointers (page = idx>>4, low = idx<<4)
-    271  f7aa				   BoardSetPtrs
-    272  f7aa		       a2 00		      ldx	#0
-    273  f7ac		       a0 00		      ldy	#0
-    274  f7ae				   .BsLoop
-    275  f7ae		       b9 80 00 	      lda	RowBuf,y
-    276  f7b1		       4a		      lsr
-    277  f7b2		       4a		      lsr
-    278  f7b3		       4a		      lsr
-    279  f7b4		       4a		      lsr
-    280  f7b5		       18		      clc
-    281  f7b6		       69 f4		      adc	#>BoardFont
-    282  f7b8		       95 ae		      sta	BPtr+1,x
-    283  f7ba		       b9 80 00 	      lda	RowBuf,y
-    284  f7bd		       0a		      asl
-    285  f7be		       0a		      asl
-    286  f7bf		       0a		      asl
-    287  f7c0		       0a		      asl
-    288  f7c1		       95 ad		      sta	BPtr,x
-    289  f7c3		       e8		      inx
-    290  f7c4		       e8		      inx
-    291  f7c5		       c8		      iny
-    292  f7c6		       c0 0c		      cpy	#12
-    293  f7c8		       d0 e4		      bne	.BsLoop
-    294  f7ca		       60		      rts
-    295  f7cb
-    296  f7cb							; A = packed BCD, Y = RowBuf index: two digits (preserves X)
-    297  f7cb				   BoardPutBcd
-    298  f7cb		       85 8d		      sta	BTmp2
-    299  f7cd		       4a		      lsr
-    300  f7ce		       4a		      lsr
-    301  f7cf		       4a		      lsr
-    302  f7d0		       4a		      lsr
-    303  f7d1		       99 80 00 	      sta	RowBuf,y
-    304  f7d4		       a5 8d		      lda	BTmp2
-    305  f7d6		       29 0f		      and	#$0F
-    306  f7d8		       99 81 00 	      sta	RowBuf+1,y
-    307  f7db		       60		      rts
-    308  f7dc
-    309  f7dc							; X = text offset -> RowBuf (12 glyphs)
-    310  f7dc				   BoardCopyText
-    311  f7dc		       a0 00		      ldy	#0
-    312  f7de				   .BcLoop
-    313  f7de		       bd 4e f3 	      lda	TextTab,x
-    314  f7e1		       99 80 00 	      sta	RowBuf,y
-    315  f7e4		       e8		      inx
-    316  f7e5		       c8		      iny
-    317  f7e6		       c0 0c		      cpy	#12
-    318  f7e8		       d0 f4		      bne	.BcLoop
-    319  f7ea		       60		      rts
-    320  f7eb
-    321  f7eb							; overscan work: the countdown / the stick. BDone := 1 to leave.
-    322  f7eb				   BoardLogic
-    323  f7eb		       e6 8e		      inc	BCounter
-    324  f7ed		       20 88 f0 	      jsr	BoardSound	; (board_stubs.inc: the jingle / the sad tune)
-    325  f7f0		       a5 0c		      lda	INPT4
-    326  f7f2		       29 80		      and	#$80	; D7: 0 = pressed
-    327  f7f4		       aa		      tax
-    328  f7f5		       a5 99		      lda	BFirePrev
-    329  f7f7		       86 99		      stx	BFirePrev
-    330  f7f9		       e0 00		      cpx	#0
-    331  f7fb		       d0 0f		      bne	.BlNoFire	; not pressed now
-    332  f7fd		       c9 00		      cmp	#0
-    333  f7ff		       f0 0b		      beq	.BlNoFire	; was pressed already: only a fresh press counts
-    334  f801		       a5 90		      lda	BScreen
-    335  f803		       f0 1a		      beq	.BlLeave	; scoreboard: FIRE leaves
-    336  f805		       c9 01		      cmp	#1
-    337  f807		       d0 03		      bne	.BlNoFire	; GAME OVER: FIRE does nothing, the 3 seconds run
-    338  f809		       4c 82 f8 	      jmp	.BlNext	; name entry: FIRE accepts the letter
-    339  f80c				   .BlNoFire
-    340  f80c		       a5 90		      lda	BScreen
-    341  f80e		       c9 01		      cmp	#1
-    342  f810		       f0 12		      beq	.BlStick
-    343  f812		       a5 96		      lda	BTimerLo	; the scoreboard: 16-bit countdown
-    344  f814		       d0 06		      bne	.BlDec
-    345  f816		       a5 98		      lda	BTimerHi
-    346  f818		       f0 05		      beq	.BlLeave
-    347  f81a		       c6 98		      dec	BTimerHi
-    348  f81c				   .BlDec
-    349  f81c		       c6 96		      dec	BTimerLo
-    350  f81e		       60		      rts
-    351  f81f				   .BlLeave
-    352  f81f		       a9 01		      lda	#1
-    353  f821		       85 95		      sta	BDone
-    354  f823		       60		      rts
-    355  f824				   .BlStick
-    356  f824		       ad 80 02 	      lda	SWCHA
-    357  f827		       49 ff		      eor	#$FF
-    358  f829		       29 f0		      and	#$F0	; pressed: D7 right, D6 left, D5 down, D4 up
-    359  f82b		       85 8c		      sta	BTmp
-    360  f82d		       c5 93		      cmp	BPrev
-    361  f82f		       f0 09		      beq	.BlHeld
-    362  f831		       85 93		      sta	BPrev
-    363  f833		       a2 0e		      ldx	#14
-    364  f835		       86 94		      stx	BRepeat	; first repeat after 14 frames
-    365  f837		       4c 46 f8 	      jmp	.BlAct
-    366  f83a				   .BlHeld
-    367  f83a		       c9 00		      cmp	#0
-    368  f83c		       f0 2a		      beq	.BlRts
-    369  f83e		       c6 94		      dec	BRepeat
-    370  f840		       d0 26		      bne	.BlRts
-    371  f842		       a2 04		      ldx	#4
-    372  f844		       86 94		      stx	BRepeat
-    373  f846				   .BlAct
-    374  f846		       a5 8c		      lda	BTmp
-    375  f848		       f0 1e		      beq	.BlRts
-    376  f84a		       a6 92		      ldx	BSel
-    377  f84c		       29 10		      and	#$10
-    378  f84e		       d0 19		      bne	.BlUp
-    379  f850		       a5 8c		      lda	BTmp
-    380  f852		       29 20		      and	#$20
-    381  f854		       d0 20		      bne	.BlDown
-    382  f856		       a5 8c		      lda	BTmp
-    383  f858		       29 80		      and	#$80
-    384  f85a		       d0 26		      bne	.BlNext
-    385  f85c		       a5 8c		      lda	BTmp
-    386  f85e		       29 40		      and	#$40
-    387  f860		       f0 06		      beq	.BlRts
-    388  f862		       e0 00		      cpx	#0	; LEFT: back one slot
-    389  f864		       f0 02		      beq	.BlRts
-    390  f866		       c6 92		      dec	BSel
-    391  f868				   .BlRts
-    392  f868		       60		      rts
-    393  f869				   .BlUp
-    394  f869		       b5 e6		      lda	NameBuf,x
-    395  f86b		       18		      clc
-    396  f86c		       69 01		      adc	#1
-    397  f86e		       c9 1a		      cmp	#26
-    398  f870		       90 0d		      bcc	.BlSet
-    399  f872		       a9 00		      lda	#0
-    400  f874		       f0 09		      beq	.BlSet
-    401  f876				   .BlDown
-    402  f876		       b5 e6		      lda	NameBuf,x
-    403  f878		       38		      sec
-    404  f879		       e9 01		      sbc	#1
-    405  f87b		       b0 02		      bcs	.BlSet
-    406  f87d		       a9 19		      lda	#25
-    407  f87f				   .BlSet
-    408  f87f		       95 e6		      sta	NameBuf,x
-    409  f881		       60		      rts
-    410  f882				   .BlNext		; next slot; after the third the name is done
-    411  f882		       e6 92		      inc	BSel
-    412  f884		       a5 92		      lda	BSel
-    413  f886		       c9 03		      cmp	#3
-    414  f888		       90 de		      bcc	.BlRts
-    415  f88a		       4c c6 f0 	      jmp	BoardNameDone	; (board_sound.inc: packs the stage into the name, BDone = 1)
-    416  f88d
-    417  f88d							; New-high-score jingle: AUDF per 4-frame step, pitch rising (smaller = higher).
-    418  f88d				   JingleTab
-    419  f88d		       17 13 0f 0c*	      .byte.b	23,19,15,12,15,12,9,12,9,6
-    420  f897							; GAME OVER tune: AUDF per 32-frame note, falling = sad.
-    421  f897				   SadTab
-    422  f897		       0b 0d 0f 11*	      .byte.b	11,13,15,17,21,25
+    116  f695		       a5 90		      lda	BScreen	; the scoreboard has 6 text rows: building them takes most of the 192 lines, so
+    117  f697		       f0 07		      beq	.BmNoTop	;   no top margin and a short blank row there (it ran 277-290 lines: the
+    118  f699		       a0 08		      ldy	#8	;   picture slid and blinked, user 2026-12-10)
+    119  f69b				   .BmTop
+    120  f69b		       85 02		      sta	WSYNC
+    121  f69d		       88		      dey
+    122  f69e		       d0 fb		      bne	.BmTop
+    123  f6a0				   .BmNoTop
+    124  f6a0		       a9 00		      lda	#0
+    125  f6a2		       85 91		      sta	BRow
+    126  f6a4				   .BmRow
+    127  f6a4		       20 ce f9 	      jsr	BoardBuildRow
+    128  f6a7		       b0 0f		      bcs	.BmGap
+    129  f6a9		       20 aa f7 	      jsr	BoardSetPtrs
+    130  f6ac		       a5 9a		      lda	BColor
+    131  f6ae		       85 06		      sta	COLUP0
+    132  f6b0		       85 07		      sta	COLUP1
+    133  f6b2		       20 19 f7 	      jsr	BoardDrawRow
+    134  f6b5		       4c c5 f6 	      jmp	.BmNext
+    135  f6b8				   .BmGap
+    136  f6b8		       a0 0e		      ldy	#14
+    137  f6ba		       a5 90		      lda	BScreen
+    138  f6bc		       d0 02		      bne	.BmG
+    139  f6be		       a0 02		      ldy	#2
+    140  f6c0				   .BmG
+    141  f6c0		       85 02		      sta	WSYNC
+    142  f6c2		       88		      dey
+    143  f6c3		       d0 fb		      bne	.BmG
+    144  f6c5				   .BmNext
+    145  f6c5		       e6 91		      inc	BRow
+    146  f6c7		       a5 91		      lda	BRow
+    147  f6c9		       c9 07		      cmp	#BOARD_ROWS
+    148  f6cb		       d0 d7		      bne	.BmRow
+    149  f6cd				   .BmEnd
+    150  f6cd		       ad 84 02 	      lda	INTIM
+    151  f6d0		       d0 fb		      bne	.BmEnd
+    152  f6d2		       a9 02		      lda	#2
+    153  f6d4		       85 02		      sta	WSYNC
+    154  f6d6		       85 01		      sta	VBLANK
+    155  f6d8		       a9 22		      lda	#34
+    156  f6da		       8d 96 02 	      sta	TIM64T	; 30 lines of overscan
+    157  f6dd		       20 eb f7 	      jsr	BoardLogic
+    158  f6e0				   .BmOver
+    159  f6e0		       ad 84 02 	      lda	INTIM
+    160  f6e3		       d0 fb		      bne	.BmOver
+    161  f6e5		       a5 95		      lda	BDone
+    162  f6e7		       d0 03		      bne	.BmLeave
+    163  f6e9		       4c 60 f6 	      jmp	BoardFrameLoop
+    164  f6ec				   .BmLeave
+    165  f6ec		       a9 00		      lda	#0
+    166  f6ee		       85 19		      sta	AUDV0	; the jingle must not leak into the game
+    167  f6f0		       85 1b		      sta	GRP0
+    168  f6f2		       85 1c		      sta	GRP1
+    169  f6f4		       85 25		      sta	VDELP0
+    170  f6f6		       85 26		      sta	VDELP1
+    171  f6f8		       85 04		      sta	NUSIZ0
+    172  f6fa		       85 05		      sta	NUSIZ1
+    173  f6fc		       4c 48 ff 	      jmp	BoardLeave	; the `sta BK_SAVE` stub at $F9C8 (board_stubs.inc)
+    174  f6ff
+    175  f6ff
+    176  f6ff							; ---- code -------------------------------------------------------------------------------
+    177  f700					      org	$F700
+    178  f700							; HERO-style positioning (verbatim from the text kernel): A = $15 / $25 puts P0 / P1 16 px apart.
+    179  f700				   BoardPosition
+    180  f700		       38		      sec
+    181  f701		       85 2b		      sta	HMCLR
+    182  f703		       85 02		      sta	WSYNC
+    183  f705				   .BpDiv
+    184  f705		       e9 0f		      sbc	#15
+    185  f707		       b0 fc		      bcs	.BpDiv
+    186  f709		       49 07		      eor	#7
+    187  f70b		       0a		      asl
+    188  f70c		       0a		      asl
+    189  f70d		       0a		      asl
+    190  f70e		       0a		      asl
+    191  f70f		       9d 20 00 	      sta.wx	HMP0,X
+    192  f712		       95 10		      sta	RESP0,X
+    193  f714		       85 02		      sta	WSYNC
+    194  f716		       85 2a		      sta	HMOVE
+    195  f718		       60		      rts
+    196  f719
+    197  f719							; One text row: 14 scanlines, 12 columns (the kernel of the text kernel repo, cycle-exact).
+    198  f719							; Entered after the row's pointers are set; every path ends with GRP0/GRP1 cleared.
+    199  f719				   BoardDrawRow
+    200  f719		       85 2b		      sta	HMCLR
+    201  f71b		       85 02		      sta	WSYNC
+    202  f71d					      REPEAT	18
+    203  f71d		       ea		      nop
+    202  f71d					      REPEND		; +36
+    203  f71e		       ea		      nop
+    202  f71e					      REPEND		; +36
+    203  f71f		       ea		      nop
+    202  f71f					      REPEND		; +36
+    203  f720		       ea		      nop
+    202  f720					      REPEND		; +36
+    203  f721		       ea		      nop
+    202  f721					      REPEND		; +36
+    203  f722		       ea		      nop
+    202  f722					      REPEND		; +36
+    203  f723		       ea		      nop
+    202  f723					      REPEND		; +36
+    203  f724		       ea		      nop
+    202  f724					      REPEND		; +36
+    203  f725		       ea		      nop
+    202  f725					      REPEND		; +36
+    203  f726		       ea		      nop
+    202  f726					      REPEND		; +36
+    203  f727		       ea		      nop
+    202  f727					      REPEND		; +36
+    203  f728		       ea		      nop
+    202  f728					      REPEND		; +36
+    203  f729		       ea		      nop
+    202  f729					      REPEND		; +36
+    203  f72a		       ea		      nop
+    202  f72a					      REPEND		; +36
+    203  f72b		       ea		      nop
+    202  f72b					      REPEND		; +36
+    203  f72c		       ea		      nop
+    202  f72c					      REPEND		; +36
+    203  f72d		       ea		      nop
+    202  f72d					      REPEND		; +36
+    203  f72e		       ea		      nop
+    204  f72f					      REPEND		; +36
+    205  f72f		       a2 90		      ldx	#$90
+    206  f731		       a0 0e		      ldy	#14	; +4  40
+    207  f733		       a5 8f		      lda	BFlag
+    208  f735		       29 01		      and	#1	; +5  45
+    209  f737		       f0 43		      beq	.BdLeft	; +2  47
+    210  f739		       4c 54 f7 	      jmp	.BdRight	; +3  50
+    211  f73c				   .BdA
+    212  f73c		       85 1c		      sta	GRP1	; +3	9
+    213  f73e		       b1 b5		      lda	(BPtr+8),y	; Char5
+    214  f740		       85 1b		      sta	GRP0	; +8  17
+    215  f742		       b1 b9		      lda	(BPtr+12),y	; Char7   +5 22
+    216  f744		       86 20		      stx	HMP0
+    217  f746		       86 21		      stx	HMP1	; +6  28
+    218  f748		       85 1c		      sta	GRP1	; +3  31
+    219  f74a		       b1 bd		      lda	(BPtr+16),y	; Char9
+    220  f74c		       85 1b		      sta	GRP0	; +8  39
+    221  f74e		       b1 c1		      lda	(BPtr+20),y	; Char11
+    222  f750		       85 1c		      sta	GRP1	; +8  47
+    223  f752		       85 1b		      sta	GRP0	; +3  50
+    224  f754				   .BdRight
+    225  f754		       88		      dey
+    226  f755		       f0 3b		      beq	.BdEndR	; +4  54
+    227  f757		       b1 af		      lda	(BPtr+2),y	; Char2
+    228  f759		       4a		      lsr
+    229  f75a		       85 1b		      sta	GRP0	; +10 64
+    230  f75c		       b1 b3		      lda	(BPtr+6),y	; Char4
+    231  f75e		       4a		      lsr
+    232  f75f		       8d 1c 00 	      sta.w	GRP1	; +11 75
+    233  f762		       85 2a		      sta	HMOVE	; +3	2   sprites moved right
+    234  f764		       b1 b7		      lda	(BPtr+10),y	; Char6
+    235  f766		       4a		      lsr
+    236  f767		       85 1b		      sta	GRP0	; +10 12
+    237  f769		       b1 bf		      lda	(BPtr+18),y	; Char10
+    238  f76b		       4a		      lsr
+    239  f76c		       85 8c		      sta	BTmp	; +10 22
+    240  f76e		       b1 bb		      lda	(BPtr+14),y	; Char8
+    241  f770		       4a		      lsr
+    242  f771		       85 1c		      sta	GRP1	; +10 32
+    243  f773		       a5 8c		      lda	BTmp
+    244  f775		       85 1b		      sta	GRP0	; +6  38
+    245  f777		       b1 c3		      lda	(BPtr+22),y	; Char12
+    246  f779		       4a		      lsr
+    247  f77a		       85 1c		      sta	GRP1	; +10 48
+    248  f77c				   .BdLeft
+    249  f77c		       85 1b		      sta	GRP0	; +3  51
+    250  f77e		       a9 70		      lda	#$70
+    251  f780		       85 20		      sta	HMP0
+    252  f782		       85 21		      sta	HMP1	; +8  59
+    253  f784		       88		      dey
+    254  f785		       f0 15		      beq	.BdEndL	; +4  63
+    255  f787		       b1 ad		      lda	(BPtr+0),y	; Char1
+    256  f789		       85 1b		      sta	GRP0	; +8  71
+    257  f78b		       b1 b1		      lda	(BPtr+4),y	; Char3   +5 76
+    258  f78d		       85 2a		      sta	HMOVE	; +3	3   sprites moved left
+    259  f78f		       4c 3c f7 	      jmp	.BdA	; +3	6
+    260  f792				   .BdEndR
+    261  f792		       86 20		      stx	HMP0
+    262  f794		       86 21		      stx	HMP1
+    263  f796		       85 02		      sta	WSYNC
+    264  f798		       85 2a		      sta	HMOVE
+    265  f79a		       f0 05		      beq	.BdClear	; always taken (A = 0 here: HMOVE does not touch Z; Y = 0)
+    266  f79c				   .BdEndL
+    267  f79c		       85 02		      sta	WSYNC
+    268  f79e		       ea		      nop
+    269  f79f		       ea		      nop
+    270  f7a0		       ea		      nop
+    271  f7a1				   .BdClear
+    272  f7a1		       a9 00		      lda	#0
+    273  f7a3		       85 1b		      sta	GRP0
+    274  f7a5		       85 1c		      sta	GRP1
+    275  f7a7		       85 1b		      sta	GRP0
+    276  f7a9		       60		      rts
+    277  f7aa
+    278  f7aa							; RowBuf (12 glyph indexes) -> the 12 pointers (page = idx>>4, low = idx<<4)
+    279  f7aa				   BoardSetPtrs
+    280  f7aa		       a2 00		      ldx	#0
+    281  f7ac		       a0 00		      ldy	#0
+    282  f7ae				   .BsLoop
+    283  f7ae		       b9 80 00 	      lda	RowBuf,y
+    284  f7b1		       4a		      lsr
+    285  f7b2		       4a		      lsr
+    286  f7b3		       4a		      lsr
+    287  f7b4		       4a		      lsr
+    288  f7b5		       18		      clc
+    289  f7b6		       69 f4		      adc	#>BoardFont
+    290  f7b8		       95 ae		      sta	BPtr+1,x
+    291  f7ba		       b9 80 00 	      lda	RowBuf,y
+    292  f7bd		       0a		      asl
+    293  f7be		       0a		      asl
+    294  f7bf		       0a		      asl
+    295  f7c0		       0a		      asl
+    296  f7c1		       95 ad		      sta	BPtr,x
+    297  f7c3		       e8		      inx
+    298  f7c4		       e8		      inx
+    299  f7c5		       c8		      iny
+    300  f7c6		       c0 0c		      cpy	#12
+    301  f7c8		       d0 e4		      bne	.BsLoop
+    302  f7ca		       60		      rts
+    303  f7cb
+    304  f7cb							; A = packed BCD, Y = RowBuf index: two digits (preserves X)
+    305  f7cb				   BoardPutBcd
+    306  f7cb		       85 8d		      sta	BTmp2
+    307  f7cd		       4a		      lsr
+    308  f7ce		       4a		      lsr
+    309  f7cf		       4a		      lsr
+    310  f7d0		       4a		      lsr
+    311  f7d1		       99 80 00 	      sta	RowBuf,y
+    312  f7d4		       a5 8d		      lda	BTmp2
+    313  f7d6		       29 0f		      and	#$0F
+    314  f7d8		       99 81 00 	      sta	RowBuf+1,y
+    315  f7db		       60		      rts
+    316  f7dc
+    317  f7dc							; X = text offset -> RowBuf (12 glyphs)
+    318  f7dc				   BoardCopyText
+    319  f7dc		       a0 00		      ldy	#0
+    320  f7de				   .BcLoop
+    321  f7de		       bd 4e f3 	      lda	TextTab,x
+    322  f7e1		       99 80 00 	      sta	RowBuf,y
+    323  f7e4		       e8		      inx
+    324  f7e5		       c8		      iny
+    325  f7e6		       c0 0c		      cpy	#12
+    326  f7e8		       d0 f4		      bne	.BcLoop
+    327  f7ea		       60		      rts
+    328  f7eb
+    329  f7eb							; overscan work: the countdown / the stick. BDone := 1 to leave.
+    330  f7eb				   BoardLogic
+    331  f7eb		       e6 8e		      inc	BCounter
+    332  f7ed		       20 88 f0 	      jsr	BoardSound	; (board_stubs.inc: the jingle / the sad tune)
+    333  f7f0		       a5 0c		      lda	INPT4
+    334  f7f2		       29 80		      and	#$80	; D7: 0 = pressed
+    335  f7f4		       aa		      tax
+    336  f7f5		       a5 99		      lda	BFirePrev
+    337  f7f7		       86 99		      stx	BFirePrev
+    338  f7f9		       e0 00		      cpx	#0
+    339  f7fb		       d0 0f		      bne	.BlNoFire	; not pressed now
+    340  f7fd		       c9 00		      cmp	#0
+    341  f7ff		       f0 0b		      beq	.BlNoFire	; was pressed already: only a fresh press counts
+    342  f801		       a5 90		      lda	BScreen
+    343  f803		       f0 1a		      beq	.BlLeave	; scoreboard: FIRE leaves
+    344  f805		       c9 01		      cmp	#1
+    345  f807		       d0 03		      bne	.BlNoFire	; GAME OVER: FIRE does nothing, the 3 seconds run
+    346  f809		       4c 82 f8 	      jmp	.BlNext	; name entry: FIRE accepts the letter
+    347  f80c				   .BlNoFire
+    348  f80c		       a5 90		      lda	BScreen
+    349  f80e		       c9 01		      cmp	#1
+    350  f810		       f0 12		      beq	.BlStick
+    351  f812		       a5 96		      lda	BTimerLo	; the scoreboard: 16-bit countdown
+    352  f814		       d0 06		      bne	.BlDec
+    353  f816		       a5 98		      lda	BTimerHi
+    354  f818		       f0 05		      beq	.BlLeave
+    355  f81a		       c6 98		      dec	BTimerHi
+    356  f81c				   .BlDec
+    357  f81c		       c6 96		      dec	BTimerLo
+    358  f81e		       60		      rts
+    359  f81f				   .BlLeave
+    360  f81f		       a9 01		      lda	#1
+    361  f821		       85 95		      sta	BDone
+    362  f823		       60		      rts
+    363  f824				   .BlStick
+    364  f824		       ad 80 02 	      lda	SWCHA
+    365  f827		       49 ff		      eor	#$FF
+    366  f829		       29 f0		      and	#$F0	; pressed: D7 right, D6 left, D5 down, D4 up
+    367  f82b		       85 8c		      sta	BTmp
+    368  f82d		       c5 93		      cmp	BPrev
+    369  f82f		       f0 09		      beq	.BlHeld
+    370  f831		       85 93		      sta	BPrev
+    371  f833		       a2 0e		      ldx	#14
+    372  f835		       86 94		      stx	BRepeat	; first repeat after 14 frames
+    373  f837		       4c 46 f8 	      jmp	.BlAct
+    374  f83a				   .BlHeld
+    375  f83a		       c9 00		      cmp	#0
+    376  f83c		       f0 2a		      beq	.BlRts
+    377  f83e		       c6 94		      dec	BRepeat
+    378  f840		       d0 26		      bne	.BlRts
+    379  f842		       a2 04		      ldx	#4
+    380  f844		       86 94		      stx	BRepeat
+    381  f846				   .BlAct
+    382  f846		       a5 8c		      lda	BTmp
+    383  f848		       f0 1e		      beq	.BlRts
+    384  f84a		       a6 92		      ldx	BSel
+    385  f84c		       29 10		      and	#$10
+    386  f84e		       d0 19		      bne	.BlUp
+    387  f850		       a5 8c		      lda	BTmp
+    388  f852		       29 20		      and	#$20
+    389  f854		       d0 20		      bne	.BlDown
+    390  f856		       a5 8c		      lda	BTmp
+    391  f858		       29 80		      and	#$80
+    392  f85a		       d0 26		      bne	.BlNext
+    393  f85c		       a5 8c		      lda	BTmp
+    394  f85e		       29 40		      and	#$40
+    395  f860		       f0 06		      beq	.BlRts
+    396  f862		       e0 00		      cpx	#0	; LEFT: back one slot
+    397  f864		       f0 02		      beq	.BlRts
+    398  f866		       c6 92		      dec	BSel
+    399  f868				   .BlRts
+    400  f868		       60		      rts
+    401  f869				   .BlUp
+    402  f869		       b5 e6		      lda	NameBuf,x
+    403  f86b		       18		      clc
+    404  f86c		       69 01		      adc	#1
+    405  f86e		       c9 1a		      cmp	#26
+    406  f870		       90 0d		      bcc	.BlSet
+    407  f872		       a9 00		      lda	#0
+    408  f874		       f0 09		      beq	.BlSet
+    409  f876				   .BlDown
+    410  f876		       b5 e6		      lda	NameBuf,x
+    411  f878		       38		      sec
+    412  f879		       e9 01		      sbc	#1
+    413  f87b		       b0 02		      bcs	.BlSet
+    414  f87d		       a9 19		      lda	#25
+    415  f87f				   .BlSet
+    416  f87f		       95 e6		      sta	NameBuf,x
+    417  f881		       60		      rts
+    418  f882				   .BlNext		; next slot; after the third the name is done
+    419  f882		       e6 92		      inc	BSel
+    420  f884		       a5 92		      lda	BSel
+    421  f886		       c9 03		      cmp	#3
+    422  f888		       90 de		      bcc	.BlRts
+    423  f88a		       4c c6 f0 	      jmp	BoardNameDone	; (board_sound.inc: packs the stage into the name, BDone = 1)
+    424  f88d
+    425  f88d							; New-high-score jingle: AUDF per 4-frame step, pitch rising (smaller = higher).
+    426  f88d				   JingleTab
+    427  f88d		       17 13 0f 0c*	      .byte.b	23,19,15,12,15,12,9,12,9,6
+    428  f897							; GAME OVER tune: AUDF per 32-frame note, falling = sad.
+    429  f897				   SadTab
+    430  f897		       0b 0d 0f 11*	      .byte.b	11,13,15,17,21,25
 ------- FILE bank3.asm
     329  f89d		       00 00 00 00*	      .ds	$F8C0 - *, 0
     330  f8c0		       8d f7 1f 	      sta	BK_GAMEPLAY	; byte-identical twin of bank0's pad

@@ -113,10 +113,15 @@ def main() -> int:
     con.start(9)
     rows = []
     n = 0
+    clock, long = None, []
     while True:
         log = con.frame()
         if log is None:
             break
+        now = con.mpu.processorCycles + con.stall
+        if clock is not None and n > 1 and not 261.5 < (now - clock) / 76 < 263.5:
+            long.append(round((now - clock) / 76, 1))
+        clock = now
         if n <= 3:
             rows = con.render(log)       # every early frame feeds the beam (NUSIZ is set once, in the first)
         if n == 3:
@@ -125,6 +130,7 @@ def main() -> int:
         n += 1
         if n > 400:
             break
+    check(not long, f"scoreboard frames must stay 262/263 lines (the picture slides otherwise): {long[:4]}")
     check(n == 361, f"the scoreboard must stay 360 frames (+1 for the entry), ran {n}")
     check(con.min_sp >= 0xF9, f"stack depth: SP reached ${con.min_sp:02X}")
     check(con.bank == 0, "must return to bank0")
