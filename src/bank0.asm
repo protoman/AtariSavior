@@ -2103,7 +2103,9 @@ BombTick subroutine
     rts
 .BTFuse:
     dec BombTimer
-    bne .BTDone
+    beq .BTBoom
+    jmp BombRattle              ; fuse burning: the rattle repeats until the blast
+.BTBoom:
     inc BombPacked              ; state 1 -> 2 (b1:0 = 01 -> 10; no carry into b2)
     lda #60
     sta BombTimer
@@ -3446,6 +3448,13 @@ SetNoise:
     sta AUDC0
     lda #10
     sta AUDV0
+    rts
+BombRattle:                     ; every 32 fuse frames re-arm the 14-frame rattle (gaps leave room for the laser)
+    lda BombTimer
+    and #$1F
+    bne .BRrts
+    jmp CallPad_BombSndDrop
+.BRrts:
     rts
 DeathEnemy:                     ; A = enemy type 0-4; ENEMY_TENTACLE (3) sounds like a splash
     cmp #3
