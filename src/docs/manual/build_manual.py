@@ -738,8 +738,16 @@ def story():
         "The <b>power bar</b> runs out."])
     s += [Paragraph(
         "You begin with <b>three lives</b>. Lose them all and the game is "
-        "<b>over</b>: you are taken back to the title screen, and the score "
-        "starts again from 000000. Your <b>high score</b> is kept.", BODY)]
+        "<b>over</b>: the GAME OVER screen shows your score, then you are back "
+        "at the title and the score starts again from 000000. Your <b>high "
+        "score</b> is kept.", BODY),
+          Paragraph("The high score table", H2),
+          Paragraph(
+              "With a SaveKey the game keeps the <b>five best scores</b>. If yours "
+              "makes the list, pick three letters after the GAME OVER screen: stick "
+              "<b>UP/DOWN</b> changes the letter, the <b>red button</b> (or stick "
+              "<b>RIGHT</b>) accepts it, <b>LEFT</b> goes back. Each row shows the "
+              "name, the score and the level reached.", BODY)]
     s.append(PageBreak())
 
     # ---- controls
@@ -764,11 +772,11 @@ def story():
                     "button only fly and fire; use the console switches to go back to "
                     "the title."))
     sw.append(("Demo<br/>mode", "Leave the title screen untouched for <b>5 seconds</b> and a "
-                    "demonstration plays on level 1: the hero walks, drops a bomb, flies "
-                    "out over it firing the laser and waits for the blast, then it starts "
-                    "over. The logo and credits are hidden while it runs. Press anything "
-                    "(stick, red button, SELECT or RESET) to go back to the title, with "
-                    "your chosen level still selected."))
+                    "short demonstration plays (the score window shows DEMO). With a SaveKey, "
+                    "the high score table follows it. Press anything (stick, red button, "
+                    "SELECT or RESET) to go back to the title."))
+    sw.append(("Right<br/>difficulty", "<b>Pause</b>. Move the right difficulty switch to <b>A</b> to "
+                    "freeze the game, and back to <b>B</b> to go on."))
     t = Table([[Paragraph(f"<b>{a_}</b>", CELLT), Paragraph(b_, CELLT)] for a_, b_ in sw],
               colWidths=[0.8 * inch, W - 0.8 * inch])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),

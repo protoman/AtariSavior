@@ -3,6 +3,23 @@
 Release versions live in `VERSION` (build.sh stamps them into the ROM, the manual
 cover prints them, `tools/release.py` names the artifacts from them).
 
+## 1.5.0
+
+**High score table, pause, new sounds**
+
+- **High score table** (SaveKey): the five best scores with a three-letter name and the level
+  reached. A score that makes the list asks for the name after the game over; the table also
+  shows after the attract demo.
+- **Pause**: right difficulty switch in position A freezes the game, B resumes.
+- **GAME OVER screen**: 3 seconds, with a sad tune.
+- **New sounds**: bomb fuse rattle (repeats until the blast), laser beam, electric fry (phase
+  wall, hot rock), splash (water, tentacle), a coin for every unit counted in the level bonus,
+  a jingle for a new high score.
+- **Attract demo** in its own room; the score window shows DEMO while it plays.
+- The water waves rest less than a second between runs (was almost three).
+- Fix: firing the laser could turn rooms 5-8 of a level dark with no lamp involved.
+- Fix: starting a game after the demo could load a wrong room, and the demo banner showed LV0.
+
 ## 1.2.0
 
 **Rebuilt ROM structure, 32 levels (1.1.1 was never released: its fixes ship here)**

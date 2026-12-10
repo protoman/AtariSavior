@@ -37,6 +37,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,18 +125,18 @@ def main() -> int:
         [py, "-c", "import sys; sys.path.insert(0, 'tools'); import test_frame_stability as F; "
                    "print(' '.join(f'{l - 1},{r}' for l, r, n in F.heavy_rooms(8)))"],
         cwd=ROOT, text=True, capture_output=True).stdout.split()
-    procs = []
-    for lr in heavy:
+    def budget(lr):
         lv, rm = lr.split(",")
-        procs.append((lr, subprocess.Popen(
+        return lr, subprocess.run(
             [py, "sim_frame_budget.py"], cwd=ROOT, text=True, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, env=dict(os.environ, SIM_LEVEL=lv, SIM_ROOM=rm))))
+            stderr=subprocess.STDOUT, env=dict(os.environ, SIM_LEVEL=lv, SIM_ROOM=rm))
+
     bad_sim = []
-    for lr, pr in procs:
-        out_ = pr.communicate()[0]
-        if pr.returncode or "SIM OK" not in out_:
-            bad_sim.append(f"L{int(lr.split(',')[0]) + 1} room {int(lr.split(',')[1]) + 1}: "
-                           + out_[-300:].replace("\n", " | "))
+    with ThreadPoolExecutor(4) as pool:          # leave CPUs free (user)
+        for lr, pr in pool.map(budget, heavy):
+            if pr.returncode or "SIM OK" not in pr.stdout:
+                bad_sim.append(f"L{int(lr.split(',')[0]) + 1} room {int(lr.split(',')[1]) + 1}: "
+                               + pr.stdout[-300:].replace("\n", " | "))
     if bad_sim or not heavy:
         fail("frame-budget sim failed in:\n  " + "\n  ".join(bad_sim or ["no heavy rooms found"]))
     sweep_rooms = len(heavy)
