@@ -44,12 +44,9 @@ KILL_LINE = 115                    # CheckBandTouch: RoomY >= 115 is water
 
 
 def tide_off(enemy_ram_p):
-    """Mirror of the kernel's tide triangle, which the raft body also mirrors:
-    p = EnemyRamP >> 4; p0-3 -> 0..3 down, p4-7 -> 3..0 up, p8-15 -> rest."""
-    p = (enemy_ram_p & 0xF0) >> 4
-    if p == 0 or p >= 8:
-        return 0
-    return p if p < 4 else 7 - p
+    """Mirror of the kernel's tide wave, which the raft body also mirrors:
+    p = (EnemyRamP >> 4) & 7 -> off = 0 0 0 1 2 3 2 1."""
+    return (0, 0, 0, 1, 2, 3, 2, 1)[(enemy_ram_p >> 4) & 7]
 
 
 def raft_top(enemy_ram_p):
@@ -295,8 +292,8 @@ def main() -> int:
     # the strip as the band's last 12-off lines -> surface 132+off), so the
     # raft's top must be 125+off at EVERY phase: its bottom row stays on the
     # moving surface instead of a hard-coded line.
-    for ramp, off in ((0x00, 0), (0x10, 1), (0x20, 2), (0x30, 3), (0x40, 3),
-                      (0x50, 2), (0x60, 1), (0x70, 0), (0x80, 0), (0xF0, 0)):
+    for ramp, off in ((0x00, 0), (0x10, 0), (0x20, 0), (0x30, 1), (0x40, 2),
+                      (0x50, 3), (0x60, 2), (0x70, 1), (0x80, 0), (0xD0, 3)):
         s = run(80, parity=ramp, pf1=0xFF)
         assert s["y"] == raft_top(ramp) == RAFTER_BASE + off, (
             f"tide p={ramp >> 4}: raft top {s['y']} != surface-7 "
@@ -304,8 +301,8 @@ def main() -> int:
 
     # 4c. worst-case tide for the rider: off=3 puts the pin at 116, still well
     # clear of the 125 kill line (the pin follows the raft, not a constant)
-    s = run(80, parity=0x30, room_x=77, room_y=raft_top(0x30) + 2)
-    assert s["room_y"] == raft_top(0x30) - PIN_FIT, f"tide pin wrong: {s}"
+    s = run(80, parity=0x50, room_x=77, room_y=raft_top(0x50) + 2)
+    assert s["room_y"] == raft_top(0x50) - PIN_FIT, f"tide pin wrong: {s}"
     assert s["room_y"] < KILL_LINE, (
         f"rider at the tide's extreme is in the water: {s}")
 

@@ -2016,7 +2016,7 @@
    1704  fc70					      .ds	$FC70 - *, 0
    1705  fc70		       a9 00		      lda	#0
    1706  fc72		       8d f4 1f 	      sta	BK_GENERAL
-   1707  fc75		       4c 8f f1 	      jmp	$F18F	; Overscan in bank0 (must match bank0 ToGameStub;
+   1707  fc75		       4c 8b f1 	      jmp	$F18B	; Overscan in bank0 (must match bank0 ToGameStub;
    1708  fc78							; verify_build --sync-overscan patches this from
    1709  fc78							; bank0.lst after every bank0 build)
    1710  fc78

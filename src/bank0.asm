@@ -750,30 +750,28 @@ VBLTimer:                       ; sim: VBL work window starts here (TIM64T)
     jsr PositionBallM1
 
     ; --- Tide row2 body count → CollisionX (kernel carrier; idle during kernel) ---
-    ; Water band surface drifts 0-3 lines down/up. off = triangle(p),
-    ; p = EnemyRamP>>4 (free-running clock, 16 frames per pixel = gentle
-    ; wave speed): p0-3 = down (0→3), p4-7 = back up (3→0), p8-15 = rest
-    ; (~2.1 s at 0). 256-frame period wraps 15→0 with off=0 both sides (no
-    ; jump). Stores 36+off; kernel .Row row2 uses it, .WaterRow derives
-    ; 47-count. CollisionX is overscan-only elsewhere — this VBL write is
-    ; the last before the kernel read (stomp-zone safe, no new ZP byte).
+    ; Water band surface drifts 0-3 lines down/up. p = (EnemyRamP>>4)&7
+    ; (free-running clock, 16 frames per step): off = 0 0 0 1 2 3 2 1, so
+    ; the wave rests 3 steps (~0.8 s, user 2026-12-10; was ~2.7 s) and the
+    ; 128-frame period wraps with off=0 next. bank3 RaftBody MIRRORS this.
+    ; Stores 24+off; the kernel derives the water strip from it. CollisionX
+    ; is overscan-only elsewhere - this VBL write is the last before the
+    ; kernel read (stomp-zone safe, no new ZP byte).
     lda EnemyRamP
-    and #$F0
-    beq .TideBase            ; p=0 → off 0 (A already 0)
+    and #$70
     lsr
     lsr
     lsr
-    lsr                      ; A = p (1..15)
-    cmp #8
-    bcc .TideTri
-    lda #0                   ; rest phase p8-15
-    beq .TideBase            ; always
+    lsr                      ; A = p (0..7)
+    sec
+    sbc #2
+    bcs .TideTri
+    lda #0                   ; p 0-1
 .TideTri:
     cmp #4
-    bcc .TideBase            ; p 1-3: off = p (A holds it)
-    eor #$FF                 ; p 4-7: off = 7-p
-    sec
-    adc #7                   ; ~p + 7 + 1 = 7-p (mod 256)
+    bcc .TideBase            ; p 2-5: off = p-2 (0..3)
+    eor #$FF                 ; p 6-7: off = 6-A (C=1 here)
+    adc #6
 .TideBase:
     clc
     adc #LINES_PER_TILE-12      ; N=4: 24 (band 3's normal bodies; 12 = the

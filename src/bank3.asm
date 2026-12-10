@@ -742,28 +742,25 @@ RaftBody:
     ; (12-off) lines, so the surface line is 132+off. The raft's bottom row
     ; (top+1, a 2-row plank) must land ON that line -> top = 131+off.
     ; This mirrors the VBL's
-    ; triangle EXACTLY (p = EnemyRamP>>4: p0-3 down 0->3, p4-7 up 3->0,
-    ; p8-15 rest), and this frame's EnemyRamP inc runs before UpdateEnemies,
+    ; triangle EXACTLY (p = (EnemyRamP>>4)&7: off = 0 0 0 1 2 3 2 1), and this frame's EnemyRamP inc runs before UpdateEnemies,
     ; so both sides see the same p — the raft bobs with the water it floats on.
     ; CollisionX itself is unusable here: the input rect-walks clobber it
     ; before UpdateEnemies runs. Keep the two formulas in step (AGENTS).
     lda EnemyRamP
-    and #$F0
-    beq .RaftTide               ; p=0 -> off 0 (A already 0)
+    and #$70
     lsr
     lsr
     lsr
-    lsr                         ; A = p (1..15)
-    cmp #8
-    bcc .RaftTideTri
-    lda #0                      ; rest phase p8-15
-    beq .RaftTide               ; always
+    lsr                         ; A = p (0..7)
+    sec
+    sbc #2
+    bcs .RaftTideTri
+    lda #0                      ; p 0-1
 .RaftTideTri:
     cmp #4
-    bcc .RaftTide               ; p1-3: off = p
+    bcc .RaftTide               ; p 2-5: off = p-2
     eor #$FF
-    sec
-    adc #7                      ; p4-7: off = 7-p
+    adc #6                      ; p 6-7: off = 6-A (C=1)
 .RaftTide:
     clc
     adc #RAFTER_BASE            ; + 131 -> the surface line (132+off) minus 1
