@@ -25,7 +25,8 @@ from it. Steps, each of which must pass:
      unless --skip-playbot, the playbot finishes every level on each
 
 Artifacts go to OUT (default src/releases/<version>/, git-ignored): savior-<version>.bin (NTSC),
-savior-<version>-pal60.bin, savior-<version>-pal.bin, their .sha256, the manual and
+savior-<version>-pal60.bin, savior-<version>-pal.bin, their .sha256, the manual, release-notes.txt
+(from docs/release/RELEASE_NOTES_<version>.txt, which must exist) and
 RELEASE.txt (commit, date, results).
 --tag also creates the annotated git tag v<version> (local; never pushed here).
 """
@@ -99,6 +100,9 @@ def main() -> int:
         fail("uncommitted tracked changes:\n  " + "\n  ".join(dirty))
     if not re.search(rf"^## {re.escape(version)}\b", (ROOT / "CHANGELOG.md").read_text(), re.M):
         fail(f'CHANGELOG.md has no "## {version}" section')
+    notes = ROOT / "docs" / "release" / f"RELEASE_NOTES_{version}.txt"
+    if not notes.is_file():
+        fail(f"missing {notes.relative_to(ROOT)} (plain-text release notes)")
     commit = run(["git", "rev-parse", "--short", "HEAD"]).stdout.strip()
 
     py = sim_python()
@@ -209,6 +213,7 @@ def main() -> int:
     (out / f"savior-{version}.bin.sha256").write_text(f"{sha}  {rom_out.name}\n")
     shutil.copy(ROOT / "docs" / "manual" / "savior_manual.pdf",
                 out / f"savior-{version}-manual.pdf")
+    shutil.copy(notes, out / "release-notes.txt")
     (out / "RELEASE.txt").write_text(
         f"S.A.V.I.O.R. {version}\n"
         f"commit   {commit}\n"
