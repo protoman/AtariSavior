@@ -54,7 +54,7 @@ class Mem:
         if 0x80 <= a <= 0xFF or 0x180 <= a <= 0x1FF:
             return self.ram[a & 0x7F]
         if a == 0x0280: return self.swcha
-        if a == 0x0282: return self.swchb
+        if a == 0x0282: return self.swchb & 0x7F
         if a == 0x0284: return 0          # INTIM: expired -> waits pass
         if a == 0x000C: return self.inpt4 # INPT4
         if 0x1FF4 <= a <= 0x1FFB: return 0
