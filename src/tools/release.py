@@ -24,7 +24,7 @@ from it. Steps, each of which must pass:
      sims in a scratch tree), carry "S.A.V.I.O.R. <version> PAL60|PAL" in bank5 and,
      unless --skip-playbot, the playbot finishes every level on each
 
-Artifacts go to OUT (default src/releases/, git-ignored): savior-<version>.bin (NTSC),
+Artifacts go to OUT (default src/releases/<version>/, git-ignored): savior-<version>.bin (NTSC),
 savior-<version>-pal60.bin, savior-<version>-pal.bin, their .sha256, the manual and
 RELEASE.txt (commit, date, results).
 --tag also creates the annotated git tag v<version> (local; never pushed here).
@@ -85,7 +85,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-playbot", action="store_true")
     ap.add_argument("--tag", action="store_true")
-    ap.add_argument("--out", default=str(ROOT / "releases"))
+    ap.add_argument("--out", help="default: releases/<version>")
     a = ap.parse_args()
 
     version = (ROOT / "VERSION").read_text().strip()
@@ -168,7 +168,7 @@ def main() -> int:
     if r.returncode:
         fail("build_manual.py failed:\n" + r.stderr[-800:])
 
-    out = Path(a.out)
+    out = Path(a.out) if a.out else ROOT / "releases" / version
     out.mkdir(parents=True, exist_ok=True)
 
     variants = []
