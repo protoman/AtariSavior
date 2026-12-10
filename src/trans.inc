@@ -223,6 +223,7 @@ DHabortR:
     sta DemoOn
     sta StickA
     sta DemoPos
+    sta $F2                     ; LevelShowTimer: the DEMO label holds the banner flag: do not carry it onto the title
     sta DemoDur
     sta BombX
     sta BombTimer

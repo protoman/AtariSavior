@@ -2320,90 +2320,84 @@
    2008  ff29		       85 e9		      sta	scorePtr5+1
    2009  ff2b		       85 eb		      sta	scorePtr6+1
    2010  ff2d
-   2011  ff2d		       a5 dd		      lda	DemoOn
-   2012  ff2f		       29 40		      and	#$40	; b6 = the attract demo is playing: " DEMO " instead of the score/banner
-   2013  ff31		       f0 17		      beq	.noDemoHud
-   2014  ff33		       a9 50		      lda	#80	; glyph 10 = blank
-   2015  ff35		       85 e0		      sta	scorePtr1
-   2016  ff37		       85 ea		      sta	scorePtr6
-   2017  ff39		       a9 68		      lda	#104	; glyph 13 = D
-   2018  ff3b		       85 e2		      sta	scorePtr2
-   2019  ff3d		       a9 70		      lda	#112	; glyph 14 = E
-   2020  ff3f		       85 e4		      sta	scorePtr3
-   2021  ff41		       a9 78		      lda	#120	; glyph 15 = M
-   2022  ff43		       85 e6		      sta	scorePtr4
-   2023  ff45		       a9 00		      lda	#0	; digit 0 = O
-   2024  ff47		       85 e8		      sta	scorePtr5
-   2025  ff49		       60		      rts
-   2026  ff4a				   .noDemoHud
-   2027  ff4a		       a5 f2		      lda	LevelShowTimer
-   2028  ff4c		       29 80		      and	#$80	; bit7 = banner flag (#18; tally ARM clears it)
-   2029  ff4e		       f0 25		      beq	.scoreLows
-   2030  ff50		       c6 f2		      dec	LevelShowTimer
-   2031  ff52		       a9 58		      lda	#<DigitGfx+88	; glyph 11 = L
-   2032  ff54		       85 e0		      sta	scorePtr1
-   2033  ff56		       a9 60		      lda	#<DigitGfx+96	; glyph 12 = V
-   2034  ff58		       85 e2		      sta	scorePtr2
-   2035  ff5a		       a9 00		      lda	#0	; hundreds '0'
-   2036  ff5c		       a6 a3		      ldx	Level	; 0-based; tables hold the 1-based number's digits * 8
-   2037  ff5e		       e0 20		      cpx	#32	; the attract demo room has no number: "LV" alone (user 2026-12-09: "Lv0")
-   2038  ff60		       d0 02		      bne	.LvHun
-   2039  ff62		       a9 50		      lda	#80	; glyph 10 = blank
-   2040  ff64				   .LvHun
-   2041  ff64		       85 e4		      sta	scorePtr3
-   2042  ff66		       bd 05 f8 	      lda	LvOnes8,X	; (a div-10 loop cost +12c per tens digit: level 20's
-   2043  ff69		       85 e8		      sta	scorePtr5	;  banner ran a whole scanline long, 273-line frames)
-   2044  ff6b		       bd 26 f8 	      lda	LvTens8,X
-   2045  ff6e		       85 e6		      sta	scorePtr4
-   2046  ff70		       a9 50		      lda	#<DigitGfx+80	; glyph 10 = blank (trailing slot)
-   2047  ff72		       85 ea		      sta	scorePtr6
-   2048  ff74		       60		      rts
-   2049  ff75
-   2050  ff75				   .scoreLows
-   2051  ff75							; Three packed-BCD bytes -> six digit pointers (hi nibble, lo nibble each):
-   2052  ff75							; ScoreTh = ptr1/ptr2 (100k, 10k), ScoreHu = ptr3/ptr4, ScoreTe = ptr5/ptr6.
-   2053  ff75							; Unrolled on purpose: hi digit * 8 = (b & $F0) >> 1, lo digit * 8 = (b & $0F) << 3.
-   2054  ff75		       a5 f3		      lda	ScoreTh
-   2055  ff77		       29 f0		      and	#$F0
-   2056  ff79		       4a		      lsr
-   2057  ff7a		       85 e0		      sta	scorePtr1
-   2058  ff7c		       a5 f3		      lda	ScoreTh
-   2059  ff7e		       29 0f		      and	#$0F
-   2060  ff80		       0a		      asl
-   2061  ff81		       0a		      asl
-   2062  ff82		       0a		      asl
-   2063  ff83		       85 e2		      sta	scorePtr2
-   2064  ff85		       a5 f4		      lda	ScoreHu
-   2065  ff87		       29 f0		      and	#$F0
-   2066  ff89		       4a		      lsr
-   2067  ff8a		       85 e4		      sta	scorePtr3
-   2068  ff8c		       a5 f4		      lda	ScoreHu
-   2069  ff8e		       29 0f		      and	#$0F
-   2070  ff90		       0a		      asl
-   2071  ff91		       0a		      asl
-   2072  ff92		       0a		      asl
-   2073  ff93		       85 e6		      sta	scorePtr4
-   2074  ff95		       a5 f5		      lda	ScoreTe
-   2075  ff97		       29 f0		      and	#$F0
-   2076  ff99		       4a		      lsr
-   2077  ff9a		       85 e8		      sta	scorePtr5
-   2078  ff9c		       a5 f5		      lda	ScoreTe
-   2079  ff9e		       29 0f		      and	#$0F
-   2080  ffa0		       0a		      asl
-   2081  ffa1		       0a		      asl
-   2082  ffa2		       0a		      asl
-   2083  ffa3		       85 ea		      sta	scorePtr6
-   2084  ffa5		       60		      rts
-   2085  ffa6
-   2086  ffa6		       00 00 00 00*	      .ds	$FFE6 - *, 0
-   2087  ffe6				   TallyTramp_b1
-   2088  ffe6		       8d f6 1f 	      sta	BK_HUD
-   2089  ffe9		       4c 4f f4 	      jmp	TallyEntry
-   2090  ffec
-   2091  ffec							; ========================================================================
-   2092  ffec							; Interrupt vectors
-   2093  ffec							; ========================================================================
-   2094  ffec		       00 00 00 00*	      .ds	$FFFA - *, 0
-   2095  fffa		       00 f0		      .word.w	$F000
-   2096  fffc		       00 f0		      .word.w	$F000
-   2097  fffe		       00 f0		      .word.w	$F000
+   2011  ff2d		       24 f2		      bit	LevelShowTimer	; b7 = banner flag (#18; tally ARM clears it). `bit`: the score path must stay
+   2012  ff2f		       10 3a		      bpl	.scoreLows	;   short - the DEMO test used to sit here and every game frame ran 1 line long
+   2013  ff31		       a6 a3		      ldx	Level	; 0-based; tables hold the 1-based number's digits * 8
+   2014  ff33		       e0 20		      cpx	#32	; the attract demo room (no level number): " DEMO " for the whole demo - the
+   2015  ff35		       f0 1d		      beq	.demoHud	;   banner never counts down there (trans.inc DHabortR clears it)
+   2016  ff37		       c6 f2		      dec	LevelShowTimer
+   2017  ff39		       a9 58		      lda	#<DigitGfx+88	; glyph 11 = L
+   2018  ff3b		       85 e0		      sta	scorePtr1
+   2019  ff3d		       a9 60		      lda	#<DigitGfx+96	; glyph 12 = V
+   2020  ff3f		       85 e2		      sta	scorePtr2
+   2021  ff41		       a9 00		      lda	#0	; hundreds '0'
+   2022  ff43		       85 e4		      sta	scorePtr3
+   2023  ff45		       bd 05 f8 	      lda	LvOnes8,X	; (a div-10 loop cost +12c per tens digit: level 20's
+   2024  ff48		       85 e8		      sta	scorePtr5	;  banner ran a whole scanline long, 273-line frames)
+   2025  ff4a		       bd 26 f8 	      lda	LvTens8,X
+   2026  ff4d		       85 e6		      sta	scorePtr4
+   2027  ff4f		       a9 50		      lda	#<DigitGfx+80	; glyph 10 = blank (trailing slot)
+   2028  ff51		       85 ea		      sta	scorePtr6
+   2029  ff53		       60		      rts
+   2030  ff54				   .demoHud
+   2031  ff54		       a9 50		      lda	#80	; glyph 10 = blank
+   2032  ff56		       85 e0		      sta	scorePtr1
+   2033  ff58		       85 ea		      sta	scorePtr6
+   2034  ff5a		       a9 68		      lda	#104	; glyph 13 = D
+   2035  ff5c		       85 e2		      sta	scorePtr2
+   2036  ff5e		       a9 70		      lda	#112	; glyph 14 = E
+   2037  ff60		       85 e4		      sta	scorePtr3
+   2038  ff62		       a9 78		      lda	#120	; glyph 15 = M
+   2039  ff64		       85 e6		      sta	scorePtr4
+   2040  ff66		       a9 00		      lda	#0	; digit 0 = O
+   2041  ff68		       85 e8		      sta	scorePtr5
+   2042  ff6a		       60		      rts
+   2043  ff6b
+   2044  ff6b				   .scoreLows
+   2045  ff6b							; Three packed-BCD bytes -> six digit pointers (hi nibble, lo nibble each):
+   2046  ff6b							; ScoreTh = ptr1/ptr2 (100k, 10k), ScoreHu = ptr3/ptr4, ScoreTe = ptr5/ptr6.
+   2047  ff6b							; Unrolled on purpose: hi digit * 8 = (b & $F0) >> 1, lo digit * 8 = (b & $0F) << 3.
+   2048  ff6b		       a5 f3		      lda	ScoreTh
+   2049  ff6d		       29 f0		      and	#$F0
+   2050  ff6f		       4a		      lsr
+   2051  ff70		       85 e0		      sta	scorePtr1
+   2052  ff72		       a5 f3		      lda	ScoreTh
+   2053  ff74		       29 0f		      and	#$0F
+   2054  ff76		       0a		      asl
+   2055  ff77		       0a		      asl
+   2056  ff78		       0a		      asl
+   2057  ff79		       85 e2		      sta	scorePtr2
+   2058  ff7b		       a5 f4		      lda	ScoreHu
+   2059  ff7d		       29 f0		      and	#$F0
+   2060  ff7f		       4a		      lsr
+   2061  ff80		       85 e4		      sta	scorePtr3
+   2062  ff82		       a5 f4		      lda	ScoreHu
+   2063  ff84		       29 0f		      and	#$0F
+   2064  ff86		       0a		      asl
+   2065  ff87		       0a		      asl
+   2066  ff88		       0a		      asl
+   2067  ff89		       85 e6		      sta	scorePtr4
+   2068  ff8b		       a5 f5		      lda	ScoreTe
+   2069  ff8d		       29 f0		      and	#$F0
+   2070  ff8f		       4a		      lsr
+   2071  ff90		       85 e8		      sta	scorePtr5
+   2072  ff92		       a5 f5		      lda	ScoreTe
+   2073  ff94		       29 0f		      and	#$0F
+   2074  ff96		       0a		      asl
+   2075  ff97		       0a		      asl
+   2076  ff98		       0a		      asl
+   2077  ff99		       85 ea		      sta	scorePtr6
+   2078  ff9b		       60		      rts
+   2079  ff9c
+   2080  ff9c		       00 00 00 00*	      .ds	$FFE6 - *, 0
+   2081  ffe6				   TallyTramp_b1
+   2082  ffe6		       8d f6 1f 	      sta	BK_HUD
+   2083  ffe9		       4c 4f f4 	      jmp	TallyEntry
+   2084  ffec
+   2085  ffec							; ========================================================================
+   2086  ffec							; Interrupt vectors
+   2087  ffec							; ========================================================================
+   2088  ffec		       00 00 00 00*	      .ds	$FFFA - *, 0
+   2089  fffa		       00 f0		      .word.w	$F000
+   2090  fffc		       00 f0		      .word.w	$F000
+   2091  fffe		       00 f0		      .word.w	$F000

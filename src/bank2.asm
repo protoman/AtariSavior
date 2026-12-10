@@ -2008,9 +2008,26 @@ SetupScorePointers:
     sta scorePtr5+1
     sta scorePtr6+1
 
-    lda DemoOn
-    and #$40                   ; b6 = the attract demo is playing: " DEMO " instead of the score/banner
-    beq .noDemoHud
+    bit LevelShowTimer         ; b7 = banner flag (#18; tally ARM clears it). `bit`: the score path must stay
+    bpl .scoreLows             ;   short - the DEMO test used to sit here and every game frame ran 1 line long
+    ldx Level                  ; 0-based; tables hold the 1-based number's digits * 8
+    cpx #32                    ; the attract demo room (no level number): " DEMO " for the whole demo - the
+    beq .demoHud               ;   banner never counts down there (trans.inc DHabortR clears it)
+    dec LevelShowTimer
+    lda #<DigitGfx+88          ; glyph 11 = L
+    sta scorePtr1
+    lda #<DigitGfx+96          ; glyph 12 = V
+    sta scorePtr2
+    lda #0                     ; hundreds '0'
+    sta scorePtr3
+    lda LvOnes8,X              ; (a div-10 loop cost +12c per tens digit: level 20's
+    sta scorePtr5              ;  banner ran a whole scanline long, 273-line frames)
+    lda LvTens8,X
+    sta scorePtr4
+    lda #<DigitGfx+80          ; glyph 10 = blank (trailing slot)
+    sta scorePtr6
+    rts
+.demoHud:
     lda #80                    ; glyph 10 = blank
     sta scorePtr1
     sta scorePtr6
@@ -2022,29 +2039,6 @@ SetupScorePointers:
     sta scorePtr4
     lda #0                     ; digit 0 = O
     sta scorePtr5
-    rts
-.noDemoHud:
-    lda LevelShowTimer
-    and #$80                   ; bit7 = banner flag (#18; tally ARM clears it)
-    beq .scoreLows
-    dec LevelShowTimer
-    lda #<DigitGfx+88          ; glyph 11 = L
-    sta scorePtr1
-    lda #<DigitGfx+96          ; glyph 12 = V
-    sta scorePtr2
-    lda #0                     ; hundreds '0'
-    ldx Level                  ; 0-based; tables hold the 1-based number's digits * 8
-    cpx #32                    ; the attract demo room has no number: "LV" alone (user 2026-12-09: "Lv0")
-    bne .LvHun
-    lda #80                    ; glyph 10 = blank
-.LvHun:
-    sta scorePtr3
-    lda LvOnes8,X              ; (a div-10 loop cost +12c per tens digit: level 20's
-    sta scorePtr5              ;  banner ran a whole scanline long, 273-line frames)
-    lda LvTens8,X
-    sta scorePtr4
-    lda #<DigitGfx+80          ; glyph 10 = blank (trailing slot)
-    sta scorePtr6
     rts
 
 .scoreLows:
