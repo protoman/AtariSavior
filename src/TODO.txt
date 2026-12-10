@@ -6,7 +6,17 @@ Nome personagem: Eorley Savior.
 + highscore board
 
 
+Can we add more sounds? Because there are a few I like to add.
++ add a sound when bomb is dropped, similar to the sound of a rattlesnake's rattle or a match being struck
++ change the sound of laser, more like a laserbeam; now it sounds more like an air burst or burp
++ add a sound when picking up a key, powercell or bomb pack.
++ add a sound like being fried or buzzed (eletricity), when being killed by a phase wall.
++ add a game over screen that shows for 3 seconds and plays a little sad tune. After that, if it is the case, show the input of highscore.
++ add a splash-=like sound when being killed by the water band or tentacle.
+
 - power cell should be put on ground (saw one up in the air)
+
+
 
 #########################################################################################################################################################################
 Ideas:
