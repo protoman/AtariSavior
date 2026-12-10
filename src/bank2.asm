@@ -1447,10 +1447,10 @@ UpdateBombSound:
     txa                         ; type 1 rattle: loud / soft every other frame (30 Hz)
     and #1
     beq .UBSSoft
-    lda #10
+    lda #15
     bne .UBSVol
 .UBSSoft:
-    lda #3
+    lda #5
 .UBSVol:
     sta AUDV0
     jmp ReturnPad
@@ -1458,7 +1458,7 @@ UpdateBombSound:
     txa
     and #3
     sta AUDF0
-    lda #10
+    lda #15
     sta AUDV0
     jmp ReturnPad
 .UBSSplash:                     ; type 3 splash: noise that rises in pitch and fades out
@@ -1467,6 +1467,8 @@ UpdateBombSound:
     sta AUDF0                   ; 31 - frames left: low -> high
     txa
     lsr
+    clc
+    adc #4                      ; louder floor: 15 .. 5 over the 22 frames (user: too quiet)
     sta AUDV0                   ; fades with the frames left
     jmp ReturnPad
 .UBSEnd:
@@ -1518,7 +1520,7 @@ BombSndDrop:
     sta AUDC0
     lda #2
     sta AUDF0
-    lda #10
+    lda #15
     sta AUDV0
     jmp ReturnPad
 

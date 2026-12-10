@@ -3446,7 +3446,7 @@ SetNoise:
     sta BombSnd
     lda #8
     sta AUDC0
-    lda #10
+    lda #15
     sta AUDV0
     rts
 BombRattle:                     ; every 32 fuse frames re-arm the 14-frame rattle (gaps leave room for the laser)

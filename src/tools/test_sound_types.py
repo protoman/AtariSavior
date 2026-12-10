@@ -92,18 +92,18 @@ def main() -> int:
     # rattle: volume alternates
     o = play(0x20 | 10)
     vols = [v for _s, _f, v in o[:-1]]
-    check(len(o) == 10 and set(vols) == {10, 3} and all(vols[k] != vols[k + 1] for k in range(len(vols) - 1)),
+    check(len(o) == 10 and set(vols) == {15, 5} and all(vols[k] != vols[k + 1] for k in range(len(vols) - 1)),
           f"rattle volumes {vols}")
     check(o[-1] == (0, o[-1][1], 0), f"rattle must end silent: {o[-1]}")
     # fry: loud, pitch 0-3 jumping
     o = play(0x40 | 22)
-    check(len(o) == 22 and all(v == 10 for _s, _f, v in o[:-1]) and {f for _s, f, _v in o[:-1]} == {0, 1, 2, 3},
+    check(len(o) == 22 and all(v == 15 for _s, _f, v in o[:-1]) and {f for _s, f, _v in o[:-1]} == {0, 1, 2, 3},
           f"fry: {o}")
     # splash: pitch rises, volume falls
     o = play(0x60 | 22)
     fs = [f for _s, f, _v in o[:-1]]
     vs = [v for _s, _f, v in o[:-1]]
-    check(fs == sorted(fs) and fs[0] < fs[-1] and vs == sorted(vs, reverse=True) and vs[-1] <= 1,
+    check(fs == sorted(fs) and fs[0] < fs[-1] and vs == sorted(vs, reverse=True) and vs[-1] <= 5 and vs[0] >= 14,
           f"splash pitch {fs} volume {vs}")
     check(o[-1][0] == 0 and o[-1][2] == 0, "splash must end silent")
     for m in fails:

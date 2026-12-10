@@ -3744,7 +3744,7 @@
    3446  fb8e		       85 f1		      sta	BombSnd
    3447  fb90		       a9 08		      lda	#8
    3448  fb92		       85 15		      sta	AUDC0
-   3449  fb94		       a9 0a		      lda	#10
+   3449  fb94		       a9 0f		      lda	#15
    3450  fb96		       85 19		      sta	AUDV0
    3451  fb98		       60		      rts
    3452  fb99				   BombRattle		; every 32 fuse frames re-arm the 14-frame rattle (gaps leave room for the laser)
