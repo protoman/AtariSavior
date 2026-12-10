@@ -1421,15 +1421,56 @@ BarFineTable:           ; (B+7)>>3, 15 entries; ∈{0,1,2,3,4}
 
 JET_AUD_BASE = $0F           ; mirrors kernel.asm EQU (value guarded by tests)
 JET_AUD_VOL  = $08
-LASER_AUD_C  = 2             ; mirrors kernel.asm EQU: div-15 tone = low pitch
-LASER_AUD_V  = 9
+LASER_AUD_C  = 12            ; mirrors kernel.asm EQU: pure tone (a laser beam, user 2026-12-09)
+LASER_AUD_V  = 7
 
 
+; BombSnd = channel-0 event hold. b4-0 = frames left, b7-5 = effect type (0 = plain: the registers
+; are set once and held, as before; 1 rattle, 2 electric fry, 3 splash: they re-shape every frame here,
+; from the frames left alone - no RAM). A caller sets BombSnd = type<<5 | frames and AUDC0/AUDF0/AUDV0.
 UpdateBombSound:
     lda BombSnd
     beq .UBSSilence
-    dec BombSnd
-    bne .UBSDone
+    sec
+    sbc #1
+    sta BombSnd
+    tay                         ; Y = type | frames left
+    and #$1F
+    beq .UBSEnd                 ; last frame: silence, clear the type bits
+    tax                         ; X = frames left (1-31)
+    tya
+    and #$E0
+    beq .UBSDone                ; type 0: hold
+    cmp #$40
+    beq .UBSFry
+    bcs .UBSSplash
+    txa                         ; type 1 rattle: loud / soft every other frame (30 Hz)
+    and #1
+    beq .UBSSoft
+    lda #10
+    bne .UBSVol
+.UBSSoft:
+    lda #3
+.UBSVol:
+    sta AUDV0
+    jmp ReturnPad
+.UBSFry:                        ; type 2 electric fry: noise that jumps between 4 pitches, loud
+    txa
+    and #3
+    sta AUDF0
+    lda #10
+    sta AUDV0
+    jmp ReturnPad
+.UBSSplash:                     ; type 3 splash: noise that rises in pitch and fades out
+    txa
+    eor #$1F
+    sta AUDF0                   ; 31 - frames left: low -> high
+    txa
+    lsr
+    sta AUDV0                   ; fades with the frames left
+    jmp ReturnPad
+.UBSEnd:
+    sta BombSnd                 ; A = 0 here
 .UBSSilence:
     lda #0
     sta AUDV0
@@ -1469,14 +1510,15 @@ UpdateJetSound:
     sta AUDV1
     jmp ReturnPad
 
+; a rattlesnake's rattle / a match being struck (user 2026-12-09): fast noise pulses (type 1), 14 frames
 BombSndDrop:
-    lda #6
+    lda #$20|14
     sta BombSnd
-    lda #4                      ; square
+    lda #8                      ; noise
     sta AUDC0
-    lda #10
+    lda #2
     sta AUDF0
-    lda #8
+    lda #10
     sta AUDV0
     jmp ReturnPad
 
@@ -1541,9 +1583,7 @@ UpdateLaserSound:
     lda LaserState
     bpl .ULSOut                 ; fire released -> ch0 stays silent
     lda EnemyRamP
-    lsr
-    lsr
-    lsr                         ; /8 frames per sweep step
+    lsr                         ; /2 frames per sweep step: a quick falling "pew" 3.75 times a second
     and #7
     tax
     lda LaserFreqTable,X
@@ -1556,7 +1596,7 @@ UpdateLaserSound:
     jmp ReturnPad
 
 LaserFreqTable:
-    .byte 4,7,10,12,14,12,10,7
+    .byte 0,1,2,3,4,6,8,11
 
 ; (PairGone RETIRED, plan 5.1b 2026-10-20: the cell punch guards a repeat
 ;  blast on the PF buffer itself — the punched cell pair is empty, so a

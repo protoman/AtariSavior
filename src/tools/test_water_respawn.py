@@ -31,9 +31,9 @@ assert re.search(r"cmp #115", cbt), "water kill origin must stay 115"
 assert "jsr LoseLifeBand" in cbt, "water death must go through LoseLifeBand"
 
 llb = K[K.index("LoseLifeBand:"):]
-llb = llb[:llb.index("jmp LoseLife") + len("jmp LoseLife")]
+llb = llb[:llb.index("jmp DeathWater") + len("jmp DeathWater")]  # DeathWater = LoseLife + a splash
 shift = llb.index("lda RoomY")
-hand = llb.index("jmp LoseLife")
+hand = llb.index("jmp DeathWater")
 assert shift < hand, "LoseLifeBand must shift RoomY BEFORE LoseLife/DropArm"
 assert "sbc #12" in llb, "respawn must move one tile up"
 assert "sbc #12" in llb and "lda #0" in llb, \

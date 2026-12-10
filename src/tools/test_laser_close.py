@@ -318,14 +318,14 @@ def main() -> None:
                                     f"contact but beam DISARMED (LaserState="
                                     f"${st:02X}) — no suppress allowed")
                             # buzz must LIVE while held (b7):
-                            # ch0 = LASER_AUD_C=2 / LASER_AUD_V=9
+                            # ch0 = LASER_AUD_C=12 / LASER_AUD_V=7
                             ac = mem.tia[0x15]      # AUDC0
                             av = mem.tia[0x19]      # AUDV0
-                            if ac != 2 or av != 9:
+                            if ac != 12 or av != 7:
                                 fails.append(
                                     f"r{room} dir{facing} x{x} y{y}: buzz "
                                     f"dead (AUDC0=${ac:02X} "
-                                    f"AUDV0=${av:02X}, want $02/$09)")
+                                    f"AUDV0=${av:02X}, want $0C/$07)")
                         else:
                             # clear candidate: travel committed it (or the
                             # miss-arm cap restarted at the eye) — LaserX is

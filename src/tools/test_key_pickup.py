@@ -35,7 +35,7 @@ assert "jmp CEHDispatch" in ceh, "CheckEnemyHit must hand the type to CEHDispatc
 disp = K[K.index("\nCEHDispatch:"):K.index("\nRescuePrimary:")]
 assert "cmp #KEY" in disp and "jmp CEH_KeyDisp" in disp, \
     "CEHDispatch must dispatch type 6 (and 14/15) to the key arm"
-assert disp.index("jmp CEH_KeyDisp") < disp.index("jmp CEHkill"), \
+assert disp.index("jmp CEH_KeyDisp") < disp.index("jmp DeathEnemy"), \
     "the key arm must precede the kill stub in the dispatch"
 assert "bcc .CDKill" in disp and "cmp #KEY" in disp.split("jmp CEH_KeyDisp")[0], \
     "the key branch must be tested before the enemy-kill tail"

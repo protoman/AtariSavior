@@ -53,6 +53,14 @@ BoardMain:
     sta BTimerLo
     lda #>BOARD_FRAMES
     sta BTimerHi
+    lda BScreen
+    cmp #2
+    bne .BmTimerOk
+    lda #180                    ; the GAME OVER screen stays 3 seconds (user 2026-12-09)
+    sta BTimerLo
+    lda #0
+    sta BTimerHi
+.BmTimerOk:
     ldx #2
 .BmName:
     lda #0
@@ -313,28 +321,7 @@ BoardCopyText:
 ; overscan work: the countdown / the stick. BDone := 1 to leave.
 BoardLogic:
     inc BCounter
-    lda BScreen
-    beq .BlNoSnd                ; the scoreboard is silent; the name entry (a ranked score) gets a jingle
-    ldx BSnd
-    cpx #40
-    bcs .BlSndOff               ; 10 notes x 4 frames, then silence
-    txa
-    lsr
-    lsr
-    tay
-    lda JingleTab,y
-    sta AUDF0
-    lda #12
-    sta AUDC0
-    lda #8
-    sta AUDV0
-    inc BSnd
-    jmp .BlSndDone
-.BlSndOff:
-    lda #0
-    sta AUDV0
-.BlSndDone:
-.BlNoSnd:
+    jsr BoardSound              ; (board_stubs.inc: the jingle / the sad tune)
     lda INPT4
     and #$80                    ; D7: 0 = pressed
     tax
@@ -346,10 +333,13 @@ BoardLogic:
     beq .BlNoFire               ; was pressed already: only a fresh press counts
     lda BScreen
     beq .BlLeave                ; scoreboard: FIRE leaves
+    cmp #1
+    bne .BlNoFire               ; GAME OVER: FIRE does nothing, the 3 seconds run
     jmp .BlNext                 ; name entry: FIRE accepts the letter
 .BlNoFire:
     lda BScreen
-    bne .BlStick
+    cmp #1
+    beq .BlStick
     lda BTimerLo                ; the scoreboard: 16-bit countdown
     bne .BlDec
     lda BTimerHi
@@ -426,6 +416,9 @@ BoardLogic:
     sta BDone
     rts
 
-; New-high-score jingle (user 2026-12-09): AUDF per 4-frame step, pitch rising (smaller = higher).
+; New-high-score jingle: AUDF per 4-frame step, pitch rising (smaller = higher).
 JingleTab:
     .byte 23,19,15,12,15,12,9,12,9,6
+; GAME OVER tune: AUDF per 32-frame note, falling = sad.
+SadTab:
+    .byte 11,13,15,17,21,25

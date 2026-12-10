@@ -22,8 +22,8 @@ BANK1 = (SRC / 'bank2.bin').read_bytes()
 AUDC0, AUDF0, AUDV0 = 0x15, 0x17, 0x19
 BOMBSND, LASERSTATE, ENEMYRAMP = 0xF1, 0xC0, 0xC2
 RETURN_PAD = 0xFBF8
-LASER_AUD_C, LASER_AUD_V = 2, 9
-FREQ_TABLE = [4, 7, 10, 12, 14, 12, 10, 7]
+LASER_AUD_C, LASER_AUD_V = 12, 7
+FREQ_TABLE = [0, 1, 2, 3, 4, 6, 8, 11]
 
 
 def label(name: str) -> int:
@@ -91,8 +91,8 @@ def main() -> int:
     check(m[AUDV0] == 0, f'bomb active: AUDV0={m[AUDV0]} != 0 (bomb must own ch0)')
 
     # 3. held: registers written, AUDF from the sweep table for the clock
-    for clock, want in [(0, FREQ_TABLE[0]), (8 * 3, FREQ_TABLE[3]),
-                        (8 * 7, FREQ_TABLE[7]), (8 * 8, FREQ_TABLE[0])]:
+    for clock, want in [(0, FREQ_TABLE[0]), (2 * 3, FREQ_TABLE[3]),
+                        (2 * 7, FREQ_TABLE[7]), (2 * 8, FREQ_TABLE[0])]:
         m = run(held=True, bomb_snd=0, clock=clock)
         check(m[AUDC0] == LASER_AUD_C, f'clock {clock}: AUDC0={m[AUDC0]} != {LASER_AUD_C}')
         check(m[AUDV0] == LASER_AUD_V, f'clock {clock}: AUDV0={m[AUDV0]} != {LASER_AUD_V}')

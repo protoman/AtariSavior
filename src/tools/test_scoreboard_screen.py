@@ -190,10 +190,32 @@ def main() -> int:
     check(name == [2, 25, 0], f"name entered {name} (want C Z A = [2, 25, 0])")
     check(con.min_sp >= 0xF9, f"stack depth (name entry): SP reached ${con.min_sp:02X}")
 
+    # ---- the GAME OVER screen (op 12 shows it first): 3 seconds, sad tune, FIRE does nothing -------------
+    con = Con()
+    con.start(12, score=4321)
+    con.inpt4 = 0x00                       # fire held the whole time: must not skip the screen
+    n, voiced, rows = 0, 0, []
+    while con.ram[0x90 & 0x7F] != 2 and n < 5:        # BScreen
+        rows = con.render(con.frame())                # every early frame feeds the beam
+        n += 1
+    for k in range(175):
+        log = con.frame()
+        if log is None:
+            break
+        if k < 3:
+            rows = con.render(log)
+        if con.ram[0x90 & 0x7F] != 2:
+            break
+        n += 1
+    check(con.ram[0x90 & 0x7F] == 2, "GAME OVER screen ended before 3 seconds (or fire skipped it)")
+    check(con.ram[0x97 & 0x7F] >= 170, f"the sad tune must run for the whole screen (BSnd={con.ram[0x97 & 0x7F]})")
+    shot(rows, "gameover_screen.png")
+    check(con.min_sp >= 0xF9, f"stack depth (game over): SP reached ${con.min_sp:02X}")
+
     if fails:
         print(f"test_scoreboard_screen: {len(fails)} FAIL")
         return 1
-    print("test_scoreboard_screen: OK (scoreboard 360 frames, FIRE lock-out, name entry C-Z-A, stack)")
+    print("test_scoreboard_screen: OK (scoreboard 360 frames, FIRE lock-out, name entry C-Z-A, GAME OVER 3 s, stack)")
     return 0
 
 

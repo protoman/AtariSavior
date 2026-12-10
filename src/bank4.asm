@@ -539,9 +539,10 @@ SkBoardDispatch:                       ; X = op - 4 (>= 1): the SCOREBOARD ops 5
     ldx #1                      ; 10 = the name entry
     jmp BoardStub
 .SkB11:
-    lda #2
-    sta BMode                   ; 11/12 = GAME OVER with the scoreboard: load, rank, name entry, insert, save, op 3
-    jmp SkBoardLoad
+    lda #3
+    sta BMode                   ; 11/12 = GAME OVER: the 3-second screen with the sad tune (always), then BMode 2:
+    ldx #2                      ;   load, rank, name entry, insert, save, op 3
+    jmp BoardStub
 
 SkBoardChk:                     ; A = $A5 eor BoardBuf[0..31]
     lda #$A5
@@ -1109,6 +1110,12 @@ BoardBack:
     bne .BbChain
     jmp DHabortR                ; the title: the demo's end state (the screens trashed the RAM except Level)
 .BbChain:
+    cmp #3
+    bne .BbIns
+    lda #2                      ; the GAME OVER screen is done: now the scoreboard chain
+    sta BMode
+    jmp SkBoardLoad
+.BbIns:
     jmp SkBoardInsert           ; game over: the name is in NameBuf: insert, save, restart
 .BbOut:
     clc

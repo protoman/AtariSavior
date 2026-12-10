@@ -445,8 +445,8 @@ MAX_FALL        = $0180         ; max fall speed (positive = down). Was $0200
 
 JET_AUD_BASE    = $0F           ; engine AUDF base: freq = base - JetPower/8 - sputter
 JET_AUD_VOL     = $08           ; engine volume while Up is held
-LASER_AUD_C     = 2             ; laser ch0 control: div-15 tone = low pitch
-LASER_AUD_V     = 9             ; laser ch0 volume while fire held
+LASER_AUD_C     = 12            ; laser ch0 control: pure tone, falling sweep = a laser beam
+LASER_AUD_V     = 7             ; laser ch0 volume while fire held
 
 
 
@@ -1495,7 +1495,7 @@ EndInputCheck:
     ; --- Hot rock touch (bump into H cell this frame) → lose life ---
     lda Temp
     bpl .NoHotBump
-    jsr LoseLife
+    jsr DeathHot                ; = LoseLife + the electric fry (phase wall / hot rock, user 2026-12-09)
 .NoHotBump:
 
     ; --- Bottom band touch (RoomY in row 2 + band color on) → lose life ---
@@ -3022,7 +3022,7 @@ CEHDispatch:
 .CDKey:
     jmp CEH_KeyDisp             ; 6 = key, 14/15 = cell / extra miner
 .CDKill:
-    jmp CEHkill
+    jmp DeathEnemy              ; (hole before the $FBD0 pin: the tentacle's kill is a splash)
 .CDLamp:
     jmp CEH_Lamp
 .CDNext:
@@ -3438,6 +3438,30 @@ PauseExit:                      ; PAUSE: drop RefreshEnemyY's return address, th
     pla
     pla
     jmp FrozenTail
+; Death sounds (user 2026-12-09). BombSnd = type<<5 | frames (see UpdateBombSound in bank2): 2 = electric fry,
+; 3 = splash. SetNoise: A = BombSnd value, ch0 noise at volume 10 (UpdateBombSound re-shapes it every frame).
+SetNoise:
+    sta BombSnd
+    lda #8
+    sta AUDC0
+    lda #10
+    sta AUDV0
+    rts
+DeathEnemy:                     ; A = enemy type 0-4; ENEMY_TENTACLE (3) sounds like a splash
+    cmp #3
+    bne .DEgo
+    lda #$60|22
+    jsr SetNoise
+.DEgo:
+    jmp CEHkill
+DeathHot:
+    lda #$40|22
+    jsr SetNoise
+    jmp LoseLife
+DeathWater:
+    lda #$60|22
+    jsr SetNoise
+    jmp LoseLife
     .ds $FBD0 - *, 0            ; #22: pin tramp at $FBD0 — bank2's twin
                                  ;   sits at the same address (pin moved from
                                  ;   $FB84 2026-10-13 for PhaseBlink staging,
@@ -3777,7 +3801,7 @@ LoseLifeBand:
     lda #0                      ; near the top: clamp at 0
 .LLBstore:
     sta RoomY
-    jmp LoseLife                ; freezes this Y as DropTarget and drops in
+    jmp DeathWater              ; = LoseLife + a splash; freezes this Y as DropTarget and drops in
 
 
 ; ------------------------------------------------------------------------------

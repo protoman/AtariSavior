@@ -94,6 +94,11 @@ BoardBuildRow:
     clc
     rts
 .BbN4:
+    lda BScreen
+    cmp #2
+    bne .BbN4a
+    jmp .BbGap                  ; the GAME OVER screen has only GAME OVER and SCORE
+.BbN4a:
     cpx #4
     bne .BbN5
     lda #NC_1C
@@ -153,3 +158,48 @@ BoardBuildRow:
     sec
     rts
 
+; Sound of the screens (user 2026-12-09): the name entry plays the new-high-score jingle (JingleTab, 4 frames
+; a note, rising), GAME OVER the sad tune (SadTab, 32 frames a note with a 4-frame gap, falling). Tables: board.inc.
+BoardSound:
+    lda BScreen
+    beq .BsRts                  ; the scoreboard is silent
+    ldx BSnd
+    cmp #2
+    beq .BsSad
+    cpx #40
+    bcs .BsOff                  ; 10 notes, then silence
+    txa
+    lsr
+    lsr
+    tay
+    lda JingleTab,y
+    ldy #8
+    bne .BsPlay
+.BsSad:
+    txa
+    and #$1F
+    cmp #28
+    ldy #8
+    bcc .BsNote
+    ldy #0                      ; the gap between two notes
+.BsNote:
+    txa
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    tax
+    lda SadTab,x
+.BsPlay:
+    sta AUDF0
+    lda #12
+    sta AUDC0
+    sty AUDV0
+    inc BSnd
+.BsRts:
+    rts
+.BsOff:
+    lda #0
+    sta AUDV0
+    rts
