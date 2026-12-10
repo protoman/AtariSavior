@@ -82,6 +82,7 @@
 3.CKkey                  fad5              (R )
 3.colsOk                 f943              (R )
 3.DATitle                fcd3              (R )
+3.DEgo                   fba2              (R )
 3.DLhot                  f7dc              (R )
 3.Done                   f9e0              (R )
 3.DSdone                 fd21              (R )
@@ -305,6 +306,9 @@ COLUPF                   0008              (R )
 ColupfBuf                00d3              (R )
 CTRLPF                   000a              (R )
 CXCLR                    002c                  
+DeathEnemy               fb99              (R )
+DeathHot                 fba5              (R )
+DeathWater               fbad              (R )
 DemoDur                  00df                  
 DemoOn                   00dd              (R )
 DemoPos                  00de                  
@@ -387,8 +391,8 @@ KEY                      0006              (R )
 LAMP                     0005              (R )
 LAMP_WIDTH               0008              (R )
 LASER_ARMED              0002                  
-LASER_AUD_C              0002                  
-LASER_AUD_V              0009                  
+LASER_AUD_C              000c                  
+LASER_AUD_V              0007                  
 LASER_DARK               003c              (R )
 LASER_HELD               0080              (R )
 LASER_KEEP               003d              (R )
@@ -773,6 +777,7 @@ ScoreHu                  00f4              (R )
 ScoreTe                  00f5              (R )
 ScoreTh                  00f3              (R )
 SelectActiveObject       f62a              (R )
+SetNoise                 fb8e              (R )
 SetObjectXPos            ff0f              (R )
 Slot1Hook                f764              (R )
 Slot1Keep                f12a              (R )
