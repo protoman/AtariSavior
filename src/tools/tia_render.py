@@ -12,8 +12,7 @@ simulation (py65) instead: the ROM runs exactly as on the console, with
     cycle; during HBLANK at column 3), HMOVE shifts it by the signed top nibble of
     HMxx (fitted on the real SetObjectXPos, see tools/test_hud_positions.py), then
     playfield (reflect/priority/score mode), P0/P1 (NUSIZ copies and sizes, REFP,
-    VDELP), M0/M1 and the ball are drawn per colour clock with the NTSC palette of the
-    level editor.
+    VDELP), M0/M1 and the ball are drawn per colour clock with Stella's NTSC palette.
 
 It is a picture model, not a cycle-exact TIA: write latencies are one colour clock
 or so, no collisions, no RESMP, no late-HMOVE quirks. Good enough to show what the
@@ -23,7 +22,7 @@ kernel puts on screen.
   con = attach(playbot.Console())              # on a running playbot.Console
   img = con.snapshot(frames=3)                  # PIL image, 160x192 scaled 4x2
 """
-import re
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -45,13 +44,10 @@ COPIES = {0: (0,), 1: (0, 16), 2: (0, 32), 3: (0, 16, 32), 4: (0, 64), 5: (0,),
 
 
 def _load_palette():
-    """The editor's NTSC table: kPalette[hue][luma] (AtariPalette.cpp)."""
-    src = (ROOT / "tools" / "editor" / "src" / "AtariPalette.cpp").read_text()
-    body = src[src.index("kPalette[kHues][kLumas]"):src.index("kHueNames")]
-    vals = [int(v, 16) for v in re.findall(r"0x([0-9a-fA-F]{6})", body)]
-    assert len(vals) == 128, len(vals)
-    return [[((v >> 16) & 255, (v >> 8) & 255, v & 255)
-             for v in vals[h * 8:h * 8 + 8]] for h in range(16)]
+    """Stella's NTSC colours (tools/ntsc_palette.py), so pictures look like the emulator."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from ntsc_palette import kPaletteNTSC
+    return kPaletteNTSC
 
 
 PALETTE = _load_palette()
