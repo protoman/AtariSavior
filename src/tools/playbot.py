@@ -13,7 +13,9 @@ How it plays
     same graph the generator uses, with the exits, the miners and the bomb strips.
   * A closed-loop controller flies it from the real position in RAM (RoomX/RoomY):
     centre on a cell, climb/fall through shafts, hold altitude in a band, leave
-    by an edge. The laser is held down the whole time.
+    by an edge. The laser is fired only at a creature within the beam's reach, after a
+    human-like reaction time (REACT_FRAMES), so a creature waiting at a room entrance
+    can still hit the bot instead of being burnt before it is seen.
   * Lives are topped up every frame by default (--mortal turns that off), so a
     death costs the time of a respawn but never restarts the run; deaths are
     counted and reported as hazard exposure.
@@ -48,6 +50,7 @@ NAMES = ("RoomX", "RoomY", "RoomNo", "DropTarget", "Level", "PlayerLives",
          "LevelPFDataHi", "LevelRoomN", "EnemyRamX", "EnemyRamY", "EnemyRamD", "TickCounter", "PlayerDir")
 BANDS = 4
 BAND_PX = 36
+REACT_FRAMES = 15       # a quarter second from seeing a creature to pressing fire
 PLAYER_H = 22
 
 
@@ -475,6 +478,36 @@ class Pilot:
             causes.append("?")
         return "/".join(causes), facts
 
+    def want_fire(self, sw):
+        """True while a live killable creature is in the beam's reach, and has been in
+        sight for REACT_FRAMES. The beam is short (tip at most 20 px from RoomX)."""
+        c = self.c
+        rn = c.r("RoomNo")
+        recs = self.lv.rooms[rn].get("enemies") or []
+        mask = c.ram[0xBA & 0x7F]
+        x, y = c.r("RoomX"), c.r("RoomY")
+        facing = 1 if c.r("PlayerDir") == 0 else -1
+        if not sw & 0x80:                      # the stick turns him this frame
+            facing = 1
+        elif not sw & 0x40:
+            facing = -1
+        seen = shot = False
+        for i in range(min(3, c.r("EnemyCount"), len(recs))):
+            if mask >> i & 1 or recs[i]["type"] not in (0, 1, 2, 4):
+                continue
+            dx = c.ram[(c.lab["EnemyRamX"] & 0x7F) + i] - x
+            dy = c.ram[(c.lab["EnemyRamY"] & 0x7F) + i] - y
+            if abs(dx) <= 48 and abs(dy) <= 28:
+                seen = True
+                if -4 <= dx * facing <= 32 and -10 <= dy <= 8:
+                    shot = True
+        if not seen or rn != getattr(self, "seen_room", None):
+            self.seen_frames = 0
+        self.seen_room = rn
+        if seen:
+            self.seen_frames += 1
+        return shot and self.seen_frames > REACT_FRAMES
+
     def step(self, sw=NONE):
         c = self.c
         lives = c.r("PlayerLives")
@@ -485,7 +518,9 @@ class Pilot:
         if os.environ.get('PB_ROOMS') and pre[0] != getattr(self, '_lr', -1):
             self._lr = pre[0]
             self.say('  >> room', pre[0], 'x', pre[1], 'y', pre[2], 'dead', hex(c.r('EnemyDeadMask')), 'bombs', c.r('PlayerBombs'), 'enemies', pre[3], 'f', c.frames)
-        c.frame(sw, fire=not getattr(self, 'hold_fire', False))
+        wake = c.r("Hover") == 0xFF          # after a death the ship floats until the first
+        c.frame(sw, fire=not getattr(self, 'hold_fire', False)
+                and (self.want_fire(sw) or wake))      # input: tap fire, as a player would
         if c.r("PlayerLives") < lives:
             self.deaths += 1
             rn, x_, y_, why = self.killer(pre)[0:4]
