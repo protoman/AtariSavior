@@ -1,0 +1,55 @@
+S.A.V.I.O.R. 1.5.0 - Release Notes
+==================================
+
+Changes since 1.2.0.
+
+
+NEW
+
+- High score table (needs a SaveKey or AtariVox in the right port):
+  the five best scores, each with a three-letter name and the level
+  reached. If your score makes the list, you enter your name after the
+  game over. The table also shows after the attract demo.
+
+- Pause: set the right difficulty switch to A to freeze the game, and
+  back to B to resume.
+
+- Game over screen with a sad tune.
+
+- Bomb packs: pick one up to get two more bombs.
+
+- New sounds: bomb fuse, laser beam, electric shock (phase walls and
+  hot rock), splash (water and tentacle), a coin for each unit counted
+  in the level bonus, and a jingle for a new high score.
+
+
+CHANGES
+
+- All 32 levels have been regenerated. Keys now rest on the ground, and
+  several of the later levels have longer routes.
+
+- The attract demo plays in a room of its own, with DEMO shown in the
+  score window.
+
+- Water waves now rest less than a second between runs (it was almost
+  three).
+
+
+FIXES
+
+- Firing the laser could leave rooms 5 to 8 of a level dark, even with
+  no lamp involved.
+
+- A thin wall could be passed through while carrying a key.
+
+- The level number was shown wrong on levels 21 to 32.
+
+
+FILES
+
+  savior-1.5.0.bin          NTSC
+  savior-1.5.0-pal60.bin    PAL60
+  savior-1.5.0-pal.bin      PAL
+  savior-1.5.0-manual.pdf   Manual
+
+All versions are 32K (F4 bankswitching).
