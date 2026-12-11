@@ -4,6 +4,9 @@ every frame, ffmpeg encodes an H.264 mp4 (sound: tools/tia_audio.py synthesises 
 
   make_video.py [LEVEL ...] [--out FILE] [--fps 60] [--rom-dir DIR]     (default levels 2 6 12 18)
 
+The video is 720p, converted and tagged as BT.709 so players show the TIA colours
+unchanged.
+
 Each level gets a 3 s title card, then plays at 60 frames a second until the rescue
 tally has counted. Lives are shown as 3 (the bot's cheat top-up is 8; deaths are real
 but free).
@@ -22,8 +25,9 @@ import playbot as P  # noqa: E402
 import tia_audio  # noqa: E402
 import tia_render as T  # noqa: E402
 
-W, H = 960, 600
+W, H = 1280, 720
 SCALE = (6, 3)
+FRAME_LIMIT = 16000                           # the playbot's own default: long levels need it
 FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
          "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]
 BLURB = {2: "Reach the miner", 6: "Bats, hot rock and phase walls",
@@ -44,7 +48,10 @@ class Sink:
         self.p = subprocess.Popen(
             ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
              "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "libx264",
-             "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+             # HD players assume BT.709: convert with that matrix and say so, or colours shift
+             "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+             "-preset", "medium", "-crf", "16", "-colorspace", "bt709",
+             "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
              "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
         self.n = 0
         self.out = Path(out)
@@ -87,6 +94,13 @@ def card(lines, sizes):
     return img
 
 
+def fit(img):
+    """Scale a game picture to the video's height: whole-pixel doubling first, so the
+    final reduction keeps the pixel edges even."""
+    big = img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+    return big.resize((round(img.width * H / img.height), H), Image.BOX)
+
+
 class VideoMixin:
     """Every ROM frame the pilot asks for is rendered and written."""
     sink = None
@@ -100,7 +114,7 @@ class VideoMixin:
         rows = self.render(log)
         if self.sink is not None and rows:
             self.sink.regs = (aud[0x15], aud[0x17], aud[0x19], aud[0x16], aud[0x18], aud[0x1A])
-            self.sink.image(T.rows_to_image(rows, SCALE))
+            self.sink.image(fit(T.rows_to_image(rows, SCALE)))
 
 
 def play_level(n, stage, sink, rom_dir):
@@ -121,10 +135,10 @@ def play_level(n, stage, sink, rom_dir):
 
     pilot = Pilot(con, lv, False, False)
     pilot.start_frames = con.frames
-    pilot.budget = 9000
+    pilot.budget = FRAME_LIMIT
     pilot.hover = False
     try:
-        pilot.play(9000)
+        pilot.play(FRAME_LIMIT)
     except P.Done:
         pass
     for _ in range(330):                     # the rescue bonus counts up
