@@ -185,9 +185,20 @@ def nearest_byte(r: int, g: int, b: int) -> int:
     Picking cell (hue, luma) in the editor now renders that same classic
     chart color in the emulator (WYSIWYG).
     """
+    palette = _tv_palette()
+    if palette is not kPalette:
+        # PAL: aim at the colour the NTSC build SHOWS for this pick. The editor's own
+        # RGB is lighter and flatter than that, and matching it made PAL look washed out.
+        from ntsc_palette import kPaletteNTSC
+        n = _nearest_in(kPalette, r, g, b)
+        r, g, b = kPaletteNTSC[n >> 4][(n & 15) >> 1]
+    return _nearest_in(palette, r, g, b)
+
+
+def _nearest_in(palette, r: int, g: int, b: int) -> int:
+    """The colour byte of the palette cell closest to an RGB triple."""
     best_byte = 0
     best_dist = None
-    palette = _tv_palette()
     for hue in range(16):
         for luma in range(8):
             pr, pg, pb = palette[hue][luma]

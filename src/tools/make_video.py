@@ -3,6 +3,12 @@
 every frame, ffmpeg encodes an H.264 mp4 (sound: tools/tia_audio.py synthesises the TIA channels).
 
   make_video.py [LEVEL ...] [--out FILE] [--fps 60] [--rom-dir DIR]     (default levels 2 6 12 18)
+  make_video.py 3 12 24 --plain          gameplay and game sound only: no cards, no text
+  make_video.py --pal --rom-dir DIR ...  draw with PAL colours; DIR is the build folder that
+                                         `KEEP=1 tools/build_variant.sh pal` (or pal60) prints
+
+The output is releases/<VERSION>/savior-<VERSION>-gameplay.mp4 unless --out says otherwise.
+Colours are what Stella shows (tools/ntsc_palette.py, tools/pal_palette.py).
 
 The video is 720p, converted and tagged as BT.709 so players show the TIA colours
 unchanged.
@@ -20,6 +26,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / "VERSION").read_text().strip()
 sys.path.insert(0, str(ROOT / "tools"))
 import playbot as P  # noqa: E402
 import tia_audio  # noqa: E402
@@ -149,7 +156,10 @@ def play_level(n, stage, sink, rom_dir):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("levels", nargs="*", type=int, default=[2, 6, 12, 18])
-    ap.add_argument("--out", default=str(ROOT / "releases" / "savior-1.0.0-gameplay.mp4"))
+    ap.add_argument("--out", default=str(ROOT / "releases" / VERSION /
+                                         f"savior-{VERSION}-gameplay.mp4"))
+    ap.add_argument("--plain", action="store_true", help="gameplay only: no cards, no text")
+    ap.add_argument("--pal", action="store_true", help="draw with the PAL palette")
     ap.add_argument("--fps", type=int, default=60)
     ap.add_argument("--rom-dir")
     ap.add_argument("--poster", help="plain mode: this image as a short intro, then gameplay "
@@ -162,6 +172,9 @@ def main() -> int:
         import random
         a.levels = sorted(random.Random(a.seed).sample(range(1, 21), a.random))
         print("levels:", a.levels, flush=True)
+    if a.pal:
+        T.use_pal()
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     sink = Sink(a.out, a.fps)
     if a.poster:
         poster = Image.open(a.poster).convert("RGB")
@@ -180,9 +193,15 @@ def main() -> int:
         sink.close()
         print(f"-> {a.out}  ({sink.n} frames, {sink.n / a.fps:.0f} s)")
         return 0
+    if a.plain:
+        for n in a.levels:
+            print(f"level {n}: {play_level(n, stage, sink, a.rom_dir)} frames", flush=True)
+        sink.close()
+        print(f"-> {a.out}  ({sink.n} frames, {sink.n / a.fps:.0f} s)")
+        return 0
     gold, cream = (220, 180, 60), (235, 235, 235)
     sink.image(card([("S.A.V.I.O.R.", 96, (180, 140, 240)),
-                     ("Atari 2600  -  version 1.0.0", 36, cream),
+                     (f"Atari 2600  -  version {VERSION}", 36, cream),
                      ("Gameplay: the joystick-only test bot flying the real ROM", 24, gold)],
                     [96, 36, 24]), a.fps * 4)
     for n in a.levels:
@@ -190,7 +209,7 @@ def main() -> int:
                    a.fps * 3)
         frames = play_level(n, stage, sink, a.rom_dir)
         print(f"level {n}: {frames} frames", flush=True)
-    sink.image(card([("S.A.V.I.O.R. 1.0.0", 72, (180, 140, 240)),
+    sink.image(card([(f"S.A.V.I.O.R. {VERSION}", 72, (180, 140, 240)),
                      ("NTSC  -  PAL60  -  PAL", 36, cream),
                      ("by Iuri Fiedoruk", 30, gold)], [72, 36, 30]), a.fps * 4)
     sink.close()
